@@ -25,7 +25,7 @@ const PRAZO_PAGAR_MIN=5;      // fila: minutos para todos pagarem depois de acha
 const SALA_ABERTA_HORAS=3;    // sala criada que não completou nesse tempo é cancelada e devolve
 const ATIVAS=["aberta","pagando","liberada","resultado","disputa"];
 const NOME_FORMATO={1:"1x1",2:"2x2",3:"3x3",4:"4x4"};
-const NOME_FILA={1:"X1",2:"Duo",3:"Trio"};
+const NOME_FILA={1:"X1",2:"Duo",3:"Trio",4:"Squad"};
 
 class ValendoError extends Error{constructor(message,status=400){super(message);this.expose=true;this.status=status;}}
 const fail=(m,s)=>{throw new ValendoError(m,s);};
@@ -176,7 +176,7 @@ function liberar(pid){
 function montarSquad(userId,{gameId,porTime,valor}={}){
   checaJogo(gameId);
   const n=Number(porTime),v=cents(valor);
-  if(![1,2,3].includes(n))fail("Escolha X1, Duo ou Trio.");
+  if(![1,2,3,4].includes(n))fail("Escolha X1, Duo, Trio ou Squad.");
   if(!VALORES_FILA.includes(v))fail("Escolha um dos valores da fila.");
   return store.tx(()=>{
     livre(userId);

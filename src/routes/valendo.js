@@ -28,7 +28,11 @@ async function get(res,path,u,session,{send,errorPage}){
   if(hub){
     if(!pv.JOGOS.has(hub[1])){errorPage(res,404,"Partida Valendo ainda não existe nesse jogo.");return true;}
     res.setHeader("Cache-Control","no-store");
-    send(res,200,view.hubPage(session,hub[1],{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200)}));
+    // Partida já aberta/valendo: vai direto para a página dela (senha, resultado). Pagando: o lobby mostra o VS.
+    const ativa=pv.ativaDe(session.userId);
+    if(ativa&&ativa.status!=="pagando"){res.writeHead(303,{Location:"/valendo/"+ativa.id});res.end();return true;}
+    send(res,200,view.hubPage(session,hub[1],{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200),
+      modo:String(u.searchParams.get("modo")||""),valor:String(u.searchParams.get("valor")||"")}));
     return true;
   }
   const m=PARTIDA_RE.exec(path);
@@ -47,6 +51,7 @@ async function post(res,path,form,session,{redirect,payHandoff}){
   const me=session.userId,id=Number(form.get("id"));
   const jogo=String(form.get("jogo")||"el-rush");
   const hub="/jogo/"+(pv.JOGOS.has(jogo)?jogo:"el-rush")+"/valendo";
+  const hubModo=hub+(form.get("por_time")?"?modo="+encodeURIComponent(String(form.get("por_time")).slice(0,2))+"&valor="+encodeURIComponent(String(form.get("valor")||"").slice(0,6)):"");
   const back=pid=>"/valendo/"+Number(pid);
   try{
     if(path==="/valendo/criar"){
@@ -54,13 +59,13 @@ async function post(res,path,form,session,{redirect,payHandoff}){
       redirect(res,back(p.id)+q("Sala criada e a sua parte paga. Mande o link desta página para quem vai jogar."));return true;
     }
     if(path==="/valendo/entrar"){const p=pv.entrar(me,id,form.get("lado"));redirect(res,back(p.id)+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Você entrou e a sua parte está paga."));return true;}
-    if(path==="/valendo/pagar"){const p=pv.pagar(me,id);redirect(res,back(p.id)+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Pago. Esperando os outros jogadores."));return true;}
+    if(path==="/valendo/pagar"){const p=pv.pagar(me,id);redirect(res,(p.status==="pagando"?"/jogo/"+p.game_id+"/valendo":back(p.id))+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Pago. Esperando os outros jogadores."));return true;}
     if(path==="/valendo/pix"){
       const p=pv.partida(id);
       if(!p)throw Object.assign(new Error("Partida não encontrada."),{expose:true});
       const lado=Number(form.get("lado"))||null;
       const out=await require("../wallet").startDeposit(me,p.valor_cents,{valendoId:p.id,valendoLado:lado,minCents:Math.min(500,p.valor_cents)});
-      if(out.simulated){redirect(res,back(p.id)+q("Pix confirmado (teste)."));return true;}
+      if(out.simulated){const now=pv.partida(p.id);redirect(res,(now&&now.status==="pagando"?"/jogo/"+now.game_id+"/valendo":back(p.id))+q("Pix confirmado (teste)."));return true;}
       payHandoff(out.url,"pagamento com Pix");return true;
     }
     if(path==="/valendo/sair"){const p=pv.sair(me,id);redirect(res,(p.status==="cancelada"?back(p.id):hub)+q("Pronto. O que você pagou voltou para a carteira."));return true;}
@@ -73,8 +78,8 @@ async function post(res,path,form,session,{redirect,payHandoff}){
     if(path==="/valendo/procurar"){const f=pv.procurar(me,id);redirect(res,hub+q(f&&f.status==="achou"?"Partida encontrada!":"Procurando adversário…"));return true;}
     if(path==="/valendo/parar"){pv.pararBusca(me);redirect(res,hub+q("Busca parada."));return true;}
   }catch(error){
-    const where=path==="/valendo/criar"||path.startsWith("/valendo/squad")||path==="/valendo/procurar"||path==="/valendo/parar"||!id?hub:back(id);
-    redirect(res,where+q("",msg(error)));return true;
+    const where=path==="/valendo/criar"?hub+"?modo=sala":path==="/valendo/squad"?hubModo:path.startsWith("/valendo/squad")||path==="/valendo/procurar"||path==="/valendo/parar"||!id?hub:back(id);
+    redirect(res,where+(where.includes("?")?"&":"?")+"erro="+encodeURIComponent(msg(error)));return true;
   }
   return false;
 }

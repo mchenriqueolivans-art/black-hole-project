@@ -117,3 +117,115 @@
   .bh-pv-wallet,.bh-pv-head .bh-pv-st{position:static;display:inline-block;margin-top:12px}
 }
 @media (prefers-reduced-motion:reduce){.bh-pv-spin{animation:none}}
+/* ---------------- Lobby (dono, 20 Dez 2026: modelo 2 + estados 6, 7 e 8 do quadro) ---------------- */
+.bh-lob{--y:#facc15;position:relative;isolation:isolate;min-height:calc(100svh - 64px);padding:18px 28px 28px;display:flex;flex-direction:column;color:#fff;overflow:hidden;font-family:inherit}
+.bh-lob-bg{position:absolute;inset:0;z-index:-1;background:url(/images/valendo-lobby-bg.webp) center/cover no-repeat}
+.bh-lob-bg:after{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 42%,rgba(0,0,0,.05),rgba(0,0,0,.7))}
+.bh-lob-top{display:flex;align-items:center;gap:14px}
+.bh-lob-back{font-weight:800;font-size:.9rem;color:#e9e4d6;text-decoration:none;letter-spacing:.04em;text-transform:uppercase}
+.bh-lob-back b{color:var(--y);letter-spacing:.12em}
+.bh-lob-wallet{margin-left:auto;padding:8px 14px;background:rgba(10,8,6,.78);border:1px solid rgba(250,204,21,.45);font-weight:800;font-size:.85rem;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.bh-lob-wallet b{color:var(--y)}
+.bh-lob-tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin-top:10px}
+.bh-lob-tab{padding:10px 18px;font-weight:900;font-size:.92rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7);text-decoration:none;border-bottom:3px solid transparent;font-style:italic}
+.bh-lob-tab:hover{color:#fff}
+.bh-lob-tab.is-on{color:#fff;border-color:var(--y)}
+.bh-lob-tab.is-off{opacity:.35;cursor:not-allowed}
+.bh-lob-tab:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.bh-lob .bh-pv-flash{align-self:center;max-width:720px;margin-top:10px}
+.bh-lob-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 0}
+.bh-lob-cards{display:flex;align-items:flex-end;justify-content:center;gap:clamp(10px,2vw,24px);--cw:clamp(130px,13vw,220px)}
+.bh-lob-card{position:relative;width:var(--cw);aspect-ratio:220/420;display:flex;align-items:center;justify-content:center;overflow:hidden;background:rgba(12,10,8,.8);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.2)}
+.bh-lob-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 10%}
+.bh-lob-card.is-me{width:calc(var(--cw)*1.15);border:2px solid var(--y);box-shadow:0 0 44px -12px rgba(250,204,21,.7)}
+.bh-lob-card.is-empty{flex-direction:column;gap:10px;padding:0}
+.bh-lob-card.is-empty>button[type=submit]{all:unset;cursor:pointer;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.bh-lob-card.is-empty:hover{border-color:rgba(250,204,21,.7)}
+.bh-lob-card.is-empty>button[type=submit]:focus-visible{outline:2px solid var(--y);outline-offset:-4px}
+.bh-lob-plus{font-size:3rem;font-weight:300;line-height:1;color:rgba(255,255,255,.8)}
+.bh-lob-inv{font-weight:900;font-size:.82rem;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.65)}
+.bh-lob-code{display:flex;flex-direction:column;align-items:center;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:#cfc6b8}
+.bh-lob-code b{font-size:1.05rem;letter-spacing:.12em;color:var(--y)}
+.bh-lob-copy{padding:6px 12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:inherit;font-weight:800;font-size:.75rem;cursor:pointer}
+.bh-lob-ready{position:absolute;top:8px;left:8px;padding:3px 7px;font-size:.66rem;font-weight:900;letter-spacing:.1em;background:#22c55e;color:#04210f}
+.bh-lob-ready.is-wait{background:#fb7185;color:#2a0610}
+.bh-lob-crown{position:absolute;top:7px;right:7px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#0d0b08;color:var(--y);font-size:.95rem;line-height:1}
+.bh-lob-nick{position:absolute;left:-1px;right:-1px;bottom:-1px;padding:9px 10px 8px;background:rgba(10,8,6,.88);text-align:center}
+.bh-lob-card.is-me .bh-lob-nick{background:linear-gradient(90deg,var(--y),#eab308);color:#1a1300}
+.bh-lob-nick b{display:block;font-weight:900;font-style:italic;font-size:1.05rem;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-lob-nick small{display:block;font-size:.72rem;font-weight:700;opacity:.85}
+.bh-lob-av{position:absolute;left:50%;top:-18px;transform:translateX(-50%);width:32px;height:32px;border-radius:50%;border:2px solid #0b0907;object-fit:cover}
+.bh-lob-cards.is-vs{--cw:clamp(130px,11vw,200px);align-items:center}
+.bh-lob-cards.is-vs.n-3,.bh-lob-cards.is-vs.n-4{--cw:clamp(96px,8.2vw,150px)}
+.bh-lob-side{display:flex;align-items:flex-end;gap:clamp(8px,1.2vw,16px)}
+.bh-lob-bar>form:not(.bh-lob-box):not(.bh-lob-quit){display:contents}
+.bh-lob-join input::placeholder{letter-spacing:.04em}
+.bh-lob-vs{font-weight:900;font-style:italic;font-size:clamp(2.4rem,5vw,4.4rem);color:var(--y);margin:0 clamp(6px,1.5vw,18px);text-shadow:0 6px 30px rgba(250,204,21,.4)}
+.bh-lob-found{margin:0 0 16px;padding:8px 16px;background:rgba(10,8,6,.8);border:1px solid var(--y);font-weight:900;letter-spacing:.04em}
+.bh-lob-join{display:flex;gap:8px;margin-top:18px}
+.bh-lob-join input{width:240px;min-height:40px;padding:0 12px;background:rgba(10,8,6,.8);border:1px solid rgba(255,255,255,.22);color:#fff;font:inherit;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.bh-lob-join button{min-height:40px;padding:0 14px;background:rgba(10,8,6,.85);border:1px solid rgba(255,255,255,.3);color:#fff;font:inherit;font-weight:900;cursor:pointer}
+.bh-lob-bar{display:flex;justify-content:center;align-items:stretch;flex-wrap:wrap;gap:14px}
+.bh-lob-box{position:relative;display:flex;flex-direction:column;justify-content:center;min-width:170px;min-height:96px;padding:12px 18px;background:rgba(12,10,8,.86);border:1px solid rgba(255,255,255,.16);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));color:#fff;font:inherit;text-align:left}
+.bh-lob-box small{font-size:.72rem;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:var(--y)}
+.bh-lob-box b{font-size:1.7rem;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1.05}
+.bh .bh-lob .bh-lob-tr{align-self:flex-start;margin-top:6px;padding:4px 9px;background:#fff;color:#111;font-weight:900;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+.bh .bh-lob .bh-lob-tr.is-fixed{background:transparent;color:#cfc6b8;padding-left:0}
+.bh-lob-box.is-btn{cursor:pointer;align-items:center}
+.bh-lob-box.is-cancel b{font-size:1.3rem}
+.bh-lob-box.is-dd{clip-path:none;overflow:visible}
+.bh-lob-box.is-dd>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column}
+.bh-lob-box.is-dd>summary::-webkit-details-marker{display:none}
+.bh-lob-menu{position:absolute;bottom:calc(100% + 8px);right:0;z-index:5;min-width:200px;padding:6px;background:#15110b;border:1px solid rgba(250,204,21,.45);display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.bh-lob-menu a{padding:9px 12px;color:#fff;text-decoration:none;font-weight:900}
+.bh-lob-menu a small{font-weight:600;color:#a49c8b}
+.bh-lob-menu a:hover,.bh-lob-menu a[aria-current]{background:rgba(250,204,21,.16)}
+.bh-lob-play{min-width:min(380px,100%);min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 28px;border:0;cursor:pointer;background:linear-gradient(180deg,var(--y),#eab308);color:#1a1300;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px));box-shadow:0 20px 50px -20px var(--y);font:inherit}
+.bh-lob-play span{font-size:3rem;font-weight:900;font-style:italic;line-height:1;text-transform:uppercase;letter-spacing:.01em}
+.bh-lob-play small{font-weight:800;font-size:.82rem}
+.bh-lob-play:hover{filter:brightness(1.06)}
+.bh-lob-play:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.bh-lob-play:disabled,.bh-lob-play.is-wait{cursor:default;background:#2a251c;color:#e9e4d6;box-shadow:none}
+.bh-lob-play.is-wait span{color:#8f887a}
+.bh-lob-play.is-paid span{color:#4ade80}
+.bh-lob-play.is-search{background:#0d0b08;color:var(--y);border:2px solid var(--y);clip-path:none;cursor:default}
+.bh-lob-play.is-search span{font-variant-numeric:tabular-nums}
+.bh-lob-play.is-search small{color:#fff}
+.bh-lob-quit{flex-basis:100%;text-align:center}
+.bh-lob-quit button{background:none;border:0;color:#c4b5fd;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+.bh-lob-hint{align-self:center;margin:12px 0 0;max-width:720px;text-align:center;font-size:.8rem;color:#cfc6b8}
+.bh-lob-sala{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:min(1100px,100%)}
+.bh-lob-panel{padding:20px;background:rgba(12,10,8,.86);border:1px solid rgba(255,255,255,.14)}
+.bh-lob-panel h2{margin:0;font-size:1.4rem;font-weight:900;font-style:italic;text-transform:uppercase}
+.bh-lob-panel>p{margin:6px 0 0;color:#cfc6b8;font-size:.88rem}
+.bh-lob-panel .bh-pv-list{margin-top:12px}
+.bh-pv-row.is-lob{grid-template-columns:1.4fr 1fr auto}
+@media (max-width:860px){
+  .bh-lob{padding:14px 12px 20px}
+  .bh-lob-top{flex-wrap:wrap;gap:8px}
+  .bh-lob-back{font-size:.78rem}
+  .bh-lob-wallet{padding:6px 10px;font-size:.78rem}
+  .bh-lob-cards{--cw:clamp(92px,27vw,150px);gap:8px}
+  .bh-lob-cards.n-4{--cw:20vw;gap:5px}
+  .bh-lob-cards.is-vs,.bh-lob-cards.is-vs.n-3,.bh-lob-cards.is-vs.n-4{--cw:clamp(72px,22vw,120px);flex-direction:column;gap:6px}
+  .bh-lob-side{gap:6px}
+  .bh-lob-vs{margin:0}
+  .bh-lob-nick{padding:7px 5px 6px}
+  .bh-lob-nick b{font-size:.82rem}
+  .bh-lob-nick small{font-size:.64rem}
+  .bh-lob-ready{font-size:.52rem;padding:2px 4px;top:5px;left:5px}
+  .bh-lob-crown{width:20px;height:20px;font-size:.72rem;top:5px;right:5px}
+  .bh-lob-cards.n-4 .bh-lob-nick b{font-size:.7rem}
+  .bh-lob-cards.n-4 .bh-lob-ready{display:none}
+  .bh-lob-inv{font-size:.66rem;letter-spacing:.1em}
+  .bh-lob-plus{font-size:2.2rem}
+  .bh-lob-found{font-size:.8rem;text-align:center}
+  .bh-lob-tab{padding:8px 10px;font-size:.78rem;letter-spacing:.06em}
+  .bh-lob-bar{gap:8px}
+  .bh-lob-box{min-width:0;flex:1;min-height:80px;padding:10px 12px}
+  .bh-lob-box b{font-size:1.25rem}
+  .bh-lob-play{order:-1;flex-basis:100%;min-height:84px}
+  .bh-lob-play span{font-size:2.4rem}
+  .bh-lob-sala{grid-template-columns:1fr}
+  .bh-lob-join input{width:170px}
+}

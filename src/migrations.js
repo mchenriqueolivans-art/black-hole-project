@@ -1624,7 +1624,7 @@ const MIGRATIONS=Object.freeze([
       CREATE TABLE pv_fila (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         game_id TEXT NOT NULL,
-        por_time INTEGER NOT NULL CHECK(por_time BETWEEN 1 AND 3),
+        por_time INTEGER NOT NULL CHECK(por_time BETWEEN 1 AND 4),
         valor_cents INTEGER NOT NULL CHECK(valor_cents>0),
         codigo TEXT NOT NULL UNIQUE,
         capitao_id TEXT NOT NULL,

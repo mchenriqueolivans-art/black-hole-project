@@ -31,81 +31,108 @@ function payButtons(session,{id,lado,valor,acao,saldo,label}){
   </div>`;
 }
 
-/* ---------------- página do jogo ---------------- */
-function hubPage(session,gameId,{saldo=0,ok="",erro=""}={}){
+/* ---------------- lobby (página do jogo) ----------------
+ * Lobby da Partida Valendo (dono, 20 Dez 2026, modelo 2 do quadro + estados do 6, 7 e 8):
+ * abas X1 / Duo / Trio / Squad / Sala personalizada no topo, cartões dos jogadores lado a lado (como o
+ * Valorant), e embaixo SQUAD · JOGAR · VALOR. O cartão de quem entra no squad aparece sozinho; procurando,
+ * o JOGAR vira contador; achou, os dois times aparecem com VS e cada um paga a parte. */
+const MODOS=[["1","X1"],["2","Duo"],["3","Trio"],["4","Squad"],["sala","Sala personalizada"]];
+function artOf(id){let n=0;for(const ch of String(id))n=(n*31+ch.charCodeAt(0))>>>0;return `/images/valendo-p${n%5+1}.webp`;}
+function nivelOf(id){try{return require("../../src/missions").nivelAtual(String(id));}catch{return null;}}
+function card(p,{me=false,cap=false,status="",w=""}={}){
+  const nv=nivelOf(p.id);
+  return `<div class="bh-lob-card${me?" is-me":""}"${w}><img src="${h(artOf(p.id))}" alt="" loading="lazy" decoding="async">
+    ${status?`<span class="bh-lob-ready${status==="falta"?" is-wait":""}">${status==="falta"?"FALTA PAGAR":status==="pago"?"PAGO ✓":"PRONTO"}</span>`:""}${cap?'<span class="bh-lob-crown" aria-label="Capitão">♛</span>':""}
+    <div class="bh-lob-nick">${p.avatar?`<img class="bh-lob-av" src="${h(p.avatar)}" alt="" referrerpolicy="no-referrer">`:""}<b>${h(p.name||"Jogador")}</b><small>${nv?`Nível ${nv}`:""}${cap?(nv?" · ":"")+"Capitão":""}</small></div></div>`;
+}
+function plusSlot(session,{form="",code="",label="Convidar"}={}){
+  const inner=`<span class="bh-lob-plus" aria-hidden="true">+</span><span class="bh-lob-inv">${h(label)}</span>`;
+  if(form)return `<form class="bh-lob-card is-empty" method="post" action="/valendo/squad">${csrf(session)}${form}<button type="submit" aria-label="Convidar amigo (cria o squad)">${inner}</button></form>`;
+  if(code)return `<div class="bh-lob-card is-empty is-code">${inner}<span class="bh-lob-code">Código<b>${h(code)}</b></span><button class="bh-lob-copy" type="button" data-pv-copy="${h(code)}">Copiar</button></div>`;
+  return `<div class="bh-lob-card is-empty">${inner}</div>`;
+}
+/** Coloca você no meio, como no Valorant. */
+function centro(meHtml,outros,n){
+  const pos=n<=2?0:1,arr=[...outros];arr.splice(pos,0,meHtml);return arr.slice(0,Math.max(n,1)).join("");
+}
+function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor=""}={}){
   const game=findGame(gameId);
-  const ativa=pv.ativaDe(session.userId);
-  const sq=pv.verFila(pv.filaDe(session.userId),session.userId);
-  const abertas=pv.abertas(gameId);
-  const historico=pv.minhas(session.userId,6);
-  const ativaBox=ativa?(()=>{const v=pv.ver(ativa,session.userId);return `<a class="bh-pv-now" href="/valendo/${v.id}"${v.status==="pagando"&&!(v.eu&&v.eu.pago)?` data-pv-go="/valendo/${v.id}"`:""}><span class="bh-pv-now-k">Sua partida agora</span>
-      <b>${h(v.formato)} · ${h(reais(v.valor))} por jogador</b>${pill(v.status)}<span class="bh-pv-now-go">Abrir →</span></a>`;})():"";
-  const squadBox=sq?`<section class="bh-pv-squad" ${sq.status==="procurando"?"data-pv-auto":""}>
-      <div class="bh-pv-squad-h"><span class="bh-pv-k">Seu squad · ${h(sq.nome)} · ${h(reais(sq.valor))} por jogador</span>
-        <form method="post" action="/valendo/squad/sair">${csrf(session)}<button class="bh-pv-link" type="submit">${sq.capitao?"Desfazer squad":"Sair do squad"}</button></form></div>
-      <ul class="bh-pv-members">${sq.membros.map(m=>`<li>${avatar(m)}<span>${h(m.name)}</span>${m.capitao?'<em>capitão</em>':""}</li>`).join("")}${Array.from({length:sq.faltam},()=>'<li class="is-empty"><span class="bh-pv-av">+</span><span>Vaga</span></li>').join("")}</ul>
-      ${sq.status==="procurando"
-        ?`<div class="bh-pv-search"><span class="bh-pv-spin" aria-hidden="true"></span><b>Procurando adversário…</b><small>${sq.naFila>1?`${sq.naFila} squads na fila desse valor`:"Você é o primeiro na fila desse valor"}</small>
-          ${sq.capitao?`<form method="post" action="/valendo/parar">${csrf(session)}<button class="bh-pv-link" type="submit">Parar de procurar</button></form>`:""}</div>`
-        :sq.faltam?`<p class="bh-pv-code">Mande o código para o seu time: <b>${h(sq.codigo)}</b></p>`
-        :sq.capitao?`<form method="post" action="/valendo/procurar">${csrf(session)}<input type="hidden" name="id" value="${sq.id}"><button class="bh-pv-btn is-main" type="submit">Procurar partida</button></form>`
-        :`<p class="bh-pv-code">Squad completo. O capitão clica em Procurar partida.</p>`}
-    </section>`:"";
-  const fmt=[1,2,3,4].map(n=>`<label class="bh-pv-chip"><input type="radio" name="por_time" value="${n}"${n===1?" checked":""}><span>${pv.NOME_FORMATO[n]}</span></label>`).join("");
-  const filaFmt=[1,2,3].map(n=>`<label class="bh-pv-chip"><input type="radio" name="por_time" value="${n}"${n===1?" checked":""}><span>${pv.NOME_FILA[n]}</span></label>`).join("");
-  const filaVal=pv.VALORES_FILA.map((v,i)=>`<label class="bh-pv-chip"><input type="radio" name="valor" value="${v/100}"${i===1?" checked":""}><span>${h(reais(v))}</span></label>`).join("");
-  const livre=!ativa&&!sq;
-  const criar=`<section class="bh-pv-card">
-      <span class="bh-pv-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
-      <h2>Criar sala</h2><p>Você define o valor, quantos contra quantos e a senha da sala do jogo. A senha só aparece quando todos pagarem.</p>
-      ${livre?`<form method="post" action="/valendo/criar" class="bh-pv-form">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">
-        <fieldset><legend>Quantos contra quantos</legend><div class="bh-pv-chips">${fmt}</div></fieldset>
-        <label class="bh-pv-field"><span>Valor por jogador (R$)</span><input name="valor" inputmode="decimal" required placeholder="5" maxlength="7" autocomplete="off"></label>
-        <div class="bh-pv-2"><label class="bh-pv-field"><span>Senha da sala</span><input name="senha" required minlength="3" maxlength="24" autocomplete="off" placeholder="ex.: rush123"></label>
-        <label class="bh-pv-field"><span>ID da sala <small>(opcional)</small></span><input name="sala" maxlength="32" autocomplete="off" placeholder="ex.: 845120"></label></div>
-        <button class="bh-pv-btn is-main" type="submit">Criar e pagar a minha parte</button>
-        <small class="bh-pv-hint">Sua carteira: ${h(reais(saldo))}. Sem taxa: o time que ganhar leva tudo.</small></form>`
-        :`<p class="bh-pv-busy">Termine a sua partida ou saia do squad para criar outra sala.</p>`}
-    </section>`;
-  const procurar=`<section class="bh-pv-card">
-      <span class="bh-pv-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
-      <h2>Procurar partida</h2><p>Monte o squad, escolha o valor e entre na fila. Achou adversário: todos pagam em ${pv.PRAZO_PAGAR_MIN} minutos e a senha é liberada.</p>
-      ${livre?`<form method="post" action="/valendo/squad" class="bh-pv-form">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">
-        <fieldset><legend>Seu squad</legend><div class="bh-pv-chips">${filaFmt}</div></fieldset>
-        <fieldset><legend>Valor por jogador</legend><div class="bh-pv-chips">${filaVal}</div></fieldset>
-        <button class="bh-pv-btn is-main" type="submit">Montar squad e procurar</button>
-        <small class="bh-pv-hint">X1 entra na fila na hora. Duo e trio ganham um código para o time entrar.</small></form>
-        <form method="post" action="/valendo/squad/entrar" class="bh-pv-join">${csrf(session)}<label class="bh-visually-hidden" for="pv-sq">Código do squad</label>
-          <input id="pv-sq" name="codigo" placeholder="SQ-XXXXXX" maxlength="9" autocomplete="off" spellcheck="false"><button class="bh-pv-btn" type="submit">Entrar no squad</button></form>`
-        :`<p class="bh-pv-busy">Você já está numa partida ou num squad.</p>`}
-    </section>`;
-  const linhas=abertas.length?abertas.map(p=>{
-    const [a,b]=p.lados;
-    const meu=ativa&&ativa.id===p.id;
-    return `<li class="bh-pv-row"><div class="bh-pv-row-m"><b>${h(p.formato)}</b><span>${h(reais(p.valor))} por jogador</span></div>
-      <div class="bh-pv-row-p"><small>Prêmio por jogador</small><b>${h(reais(p.premioPorJogador))}</b></div>
-      <div class="bh-pv-row-s"><span>Time A ${p.porTime-a.vagas}/${p.porTime}</span><span>Time B ${p.porTime-b.vagas}/${p.porTime}</span></div>
-      <a class="bh-pv-btn${meu?"":" is-main"}" href="/valendo/${p.id}">${meu?"Sua sala":"Ver e entrar"}</a></li>`;}).join("")
-    :`<li class="bh-pv-empty">Nenhuma sala aberta agora. Crie a sua ou procure partida.</li>`;
-  const hist=historico.length?`<section class="bh-pv-sec"><h3>Suas últimas partidas</h3><ul class="bh-pv-hist">${historico.map(p=>{
-      const ganhou=p.status==="finalizada"&&p.eu&&p.vencedor===p.eu.lado;
-      return `<li><a href="/valendo/${p.id}"><span>${h(p.formato)} · ${h(reais(p.valor))}</span><b class="${p.status==="cancelada"?"":ganhou?"is-win":"is-loss"}">${p.status==="cancelada"?"Cancelada · devolvido":ganhou?"Ganhou "+h(reais(p.premioPorJogador)):"Perdeu"}</b></a></li>`;}).join("")}</ul></section>`:"";
-  const body=`<section class="bh-pv"><div class="bh-wrap">
-    <a class="bh-pv-back" href="/jogo/${h(gameId)}">← ${h(game?game.name:"Jogo")}</a>
-    <header class="bh-pv-head"><p class="bh-pv-k">${h(game?game.name:"")}</p><h1>Partida Valendo</h1>
-      <p>Desafie outro time valendo dinheiro. Todos pagam a parte, a senha da sala aparece e quem ganhar leva tudo.</p>
-      <span class="bh-pv-wallet">Carteira <b>${h(reais(saldo))}</b></span></header>
-    ${flash(ok,erro)}${ativaBox}${squadBox}
-    <div class="bh-pv-grid">${criar}${procurar}</div>
-    <section class="bh-pv-sec"><h3>Salas abertas</h3><ul class="bh-pv-list">${linhas}</ul></section>
-    <section class="bh-pv-sec"><h3>Como funciona</h3><ol class="bh-pv-how">
-      <li><b>Monte ou entre</b><span>Crie uma sala com valor e senha, ou procure partida com o seu squad.</span></li>
-      <li><b>Todos pagam</b><span>Cada jogador paga a parte com a carteira ou Pix. Quem sair antes recebe de volta.</span></li>
-      <li><b>Senha liberada</b><span>Com todos pagos, a senha da sala aparece só para quem vai jogar.</span></li>
-      <li><b>Resultado</b><span>Os dois capitães dizem quem ganhou. Se discordarem, a staff decide pelos prints.</span></li></ol></section>
-    ${hist}
-  </div></section>`;
-  return c.page({title:"Partida Valendo · "+(game?game.name:""),description:"Crie sala ou procure partida valendo no "+(game?game.name:""),body,styles:["valendo.css"],scripts:["ui/valendo.js"]});
+  const me=session.userId;
+  const ativa=pv.ativaDe(me);
+  const sq=pv.verFila(pv.filaDe(me),me);
+  const eu={id:me,name:session.name||session.username||"Você",avatar:session.avatar||""};
+  try{Object.assign(eu,require("../../src/social").person(me,gameId)||{});eu.id=me;}catch{}
+  const vals=pv.VALORES_FILA;
+  let n=sq?sq.porTime:(MODOS.some(m=>m[0]===String(modo))?String(modo):"2");
+  const v=sq?sq.valor:(vals.includes(Math.round(Number(valor)*100))?Math.round(Number(valor)*100):500);
+  const link=(m,val)=>`/jogo/${h(gameId)}/valendo?modo=${m}&valor=${val/100}`;
+  const achou=ativa&&ativa.status==="pagando";
+  if(achou)n=String(ativa.por_time);
+  const tabs=`<nav class="bh-lob-tabs" id="modos" aria-label="Modo">${MODOS.map(([id,name])=>{
+      const on=String(n)===id,lock=(sq||achou)&&!on;
+      return lock?`<span class="bh-lob-tab is-off" aria-disabled="true">${h(name)}</span>`:`<a class="bh-lob-tab${on?" is-on":""}" href="${link(id,v)}"${on?' aria-current="page"':""}>${h(name)}</a>`;}).join("")}</nav>`;
+  const top=`<header class="bh-lob-top"><a class="bh-lob-back" href="/jogo/${h(gameId)}">‹ Voltar <b>// Partida Valendo</b></a><span class="bh-lob-wallet">Carteira <b>${h(money(saldo))}</b></span></header>`;
+  let stage="",bar="",auto=false;
+  if(ativa&&ativa.status==="pagando"){
+    // Achou partida (modelo 8): os dois times com VS e cada um paga a parte.
+    const vw=pv.ver(ativa,me);auto=true;
+    const lado=L=>`<div class="bh-lob-side">${L.jogadores.map(j=>card(j,{me:j.id===me,cap:j.capitao,status:j.pago?"pago":"falta"})).join("")}</div>`;
+    stage=`<p class="bh-lob-found">Partida encontrada! · ${h(vw.formato)} · ${h(reais(vw.valor))} por jogador · prêmio ${h(reais(vw.pote))}</p>
+      <div class="bh-lob-cards is-vs n-${vw.porTime}">${lado(vw.lados[0])}<span class="bh-lob-vs" aria-hidden="true">VS</span>${lado(vw.lados[1])}</div>`;
+    bar=vw.eu&&!vw.eu.pago
+      ?`<form method="post" action="/valendo/pagar">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button class="bh-lob-play" type="submit"${saldo<vw.valor?" disabled":""}><span>Pagar ${h(reais(vw.valor))}</span><small>Tempo para pagar <b data-pv-clock="${Number(vw.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b></small></button></form>
+        <form method="post" action="/valendo/pix">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button class="bh-lob-box is-btn" type="submit"><small>Ou pague com</small><b>Pix</b></button></form>`
+      :`<div class="bh-lob-play is-wait is-paid"><span>Pago ✓</span><small>Esperando os outros · <b data-pv-clock="${Number(vw.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b></small></div>`;
+    bar+=`<form method="post" action="/valendo/sair" class="bh-lob-quit">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button type="submit">Desistir (cancela para todos)</button></form>`;
+  }else if(n==="sala"){
+    const abertas=pv.abertas(gameId);
+    const fmt=[1,2,3,4].map(k=>`<label class="bh-pv-chip"><input type="radio" name="por_time" value="${k}"${k===1?" checked":""}><span>${pv.NOME_FORMATO[k]}</span></label>`).join("");
+    stage=`<div class="bh-lob-sala"><section class="bh-lob-panel"><h2>Criar sala</h2><p>Você define o valor, quantos contra quantos e a senha da sala do jogo. A senha só aparece quando todos pagarem.</p>
+        ${sq?`<p class="bh-pv-busy">Saia do squad da fila para criar uma sala.</p>`:`<form method="post" action="/valendo/criar" class="bh-pv-form">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">
+          <fieldset><legend>Quantos contra quantos</legend><div class="bh-pv-chips">${fmt}</div></fieldset>
+          <label class="bh-pv-field"><span>Valor por jogador (R$)</span><input name="valor" inputmode="decimal" required placeholder="5" maxlength="7" autocomplete="off"></label>
+          <div class="bh-pv-2"><label class="bh-pv-field"><span>Senha da sala</span><input name="senha" required minlength="3" maxlength="24" autocomplete="off" placeholder="ex.: rush123"></label>
+          <label class="bh-pv-field"><span>ID da sala <small>(opcional)</small></span><input name="sala" maxlength="32" autocomplete="off" placeholder="ex.: 845120"></label></div>
+          <button class="bh-pv-btn is-main" type="submit">Criar e pagar a minha parte</button><small class="bh-pv-hint">Sem taxa: o time que ganhar leva tudo.</small></form>`}</section>
+      <section class="bh-lob-panel"><h2>Salas abertas</h2><ul class="bh-pv-list">${abertas.length?abertas.map(p=>{const [A,B]=p.lados;
+          return `<li class="bh-pv-row is-lob"><div class="bh-pv-row-m"><b>${h(p.formato)}</b><span>${h(reais(p.valor))} por jogador · prêmio ${h(reais(p.premioPorJogador))} cada</span></div>
+            <div class="bh-pv-row-s"><span>Time A ${p.porTime-A.vagas}/${p.porTime}</span><span>Time B ${p.porTime-B.vagas}/${p.porTime}</span></div><a class="bh-pv-btn is-main" href="/valendo/${p.id}">Entrar</a></li>`;}).join("")
+        :`<li class="bh-pv-empty">Nenhuma sala aberta agora. Crie a sua.</li>`}</ul></section></div>`;
+  }else{
+    const N=Number(n),nome=pv.NOME_FILA[N];
+    const membros=sq?sq.membros:[{...eu,capitao:true}];
+    const meuCard=card(membros.find(m=>m.id===me)||eu,{me:true,cap:sq?sq.capitao:true,status:"pronto"});
+    const outros=membros.filter(m=>m.id!==me).map(m=>card(m,{cap:m.capitao,status:"pronto"}));
+    const cria=`<input type="hidden" name="jogo" value="${h(gameId)}"><input type="hidden" name="por_time" value="${N}"><input type="hidden" name="valor" value="${v/100}">`;
+    while(outros.length<N-1)outros.push(sq?plusSlot(session,{code:sq.status==="montando"?sq.codigo:"",label:sq.status==="montando"?"Convidar":"Vaga"}):plusSlot(session,{form:cria}));
+    stage=`<div class="bh-lob-cards n-${N}">${centro(meuCard,outros,N)}</div>
+      ${!sq&&N>1?`<form method="post" action="/valendo/squad/entrar" class="bh-lob-join">${csrf(session)}<label class="bh-visually-hidden" for="lob-code">Código do squad de um amigo</label><input id="lob-code" name="codigo" placeholder="Código SQ-XXXXXX" maxlength="9" autocomplete="off" spellcheck="false"><button type="submit">Entrar no squad</button></form>`:""}`;
+    // SQUAD · TROCAR/SAIR
+    const sqBox=sq?`<form method="post" action="/valendo/squad/sair" class="bh-lob-box">${csrf(session)}<small>Squad</small><b>${h(nome)} · ${sq.membros.length}/${N}</b><button class="bh-lob-tr" type="submit">${sq.capitao?"Desfazer":"Sair"}</button></form>`
+      :`<div class="bh-lob-box"><small>Squad</small><b>${h(nome)}</b><a class="bh-lob-tr" href="#modos">Trocar</a></div>`;
+    // VALOR · TROCAR
+    const valBox=sq?`<div class="bh-lob-box"><small>Valor</small><b>${h(reais(v))}</b><span class="bh-lob-tr is-fixed">Por jogador</span></div>`
+      :`<details class="bh-lob-box is-dd" data-gf-dd><summary><small>Valor</small><b>${h(reais(v))}</b><span class="bh-lob-tr">Trocar</span></summary><div class="bh-lob-menu">${vals.map(x=>`<a href="${link(N,x)}"${x===v?' aria-current="true"':""}>${h(reais(x))} <small>por jogador</small></a>`).join("")}</div></details>`;
+    // JOGAR (modelo 2) / procurando (modelo 7)
+    let play;
+    if(sq&&sq.status==="procurando"){
+      auto=true;
+      play=`<div class="bh-lob-play is-search" role="status"><span data-pv-since="${Number(sq.procurandoDesde)||Date.now()}">00:00</span><small>Procurando adversário · ${sq.naFila>1?`${sq.naFila} squads na fila`:"você é o primeiro na fila"}</small></div>
+        ${sq.capitao?`<form method="post" action="/valendo/parar">${csrf(session)}<button class="bh-lob-box is-btn is-cancel" type="submit"><b>Cancelar</b></button></form>`:""}`;
+    }else if(sq){
+      auto=true;
+      play=sq.faltam?`<div class="bh-lob-play is-wait"><span>Jogar</span><small>Falta${sq.faltam>1?"m":""} ${sq.faltam} no squad · código ${h(sq.codigo)}</small></div>`
+        :sq.capitao?`<form method="post" action="/valendo/procurar">${csrf(session)}<input type="hidden" name="id" value="${sq.id}"><button class="bh-lob-play" type="submit"><span>Jogar</span><small>${h(reais(v))} por jogador · procurar partida</small></button></form>`
+        :`<div class="bh-lob-play is-wait"><span>Jogar</span><small>Esperando o capitão apertar</small></div>`;
+    }else{
+      play=`<form method="post" action="/valendo/squad">${csrf(session)}${cria}<button class="bh-lob-play" type="submit"><span>Jogar</span><small>${N===1?`${h(reais(v))} · procurar partida`:"Criar squad e convidar"}</small></button></form>`;
+    }
+    bar=sqBox+play+valBox;
+  }
+  const hint=n!=="sala"&&!(ativa&&ativa.status==="pagando")?`<p class="bh-lob-hint">Quando achar a partida, cada jogador paga ${h(reais(v))} (carteira ou Pix) em até ${pv.PRAZO_PAGAR_MIN} minutos. Todos pagaram: a senha da sala aparece. Sem taxa: o time que ganhar leva tudo.</p>`:"";
+  const body=`<section class="bh-lob"${auto?" data-pv-auto":""}><div class="bh-lob-bg" aria-hidden="true"></div>
+    ${top}${tabs}${flash(ok,erro)}<div class="bh-lob-stage">${stage}</div>${bar?`<div class="bh-lob-bar">${bar}</div>`:""}${hint}</section>`;
+  return c.page({title:"Partida Valendo · "+(game?game.name:""),description:"Lobby da Partida Valendo do "+(game?game.name:""),body,styles:["valendo.css"],scripts:["ui/valendo.js"]});
 }
 
 /* ---------------- página da partida ---------------- */

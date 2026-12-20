@@ -111,3 +111,35 @@ test("Pix da parte: o depósito cai e já entra na sala",()=>{
   const v=pv.ver(pv.partida(p.id),b);
   assert.equal(v.status,"liberada");assert.equal(v.eu.lado,2);assert.equal(bal(b),0);
 });
+
+test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mostra cada estado",()=>{
+  const view=require("../web/components/valendo");
+  const t1=[user(),user(),user(),user()],t2=[user(),user(),user(),user()];
+  const sess=id=>({userId:id,name:"Rush",csrf:"x"});
+  const lobby=(id,q={})=>view.hubPage(sess(id),"el-rush",{saldo:2000,...q});
+  let html=lobby(t1[0],{modo:"4",valor:"10"});
+  for(const aba of ["X1","Duo","Trio","Squad","Sala personalizada"])assert.match(html,new RegExp(`>${aba}<`),"aba "+aba);
+  assert.equal((html.match(/bh-lob-card is-empty/g)||[]).length,3,"Squad: você no meio e 3 vagas para convidar");
+  const s1=pv.montarSquad(t1[0],{gameId:"el-rush",porTime:4,valor:"10"});
+  assert.equal(s1.por_time,4);
+  for(const id of t1.slice(1,3))pv.entrarSquad(id,s1.codigo);
+  assert.throws(()=>pv.procurar(t1[0],s1.id),/Falta 1/);
+  html=lobby(t1[1]);
+  assert.match(html,new RegExp(s1.codigo),"a vaga mostra o código do squad");
+  assert.equal((html.match(/class="bh-lob-card(?: is-me)?"/g)||[]).length,3,"quem entrou aparece no cartão");
+  pv.entrarSquad(t1[3],s1.codigo);
+  assert.equal(pv.procurar(t1[0],s1.id).status,"procurando");
+  assert.match(lobby(t1[0]),/data-pv-since=/,"procurando: o JOGAR vira contador");
+  const s2=pv.montarSquad(t2[0],{gameId:"el-rush",porTime:4,valor:"10"});
+  for(const id of t2.slice(1))pv.entrarSquad(id,s2.codigo);
+  assert.equal(pv.procurar(t2[0],s2.id).status,"achou");
+  const m=pv.ativaDe(t1[2]);
+  assert.equal(m.por_time,4);assert.equal(m.status,"pagando");
+  html=lobby(t1[2]);
+  assert.match(html,/bh-lob-vs/,"achou: os dois times com VS");
+  assert.equal((html.match(/FALTA PAGAR/g)||[]).length,8);
+  assert.match(html,/action="\/valendo\/pagar"/);
+  for(const id of [...t1,...t2])pv.pagar(id,m.id);
+  assert.equal(pv.partida(m.id).status,"liberada");
+  assert.equal(bal(t1[0]),1000);
+});
