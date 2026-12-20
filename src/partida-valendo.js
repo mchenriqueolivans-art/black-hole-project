@@ -128,7 +128,18 @@ function configSala({nome,senha,modoJogo="clash",porTime,jogadores:qtd,rodadas=1
   const ops=[...new Set(lista(opcoes).map(o=>String(o).trim()).filter(o=>OPCOES_DO[modo].includes(o)))];
   return {nome:nm||(atual&&atual.nome)||null,senha:pass||null,modo,porTime:n,times,rodadas:rod,opcoes:ops.join(",")};
 }
-function criarSala(userId,dados={},{depositoId=null}={}){
+/**
+ * Criar sala estando num squad da fila (dono, 20 Dez 2026): montando, sai do squad sem perguntar; procurando partida,
+ * só sai se a pessoa confirmar (sairDaFila). Partida já achada/paga continua bloqueando (livre()).
+ */
+function saiDoSquadParaSala(userId,sairDaFila){
+  const f=filaDe(userId);
+  if(!f)return;
+  if(f.status==="procurando"&&!sairDaFila)fail("Você está na fila procurando partida. Saia da fila para criar uma sala.",409);
+  if(f.status==="procurando"&&f.capitao_id===String(userId))pararBusca(userId);
+  sairSquad(userId);
+}
+function criarSala(userId,dados={},{depositoId=null,sairDaFila=false}={}){
   const {gameId,valor,salaJogo=""}=dados;
   checaJogo(gameId);
   const v=cents(valor);
@@ -136,6 +147,7 @@ function criarSala(userId,dados={},{depositoId=null}={}){
   const cfg=configSala(dados);
   const sala=clean(salaJogo,32);
   return store.tx(()=>{
+    saiDoSquadParaSala(userId,sairDaFila);
     livre(userId);
     const pay=cobra(userId,v,{depositoId});
     const cod=codigo("PV");

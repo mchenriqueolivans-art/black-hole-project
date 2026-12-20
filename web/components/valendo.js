@@ -116,7 +116,8 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
   const v=sq?sq.valor:(vals.includes(Math.round(Number(valor)*100))?Math.round(Number(valor)*100):500);
   const page=(body,extra="")=>c.page({title:"Partida Valendo · "+(game?game.name:""),description:"Lobby da Partida Valendo do "+(game?game.name:""),
     body:body+toast(ok,erro)+extra,styles:["valendo.css"],scripts:["ui/valendo.js"],bare:true});
-  if(n==="sala"&&!achou)return page(salasTela(session,gameId,{saldo,filtro,v,emSquad:Boolean(sq)}).replace("<dialog",abrir==="criar"?"<dialog data-pv-start-open":"<dialog"));
+  // Salas personalizadas (abre também com a partida da fila achada: o Criar sala pergunta se quer sair dela).
+  if(String(modo)==="sala")return page(salasTela(session,gameId,{saldo,filtro,v,sq,ativa:achou?pv.ver(ativa,me):null}).replace('id="pv-criar"',abrir==="criar"&&!achou?'id="pv-criar" data-pv-start-open':'id="pv-criar"'));
   const link=(m,val)=>`/jogo/${h(gameId)}/valendo?modo=${m}&valor=${val/100}`;
   const capMonta=sq&&sq.capitao&&sq.status==="montando";
   const pend=sq?pv.pendentesDoSquad(sq.id):[];
@@ -205,26 +206,27 @@ function resumoSala({modo,porTime,qtd,rodadas,valor}){
   return `Clash ${eq} · 2 times de ${porTime} · vence quem ganhar ${rodadas} rodada${rodadas>1?"s":""} · ${reais(valor)} por jogador · prêmio ${reais(valor*porTime*2)}`;
 }
 const seg=(name,itens,{tipo="radio"}={})=>itens.map(([val,txt,on,extra=""])=>`<label class="bh-cs-opt${extra}"><input type="${tipo}" name="${name}" value="${h(val)}"${on?" checked":""}${extra.includes("is-off")?" disabled":""}><span>${h(txt)}</span></label>`).join("");
-function formSala(session,{gameId,saldo,v=500,p=null}){
+/** Formulário de criar/editar. No computador fica em duas colunas para caber inteiro na tela, sem rolar. */
+function formSala(session,{gameId,saldo,v=500,p=null,confirma=""}){
   const edit=Boolean(p);
   const modo=p?p.modoJogo:"br",porTime=p?p.porTime:1,qtd=p&&p.modoJogo==="br"?p.times*p.porTime:16,rod=p&&p.rodadas||1,ops=new Set(p?p.opcoes:[]);
   const valor=p?p.valor:v;
   const opcoes=Object.entries(pv.OPCOES).map(([k,txt])=>[k,txt,ops.has(k),k==="dinheiro"?" is-clash":""]);
   const minQtd=p?Math.max(...p.lados.filter(l=>l.jogadores.length).map(l=>l.lado),0)*p.porTime:0;
-  return `<form method="post" action="${edit?"/valendo/editar":"/valendo/criar"}" class="bh-cs" data-pv-resumo>${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">${edit?`<input type="hidden" name="id" value="${p.id}">`:""}
-    <div class="bh-cs-2"><label class="bh-cs-f"><small>Nome da sala</small><input name="nome" required minlength="3" maxlength="20" placeholder="3 a 20 letras" autocomplete="off" value="${edit?h(p.nome):""}"></label>
-      <label class="bh-cs-f"><small>Senha (opcional)</small><span class="bh-cs-pass"><input type="password" name="senha" maxlength="24" placeholder="Vazio = criada quando começar" autocomplete="new-password" value="${edit&&p.senha?h(p.senha):""}">
-        <button type="button" data-pv-eye aria-label="Mostrar senha" aria-pressed="false">${OLHO}</button></span></label></div>
-    ${edit?`<p class="bh-cs-fixo">${h(p.modoNome)} · ${h(reais(p.valor))} por jogador <small>(modo, equipe e valor não mudam depois de criada)</small></p>`
-      :`<fieldset><legend>Modo de jogo</legend><div class="bh-cs-seg n2">${seg("modo_jogo",[["br","Battle Royale",modo==="br"],["clash","Clash",modo==="clash"]])}</div></fieldset>
-    <fieldset><legend>Modo de equipe</legend><div class="bh-cs-seg n3">${seg("por_time",[["1","Solo",porTime===1],["2","Duo",porTime===2],["4","Squad",porTime===4]])}</div></fieldset>`}
-    ${!edit||modo==="br"?`<fieldset class="is-br"><legend>Quantidade de jogadores</legend><div class="bh-cs-seg n6">${seg("jogadores",pv.QTD_BR.map(q=>[String(q),String(q),q===qtd,q<minQtd?" is-off":""]))}</div></fieldset>`:""}
-    ${!edit||modo==="clash"?`<fieldset class="is-clash"><legend>Rodadas para vencer</legend><div class="bh-cs-seg n7">${seg("rodadas",Array.from({length:13},(_,i)=>[String(i+1),String(i+1),i+1===rod]))}</div></fieldset>`:""}
-    <fieldset><legend>Opções da partida</legend><div class="bh-cs-seg is-ops">${seg("opcoes",edit?opcoes.filter(o=>pv.OPCOES_DO[modo].includes(o[0])).map(o=>[o[0],o[1],o[2]]):opcoes,{tipo:"checkbox"})}</div></fieldset>
-    ${edit?`<label class="bh-cs-f"><small>ID da sala no jogo <i>(opcional)</i></small><input name="sala" maxlength="32" autocomplete="off" placeholder="ex.: 845120" value="${p.salaJogo?h(p.salaJogo):""}"></label>`
-      :`<label class="bh-cs-f"><small>Valor por jogador (R$)</small><input name="valor" inputmode="decimal" required maxlength="7" autocomplete="off" value="${valor/100}" data-pv-valor></label>`}
-    ${edit?"":`<p class="bh-cs-resumo" data-pv-resumo-out>${h(resumoSala({modo,porTime,qtd,rodadas:rod,valor}))}</p>`}
-    <button class="bh-salas-criar is-in" type="submit"><b>${edit?"Salvar sala":"Criar sala"}</b>${edit?"":`<span class="bh-cs-cost" data-pv-custo>${h(reais(valor))}</span>`}</button>
+  return `<form method="post" action="${edit?"/valendo/editar":"/valendo/criar"}" class="bh-cs is-grid${edit?" is-edit":""}" data-pv-resumo${confirma?` data-pv-confirma="${confirma}"`:""}>${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">${edit?`<input type="hidden" name="id" value="${p.id}">`:`<input type="hidden" name="sair_fila" value="" data-pv-sair-fila>`}
+    <label class="bh-cs-f a-nome"><small>Nome da sala</small><input name="nome" required minlength="3" maxlength="20" placeholder="3 a 20 letras" autocomplete="off" value="${edit?h(p.nome):""}"></label>
+    <label class="bh-cs-f a-senha"><small>Senha (opcional)</small><span class="bh-cs-pass"><input type="password" name="senha" maxlength="24" placeholder="Vazio = criada quando começar" autocomplete="new-password" value="${edit&&p.senha?h(p.senha):""}">
+      <button type="button" data-pv-eye aria-label="Mostrar senha" aria-pressed="false">${OLHO}</button></span></label>
+    ${edit?`<p class="bh-cs-fixo a-fixo">${h(p.modoNome)} · ${h(reais(p.valor))} por jogador <small>(modo, equipe e valor não mudam depois de criada)</small></p>`
+      :`<fieldset class="a-modo"><legend>Modo de jogo</legend><div class="bh-cs-seg n2">${seg("modo_jogo",[["br","Battle Royale",modo==="br"],["clash","Clash",modo==="clash"]])}</div></fieldset>
+    <fieldset class="a-equipe"><legend>Modo de equipe</legend><div class="bh-cs-seg n3">${seg("por_time",[["1","Solo",porTime===1],["2","Duo",porTime===2],["4","Squad",porTime===4]])}</div></fieldset>`}
+    ${!edit||modo==="br"?`<fieldset class="is-br a-qtd"><legend>Quantidade de jogadores</legend><div class="bh-cs-seg n6">${seg("jogadores",pv.QTD_BR.map(q=>[String(q),String(q),q===qtd,q<minQtd?" is-off":""]))}</div></fieldset>`:""}
+    ${!edit||modo==="clash"?`<fieldset class="is-clash a-qtd"><legend>Rodadas para vencer</legend><div class="bh-cs-seg n7">${seg("rodadas",Array.from({length:13},(_,i)=>[String(i+1),String(i+1),i+1===rod]))}</div></fieldset>`:""}
+    <fieldset class="a-ops"><legend>Opções da partida</legend><div class="bh-cs-seg is-ops">${seg("opcoes",edit?opcoes.filter(o=>pv.OPCOES_DO[modo].includes(o[0])).map(o=>[o[0],o[1],o[2]]):opcoes,{tipo:"checkbox"})}</div></fieldset>
+    ${edit?`<label class="bh-cs-f a-valor"><small>ID da sala no jogo <i>(opcional)</i></small><input name="sala" maxlength="32" autocomplete="off" placeholder="ex.: 845120" value="${p.salaJogo?h(p.salaJogo):""}"></label>`
+      :`<label class="bh-cs-f a-valor"><small>Valor por jogador (R$)</small><input name="valor" inputmode="decimal" required maxlength="7" autocomplete="off" value="${valor/100}" data-pv-valor></label>`}
+    ${edit?"":`<p class="bh-cs-resumo a-resumo" data-pv-resumo-out>${h(resumoSala({modo,porTime,qtd,rodadas:rod,valor}))}</p>`}
+    <button class="bh-salas-criar is-in a-btn" type="submit"><b>${edit?"Salvar sala":"Criar sala"}</b>${edit?"":`<span class="bh-cs-cost" data-pv-custo>${h(reais(valor))}</span>`}</button>
   </form>`;
 }
 function dlgSala(id,titulo,corpo,{saldo=null,lock=true,cls=""}={}){
@@ -233,7 +235,7 @@ function dlgSala(id,titulo,corpo,{saldo=null,lock=true,cls=""}={}){
       <form method="dialog"><button class="bh-cs-x" aria-label="Fechar">×</button></form></div>${corpo}</dialog>`;
 }
 
-function salasTela(session,gameId,{saldo,filtro,v,emSquad=false}){
+function salasTela(session,gameId,{saldo,filtro,v,sq=null,ativa=null}){
   const todas=pv.abertas(gameId,60);
   const fx=["br","clash"].includes(filtro)?filtro:"";
   const lista=fx?todas.filter(p=>p.modoJogo===fx):todas;
@@ -260,10 +262,19 @@ function salasTela(session,gameId,{saldo,filtro,v,emSquad=false}){
         <form class="bh-salas-card" method="post" action="/valendo/codigo">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">
           <label for="pv-sala-cod"><small>Entrar por código</small></label>
           <div class="bh-salas-cod"><input id="pv-sala-cod" name="codigo" placeholder="PV-XXXXXX" maxlength="9" required autocomplete="off" spellcheck="false"><button type="submit">Entrar</button></div></form>
-        <button type="button" class="bh-salas-criar" data-pv-open="pv-criar" aria-haspopup="dialog"><b>Criar sala</b><small>${saldo<pv.MIN_CENTS?"Você está sem saldo":"Battle Royale ou Clash"}</small></button>
+        <button type="button" class="bh-salas-criar" data-pv-open="${ativa?"pv-ativa":"pv-criar"}" aria-haspopup="dialog"><b>Criar sala</b><small>${saldo<pv.MIN_CENTS?"Você está sem saldo":"Battle Royale ou Clash"}</small></button>
       </aside>
     </div></section>
-    ${dlgSala("pv-criar","Criar sala",(emSquad?`<p class="bh-lob-dlg-note">Você está num squad da fila. Para criar uma sala, desfaça o squad na caixa Squad do lobby.</p>`:"")+formSala(session,{gameId,saldo,v}),{saldo})}`;
+    ${dlgSala("pv-criar","Criar sala",formSala(session,{gameId,saldo,v,confirma:sq&&sq.status==="procurando"?"pv-fila":""}),{saldo})}
+    ${sq&&sq.status==="procurando"?dlgSala("pv-fila","Você está na fila",`<p class="bh-lob-dlg-sub">Seu squad (${h(sq.nome)} · ${h(reais(sq.valor))}) está procurando partida agora.
+        Para criar a sala, você sai da fila${sq.capitao&&sq.membros.length>1?" e o squad é desfeito":""}.</p>
+      <div class="bh-cs-pay"><button class="bh-salas-criar is-in" type="button" data-pv-confirma-ok="pv-fila"><b>Sair da fila e criar sala</b></button>
+        <form method="dialog"><button class="bh-sala-act">Continuar na fila</button></form></div>`,{lock:false,cls:" is-mini"}):""}
+    ${ativa?dlgSala("pv-ativa","Você já está numa partida",`<p class="bh-lob-dlg-sub">${ativa.eu&&ativa.eu.pago?`Você já pagou ${h(reais(ativa.valor))} na partida que a fila achou.`:"A fila achou uma partida para você e ela está esperando o pagamento."}
+        Para criar uma sala, saia dela: a partida é cancelada e todos recebem de volta.</p>
+      <div class="bh-cs-pay"><form method="post" action="/valendo/sair">${csrf(session)}<input type="hidden" name="id" value="${ativa.id}"><input type="hidden" name="jogo" value="${h(gameId)}"><input type="hidden" name="depois" value="criar">
+          <button class="bh-salas-criar is-in" type="submit"><b>Sair da partida e criar sala</b><small>Devolve para todos</small></button></form>
+        <a class="bh-sala-act is-link" href="/jogo/${h(gameId)}/valendo">Voltar para a partida</a></div>`,{lock:false,cls:" is-mini"}):""}`;
 }
 
 /* ---------------- a sala (dono, 20 Dez 2026: no jeito da sala personalizada do jogo) ----------------
@@ -311,8 +322,8 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
       <div><small>${v.modoJogo==="clash"?"Rodadas p/ vencer":"Times"}</small><b>${v.modoJogo==="clash"?v.rodadas:`${v.times} × ${v.porTime}`}</b></div></div>
     <p class="bh-sala-note is-money"><b>${h(reais(v.valor))}</b> por jogador · ${v.status==="finalizada"?"prêmio pago":"prêmio agora"} <b>${h(reais(v.pote))}</b> · sem taxa</p>
     <p class="bh-sala-note">${v.opcoesNomes.length?h(v.opcoesNomes.join(" · ")):"Sem opções extras"}</p>
-    ${aberta&&eu?`<p class="bh-sala-note">clique numa vaga livre para trocar de lugar</p>`:""}
-    ${aberta&&v.dono?`<p class="bh-sala-note">Você é o dono: clique num jogador para passar a liderança ou remover, e aperte JOGAR para iniciar.</p>`:""}
+    ${aberta&&eu?`<p class="bh-sala-note is-hint">clique numa vaga livre para trocar de lugar</p>`:""}
+    ${aberta&&v.dono?`<p class="bh-sala-note is-hint">Você é o dono: clique num jogador para passar a liderança ou remover, e aperte JOGAR para iniciar.</p>`:""}
     ${entrarLivre?`<p class="bh-sala-note">Clique numa vaga livre para entrar. Você paga ${h(reais(v.valor))} ao entrar e recebe de volta se sair antes do JOGAR.</p>`:""}
     ${v.status==="cancelada"?`<p class="bh-sala-note is-bad">${h(v.motivo||"Cancelada. Quem pagou recebeu de volta.")}</p>`:""}
     <div class="bh-sala-actions">

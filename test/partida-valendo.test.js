@@ -288,3 +288,22 @@ test("convidar amigo para a sala: popup com o nome da sala; aceitar leva para a 
   assert.equal(bal(b),2000,"aceitar não cobra: ele paga ao escolher a vaga");
   pv.cancelarSala(a,p.id);
 });
+
+test("criar sala estando no squad: montando sai sozinho; procurando só com confirmação; partida achada bloqueia",()=>{
+  const [a,b,c]=[user(),user(),user()];
+  const s=pv.montarSquad(a,{gameId:"el-rush",porTime:2,valor:"5"});pv.entrarSquad(b,s.codigo);
+  const p1=pv.criarSala(b,{gameId:"el-rush",nome:"Sai Squad",modoJogo:"clash",porTime:1,valor:"2"});
+  assert.equal(pv.filaDe(b),null,"saiu do squad ao criar");assert.equal(pv.verFila(pv.filaDe(a),a).membros.length,1);
+  pv.cancelarSala(b,p1.id);
+  pv.sairSquad(a);
+  pv.montarSquad(a,{gameId:"el-rush",porTime:1,valor:"5"});
+  assert.equal(pv.filaDe(a).status,"procurando");
+  assert.throws(()=>pv.criarSala(a,{gameId:"el-rush",nome:"Na Fila",modoJogo:"clash",porTime:1,valor:"2"}),/fila/);
+  const p2=pv.criarSala(a,{gameId:"el-rush",nome:"Na Fila",modoJogo:"clash",porTime:1,valor:"2"},{sairDaFila:true});
+  assert.equal(p2.status,"aberta");assert.equal(pv.filaDe(a),null);
+  pv.cancelarSala(a,p2.id);
+  pv.montarSquad(c,{gameId:"el-rush",porTime:1,valor:"10"});pv.montarSquad(b,{gameId:"el-rush",porTime:1,valor:"10"});
+  assert.equal(pv.ativaDe(c).status,"pagando");
+  assert.throws(()=>pv.criarSala(c,{gameId:"el-rush",nome:"Achou",modoJogo:"clash",porTime:1,valor:"2"},{sairDaFila:true}),/Partida Valendo/);
+  pv.sair(c,pv.ativaDe(c).id);
+});

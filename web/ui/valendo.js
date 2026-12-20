@@ -83,6 +83,23 @@
       abre(d);
     });
   });
+  // Criar sala estando na fila: antes de enviar, pergunta se quer sair da fila (janela na frente).
+  document.querySelectorAll("form[data-pv-confirma]").forEach(function(f){
+    f.addEventListener("submit",function(e){
+      if(f.getAttribute("data-ok")==="1")return;
+      var d=document.getElementById(f.getAttribute("data-pv-confirma"));if(!d)return;
+      e.preventDefault();abre(d);
+    });
+  });
+  document.querySelectorAll("[data-pv-confirma-ok]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var id=b.getAttribute("data-pv-confirma-ok"),f=document.querySelector('form[data-pv-confirma="'+id+'"]');if(!f)return;
+      var x=f.querySelector("[data-pv-sair-fila]");if(x)x.value="1";
+      f.setAttribute("data-ok","1");
+      var d=document.getElementById(id);if(d&&d.open)d.close();
+      if(f.requestSubmit)f.requestSubmit();else f.submit();
+    });
+  });
   document.querySelectorAll("dialog").forEach(function(d){
     // data-pv-lock (Criar/Editar sala): só fecha no X — nem clicando fora, nem no Esc.
     if(d.hasAttribute("data-pv-lock"))d.addEventListener("cancel",function(e){e.preventDefault();});
