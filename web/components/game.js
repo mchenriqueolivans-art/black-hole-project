@@ -22,7 +22,7 @@ const community=require("../../src/community");
 const requestContext=require("../../src/request-context");
 const {guildDialogs}=require("./guilds");
 const {html:h,fmtDay,fmtDayTime}=require("../../src/security");
-const {typesFor,findType,typeOf,iconOf}=require("../../src/tournament-types");
+const {typesFor,findType,typeOf,iconOf,menuFor,menuTypeOf}=require("../../src/tournament-types");
 const {assetUrl}=require("../../src/static-assets");
 
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
@@ -254,6 +254,8 @@ function cupArtImg(src,banner){
 function nextArtSrc(src){return (/^images\/tipo-[a-z0-9-]+\.webp$/.test(src)&&tryAsset(src.replace(/\.webp$/,"-800.webp")))||assetUrl(src);}
 function cupCard(t,{session,hot,loginHref}){
   const type=typeOf(t);
+  // Nome do modo no cartão: no El Rush só Contra Squad ou Battle Royale (dono, 20 Dez 2026).
+  const label=menuTypeOf(t);
   // A arte enviada para esta edição fica hospedada no próprio site: o link antigo do Discord expira.
   // Em webp (mesmo tamanho, 1194x670); sem ela registrada, continua o jpg.
   const banner=Number(t.id)===45&&t.game_id==="valorant"?(tryAsset("images/vct-champions-istanbul.webp")||assetUrl("images/vct-champions-istanbul.jpg")):
@@ -264,9 +266,9 @@ function cupCard(t,{session,hot,loginHref}){
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
-    <div class="bh-gt-card-art">${artImg}<span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
+    <div class="bh-gt-card-art">${artImg}<span class="bh-gt-tag"><i aria-hidden="true"></i>${h(label.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
     <div class="bh-gt-card-body">
-      <p class="bh-gt-card-kind">${h(type.name)}</p>
+      <p class="bh-gt-card-kind">${h(label.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>
       <p class="bh-gt-when">${isLive(t)?`<b class="bh-gt-live">● Em andamento</b>`:h(fmtDayTime(t.starts_at))}</p>
       <p class="bh-gt-info">${n>1?`Time de ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
@@ -358,17 +360,17 @@ function gameShellAntigo(game,tournaments,{session,requestedType,loginHref,guild
     :`<img src="${art}" alt="" fetchpriority="high">`;
   const ext=EXTERNAL_GAME[game.id];
   const extBtn=ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)} <i aria-hidden="true">↗</i></a>`:"";
-  const TYPES=market?[]:typesFor(game.id);
+  const TYPES=market?[]:menuFor(game.id);
   // Campeonatos ao vivo saem do tipo e vão para a categoria "Ao vivo" (dono, 2026-12-02).
   const LIVE={id:"ao-vivo",name:"Ao vivo",text:"Campeonatos acontecendo agora",lead:"Acompanhe a chave e os pontos de cada queda em tempo real"};
   // "Todos" abre por padrão (dono, 2026-12-02): ao vivo primeiro, depois as inscrições abertas e o resto.
   const ALL={id:"todos",name:"Todos",text:`Campeonatos de ${game.name}`,lead:"Ao vivo, inscrições abertas e os próximos, tudo num lugar só"};
   const byType=new Map([[ALL.id,[]],[LIVE.id,[]],...TYPES.map(x=>[x.id,[]])]);
-  if(!market)for(const t of tournaments){byType.get(isLive(t)?LIVE.id:typeOf(t).id).push(t);byType.get(ALL.id).push(t);}
+  if(!market)for(const t of tournaments){byType.get(isLive(t)?LIVE.id:menuTypeOf(t).id).push(t);byType.get(ALL.id).push(t);}
   const rank=t=>isLive(t)?0:t.status==="open"?1:t.status==="closed"?2:3;
   const byDate=(a,b)=>rank(a)-rank(b)||(rank(a)===3?String(b.starts_at).localeCompare(String(a.starts_at)):String(a.starts_at).localeCompare(String(b.starts_at)));
   for(const list of byType.values())list.sort(byDate);
-  const asked=requestedType===LIVE.id?LIVE:requestedType===ALL.id?ALL:findType(requestedType,game.id);
+  const asked=requestedType===LIVE.id?LIVE:requestedType===ALL.id?ALL:TYPES.find(x=>x.id===requestedType)||null;
   const sel=market?null:asked||ALL;
   const liveIcon="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2";
   const allIcon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
@@ -534,8 +536,9 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
   const cups=!market;
   // Lateral dos campeonatos (dono, 2026-12-11): sem "Ver guilda"; só "Entrar com convite".
-  const top=SHOWCASE.has(game.id)?gameShell(game,tournaments,{session,requestedType:type,loginHref,market})
-    :gameShellAntigo(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
+  // El Rush volta à página de campeonatos igual à dos outros jogos, só com Contra Squad e Battle Royale
+  // (dono, 20 Dez 2026). A página nova (gameShell) fica guardada, sem uso por enquanto.
+  const top=gameShellAntigo(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
   // Guildas em página própria, selecionada como segundo módulo do jogo.
   if(guildsPage){
     // A lista de guildas só é montada aqui: a página de campeonatos não usa (auditoria, 14 Dez 2026).

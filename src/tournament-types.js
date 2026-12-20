@@ -60,6 +60,24 @@ function typeOf(t){
     ||(t&&t.format==="mata-mata"?list[0]:list.find(x=>x.format==="quedas"||x.id==="liga"))
     ||list[0];
 }
+// Menu de campeonatos do El Rush só com dois modos (dono, 20 Dez 2026: "apenas com os modo contra squad
+// e battle royale"). Só a vitrine muda: criar e validar campeonato continuam com os tipos de battle royale.
+// Cada campeonato cai no modo pelo jeito de jogar: chave mata-mata = Contra Squad; o resto = Battle Royale.
+const MENU=Object.freeze({
+  "el-rush":Object.freeze([
+    Object.freeze({id:"contra-squad",...BASE["contra-squad"],text:"Squad contra squad em sala personalizada",lead:"Squad contra squad, quem perde sai"}),
+    Object.freeze({id:"battle-royale",name:"Battle Royale",color:BASE.quedas.color,format:"quedas",icon:"quedas",text:"Todos os squads na mesma ilha",lead:"Os squads jogam juntos as quedas e somam pontos por colocação e abates"})
+  ])
+});
+/** Tipos do menu lateral da página do jogo (o El Rush tem os seus; os outros usam os tipos do jogo). */
+const menuFor=gameId=>MENU[gameId]||typesFor(gameId);
+/** Em qual item do menu um campeonato aparece. */
+function menuTypeOf(t){
+  const list=MENU[t&&t.game_id];
+  if(!list)return typeOf(t);
+  const base=typeOf(t);
+  return list.find(x=>x.id===base.id)||((t&&t.format==="mata-mata")||base.format==="mata-mata"?list[0]:list[1]);
+}
 /** Erro em texto se o tipo/formato não servem para o jogo; null se está tudo certo. */
 function checkFor(gameId,category,format){
   const game=require("./games").findGame(gameId);
@@ -88,5 +106,5 @@ const ICONS=Object.freeze({
   treino:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
   convite:"M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 0 0-4V4H3zM14 4v12"
 });
-const iconOf=id=>ICONS[id]||ICONS.eliminatoria;
-module.exports={TYPES,typesFor,findType,typeOf,checkFor,genreOf,iconOf};
+const iconOf=id=>ICONS[id==="battle-royale"?"quedas":id]||ICONS.eliminatoria;
+module.exports={menuFor,menuTypeOf,TYPES,typesFor,findType,typeOf,checkFor,genreOf,iconOf};
