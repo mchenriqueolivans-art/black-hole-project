@@ -1,27 +1,66 @@
-/* Tela de início estática (dono, 20 Dez 2026): uma tela só, leve em qualquer computador.
-   Imagem fixa do buraco negro atrás; título e botões à esquerda; atalhos embaixo. Nada anima. */
+/* Tela de início estática (dono, 21 Dez 2026: layout 3 "Vitrine" do quadro). Uma tela só, leve em qualquer
+   computador: imagem fixa do buraco negro atrás, texto à esquerda e a vitrine inclinada dos jogos à direita;
+   atalhos com ícone embaixo. Só a capa que você passa o mouse se mexe. */
 .bh-ini{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:calc(100svh - 61px);overflow:hidden;background:#05030a}
 .bh-ini-bg{position:absolute;inset:0;z-index:-1}
-.bh-ini-bg img{width:100%;height:100%;object-fit:cover;object-position:70% 50%}
-.bh-ini-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,3,10,.82) 0,rgba(5,3,10,.35) 42%,rgba(5,3,10,0) 62%),linear-gradient(0deg,rgba(5,3,10,.9) 0,rgba(5,3,10,0) 30%)}
-.bh-ini-copy{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(.8rem,2vh,1.3rem);padding-block:clamp(1.5rem,6vh,4rem)}
-.bh-ini-copy h1{margin:0;max-width:12ch;font-size:clamp(2.6rem,min(7vw,9vh),5.2rem);line-height:1.02;letter-spacing:-.01em}
-.bh-ini-lead{margin:0;max-width:34rem;font-size:clamp(1rem,2.2vh,1.25rem);color:#d6cdf0}
-.bh-ini-copy .bh-row{flex-wrap:wrap;gap:.8rem;margin-top:.4rem}
+.bh-ini-bg img{width:100%;height:100%;object-fit:cover;object-position:70% 50%;opacity:.6}
+.bh-ini-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#05030a 0,rgba(5,3,10,.85) 30%,rgba(5,3,10,0) 62%),linear-gradient(0deg,rgba(5,3,10,.85) 0,rgba(5,3,10,0) 26%)}
+.bh-ini-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,3vw,3rem);padding-block:clamp(1.5rem,5vh,3.5rem)}
+.bh-ini-copy{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(.8rem,2.2vh,1.4rem);min-width:0}
+.bh-ini-eye{display:inline-flex;align-items:center;gap:.5rem;padding:.42rem .9rem;border-radius:999px;border:1px solid rgba(167,139,250,.45);background:rgba(124,58,237,.14);font-weight:800;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:#ddd6fe}
+.bh-ini-eye i{width:7px;height:7px;border-radius:50%;background:#a78bfa;box-shadow:0 0 10px #a78bfa}
+.bh-ini-copy h1{margin:0;font-size:clamp(2.4rem,min(4.6vw,9vh),4.5rem);line-height:.98;letter-spacing:-.015em;white-space:nowrap}
+.bh-ini-void{background:linear-gradient(90deg,#fff 0%,#c4b5fd 35%,#8b5cf6 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-ini-lead{margin:0;max-width:34rem;font-size:clamp(1rem,2.2vh,1.25rem);line-height:1.5;color:#d6cdf0}
+.bh-ini-copy .bh-row{flex-wrap:wrap;gap:.8rem;margin-top:.3rem}
+.bh-ini-copy .bh-btn:not([data-variant]){box-shadow:0 14px 40px -12px rgba(167,139,250,.9)}
 .bh-ini-hint{color:#9c93b8;font-size:.82rem}
-.bh-ini-find{padding-bottom:clamp(1rem,3vh,2rem)}
-.bh-ini-find ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
-.bh-ini-find a{display:flex;flex-direction:column;gap:.2rem;height:100%;padding:clamp(.7rem,1.6vh,1rem) 1rem;border-radius:14px;background:rgba(18,11,36,.86);border:1px solid rgba(167,139,250,.18);text-decoration:none;color:#fff;transition:border-color .2s ease,background-color .2s ease}
-.bh-ini-find a:hover{border-color:rgba(192,132,252,.6);background:rgba(36,20,70,.9)}
-.bh-ini-find a:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
-.bh-ini-find strong{font-size:.98rem}
-.bh-ini-find span{font-size:.8rem;color:#b3aacb;line-height:1.35}
-@media (max-width:760px){
-  .bh-ini{justify-content:flex-end}
-  /* celular: a imagem fica na parte de cima e o texto embaixo, sem o buraco negro atrás das letras */
-  .bh-ini-bg{inset:0 0 auto 0;height:62svh}
-  .bh-ini-bg img{object-position:60% 30%}
-  .bh-ini-bg:after{background:linear-gradient(0deg,#05030a 0,rgba(5,3,10,.4) 30%,rgba(5,3,10,0) 55%)}
-  .bh-ini-copy{flex:none;justify-content:flex-end;padding-top:46svh}
-  .bh-ini-find ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Vitrine: 4 colunas inclinadas; as colunas 2 e 4 descem um pouco. */
+.bh-ini-vit{min-width:0;perspective:1400px}
+.bh-ini-vit-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.1vw,16px);padding-bottom:30px;transform:rotateY(-20deg) rotateX(8deg) rotateZ(2deg);transform-origin:0 50%}
+.bh-ini-jogo{position:relative;display:block;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#120c22;
+  box-shadow:0 24px 60px -16px rgba(0,0,0,.95),0 0 40px -18px rgba(167,139,250,.8);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.bh-ini-jogo:nth-child(even){transform:translateY(30px)}
+.bh-ini-jogo img{display:block;width:100%;height:100%;object-fit:cover}
+.bh-ini-jogo:hover{transform:translateY(-8px);border-color:#a78bfa;box-shadow:0 30px 70px -14px rgba(0,0,0,.95),0 0 60px -8px rgba(167,139,250,.9)}
+.bh-ini-jogo:nth-child(even):hover{transform:translateY(22px)}
+.bh-ini-jogo:focus-visible{outline:2px solid #a78bfa;outline-offset:3px}
+.bh .bh-ini-jogo.is-todos{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.3rem;text-align:center;text-decoration:none;color:#fff;
+  background:radial-gradient(80% 70% at 50% 30%,rgba(139,92,246,.45),transparent 70%),#120c22;border-color:rgba(167,139,250,.4)}
+.bh-ini-jogo.is-todos b{font-size:clamp(1rem,1.4vw,1.3rem)}
+.bh-ini-jogo.is-todos span{font-size:.85rem;color:#c4b5fd;font-weight:700}
+
+/* Atalhos com ícone */
+.bh-ini-find{padding-bottom:clamp(1rem,3.5vh,2.2rem)}
+.bh-ini-find ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.6rem 2rem}
+.bh .bh-ini-find a{display:inline-flex;align-items:center;gap:.5rem;padding:.3rem 0;font-weight:700;color:#d6cdf0;text-decoration:none;transition:color .2s ease}
+.bh .bh-ini-find a:hover{color:#fff}
+.bh-ini-find a:focus-visible{outline:2px solid #a78bfa;outline-offset:3px;border-radius:6px}
+.bh-ini-find svg{width:18px;height:18px;fill:#a78bfa;flex:none}
+.bh-ini-find a span{color:#a78bfa}
+
+/* Telas médias: a vitrine desce para baixo do texto e fica menos inclinada. */
+@media (max-width:1100px){
+  .bh-ini-main{grid-template-columns:1fr}
+  .bh-ini-vit{width:100%;max-width:560px}
+  .bh-ini-vit-in{transform:rotateY(-10deg) rotateX(6deg);transform-origin:0 50%}
 }
+/* Celular: texto em cima e os jogos numa fileira que dá para arrastar. */
+@media (max-width:760px){
+  .bh-ini{justify-content:flex-start}
+  .bh-ini-bg{inset:0 0 auto 0;height:60svh}
+  .bh-ini-bg img{object-position:60% 20%;opacity:.55}
+  .bh-ini-bg:after{background:linear-gradient(0deg,#05030a 0,rgba(5,3,10,.55) 45%,rgba(5,3,10,.2) 100%)}
+  .bh-ini-main{gap:1.6rem;padding-top:2rem}
+  .bh-ini-copy h1{font-size:clamp(2.2rem,10.5vw,3rem)}
+  .bh-ini-copy .bh-row{width:100%}
+  .bh-ini-copy .bh-row>*{flex:1 1 100%;justify-content:center}
+  .bh-ini-vit{perspective:none;max-width:none}
+  .bh-ini-vit-in{display:flex;gap:10px;overflow-x:auto;padding:6px 0 14px;transform:none;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .bh-ini-vit-in::-webkit-scrollbar{display:none}
+  .bh-ini-jogo,.bh-ini-jogo:nth-child(even),.bh-ini-jogo:hover,.bh-ini-jogo:nth-child(even):hover{flex:none;width:36vw;max-width:170px;transform:none;scroll-snap-align:start}
+  .bh-ini-find ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .bh .bh-ini-find a{display:flex;width:100%;padding:.75rem .9rem;border-radius:12px;background:rgba(124,58,237,.14);border:1px solid rgba(167,139,250,.25)}
+}
+@media (prefers-reduced-motion:reduce){.bh-ini-jogo{transition:none}}

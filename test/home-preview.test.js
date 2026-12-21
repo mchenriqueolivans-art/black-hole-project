@@ -95,4 +95,10 @@ test("início estático (dono, 20 Dez 2026): / leve, sem cena nem bibliotecas; Q
   assert.doesNotMatch(html,/ style="/,"CSP: sem estilo inline");
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   assert.equal((await get("/inicio")).status,200,"a página completa também é aberta ao visitante");
+  // Vitrine dos jogos (dono, 21 Dez 2026, layout 3 do quadro): cada capa abre a página do jogo, mais "Ver todos".
+  const {GAMES}=require("../src/games");
+  assert.match(html,new RegExp(GAMES.length+" jogos · um só lugar"));
+  for(const g of GAMES)assert.match(html,new RegExp('class="bh-ini-jogo" href="/jogo/'+g.id+'"'),g.id);
+  assert.match(html,/class="bh-ini-jogo is-todos" href="\/campeonatos"><b>Ver todos<\/b>/);
+  assert.match(html,/srcset="\/images\/jogo-free-fire-cover\.webp\?v=[^"]+ 224w, \/images\/jogo-free-fire-600\.webp\?v=[^"]+ 600w"/,"capas leves");
 });

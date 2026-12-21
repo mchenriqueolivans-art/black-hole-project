@@ -211,19 +211,40 @@ function home({preview=false}={}){
  * Medidas: imagem em WebP com tamanho certo para cada tela (1280/1920 e uma em pé para celular), prioridade alta só
  * nela, largura/altura fixas (nada pula ao carregar), nenhum script além do básico do site e cabe numa tela só.
  */
+/*
+ * Início estático (dono, 21 Dez 2026: layout 3 "Vitrine" do quadro, "use essa por enquanto"): texto à esquerda e,
+ * à direita, a vitrine inclinada com as capas dos jogos saindo do brilho do VOID. Imagem parada e capas leves
+ * (srcset): nada de cena 3D nem bibliotecas. Cada capa abre a página do jogo; atalhos com ícone embaixo.
+ */
+const INI_ORDEM=["free-fire","valorant","fortnite","fate-trigger","superhero","gta-vi","el-rush"];
+const INI_ICONE={
+  Campeonatos:'<path d="M7 3h10v2h3v3a4 4 0 0 1-4 4 5 5 0 0 1-3 2.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8 12a4 4 0 0 1-4-4V5h3V3Zm-1 4v1a2 2 0 0 0 1.2 1.8A5 5 0 0 1 7 9V7H6Zm12 0h-1v2c0 .3 0 .5-.2.8A2 2 0 0 0 18 8V7Z"/>',
+  Guildas:'<path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Zm0 4 4 1.6V11c0 3-1.7 5.6-4 6.8V6Z"/>',
+  Loja:'<path d="M7 7a5 5 0 0 1 10 0h3l1 15H3L4 7h3Zm2 0h6a3 3 0 0 0-6 0Z"/>',
+  "Seu perfil":'<path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6Z"/>'
+};
 function homeEstatica(){
+  const {GAMES}=require("../../src/games");
+  const jogos=[...INI_ORDEM.map(id=>GAMES.find(g=>g.id===id)).filter(Boolean),...GAMES.filter(g=>!INI_ORDEM.includes(g.id))];
+  const capas=jogos.slice(0,7).map(g=>`<a class="bh-ini-jogo" href="/jogo/${h(g.id)}" aria-label="${h(g.name)}"><img src="${assetUrl(`images/jogo-${g.id}-600.webp`)}"
+      srcset="${assetUrl(`images/jogo-${g.id}-cover.webp`)} 224w, ${assetUrl(`images/jogo-${g.id}-600.webp`)} 600w" sizes="(max-width:760px) 36vw, 11vw"
+      width="600" height="801" alt="" decoding="async"></a>`).join("");
   const quero=`<a class="bh-btn" data-size="lg" href="/inicio" target="_blank" rel="noopener" aria-label="Quero conhecer (abre em nova guia)">Quero conhecer <span aria-hidden="true">↗</span></a>`;
   const body=`<section class="bh-ini">
     <picture class="bh-ini-bg"><source media="(max-width:760px) and (orientation:portrait)" srcset="${assetUrl("images/inicio-void-m.webp")}" width="720" height="1280">
       <img src="${assetUrl("images/inicio-void.webp")}" srcset="${assetUrl("images/inicio-void-1280.webp")} 1280w, ${assetUrl("images/inicio-void.webp")} 1920w" sizes="100vw"
         width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture>
-    <div class="bh-wrap bh-ini-copy">
-      <h1>Boas-Vindas ao VOID</h1>
-      <p class="bh-ini-lead">Comunidade, guildas e campeonatos de esports sob uma só identidade.</p>
-      <div class="bh-row">${quero}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/campeonatos"})}</div>
-      <small class="bh-ini-hint">“Quero conhecer” abre a página completa numa nova guia.</small>
+    <div class="bh-wrap bh-ini-main">
+      <div class="bh-ini-copy">
+        <span class="bh-ini-eye"><i aria-hidden="true"></i>${jogos.length} jogos · um só lugar</span>
+        <h1>Boas-Vindas<br>ao <span class="bh-ini-void">VOID</span></h1>
+        <p class="bh-ini-lead">Escolha o seu jogo, entre numa guilda e jogue os campeonatos da BLACK HOLE.</p>
+        <div class="bh-row">${quero}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/campeonatos"})}</div>
+        <small class="bh-ini-hint">“Quero conhecer” abre a página completa numa nova guia.</small>
+      </div>
+      <nav class="bh-ini-vit" aria-label="Jogos da BLACK HOLE"><div class="bh-ini-vit-in">${capas}<a class="bh-ini-jogo is-todos" href="/campeonatos"><b>Ver todos</b><span>os jogos →</span></a></div></nav>
     </div>
-    <nav class="bh-wrap bh-ini-find" aria-label="O que você encontra aqui"><ul>${FIND.map(f=>`<li><a href="${h(f.href)}"><strong>${h(f.title)}</strong><span>${h(f.text)}</span></a></li>`).join("")}</ul></nav>
+    <nav class="bh-wrap bh-ini-find" aria-label="O que você encontra aqui"><ul>${FIND.map(f=>`<li><a href="${h(f.href)}" title="${h(f.text)}"><svg viewBox="0 0 24 24" aria-hidden="true">${INI_ICONE[f.title]||""}</svg>${h(f.title)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul></nav>
   </section>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["inicio.css"],motion:false,reveal:false});
