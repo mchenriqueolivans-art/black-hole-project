@@ -670,3 +670,7 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-tut-row button.is-ghost{background:none;color:#cfc6b8;border:1px solid rgba(255,255,255,.25)}
 .bh-tut-row button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media (max-width:860px){.bh-lob-me-t{display:none}.bh-lob-me{padding:4px}}
+/* canto esquerdo: perfil em cima, Voltar embaixo (dono, 21 Dez 2026) */
+.bh-lob-top{align-items:flex-start}
+.bh-lob-left{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.bh-lob-left .bh-lob-back{font-size:.8rem}

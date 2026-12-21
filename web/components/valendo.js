@@ -141,8 +141,8 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
       if(achou||(sq&&!capMonta)||(sq&&Number(id)<sq.membros.length))return `<span class="bh-lob-tab is-off" aria-disabled="true">${h(name)}</span>`;
       if(sq)return `<form method="post" action="/valendo/mudar">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}"><input type="hidden" name="por_time" value="${id}"><button class="bh-lob-tab" type="submit">${h(name)}</button></form>`;
       return `<a class="bh-lob-tab" href="${link(id,v)}">${h(name)}</a>`;}).join("")}</nav>`;
-  // Perfil (nick e copiar ID) fica à esquerda, logo depois do Voltar (dono, 21 Dez 2026).
-  const top=`<header class="bh-lob-top"><a class="bh-lob-back" href="/jogo/${h(gameId)}">‹ Voltar <b>// Partida Valendo</b></a>${perfilChip(eu)}
+  // Perfil (nick e copiar ID) no canto esquerdo, com o Voltar embaixo dele (dono, 21 Dez 2026).
+  const top=`<header class="bh-lob-top"><div class="bh-lob-left">${perfilChip(eu)}<a class="bh-lob-back" href="/jogo/${h(gameId)}">‹ Voltar <b>// Partida Valendo</b></a></div>
     <div class="bh-lob-right">${achou?"":codigoEquipe(session,gameId,sq)}${carteiraChip(saldo)}</div></header>`;
   let stage="",bar="",auto=false,dialogs="";
   if(achou){
