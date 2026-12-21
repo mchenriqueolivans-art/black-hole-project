@@ -129,6 +129,7 @@ const PUBLIC_FILES=Object.freeze({
   "sala.css":CSS,
   "chave-live.css":CSS,
   "sala-estilos.css":CSS,"sala-lobby.css":CSS, // sala de espera do launcher (dono, 17 Dez 2026)
+  "sala-time.css":CSS, // sala do time no jeito do lobby (dono, 21 Dez 2026)
   "campeonato-painel.css":CSS,"chave-app.css":CSS, // aba PAINEL e a chave aberta pelo troféu do launcher (dono, 18 Dez 2026)
    // Sala do time: topo do estilo 1 + faixa do estilo 4 (dono, 2026-12-10)
   "fonts/sala/barlow-condensed-600.woff2":"font/woff2",
@@ -236,6 +237,28 @@ const PUBLIC_FILES=Object.freeze({
   "images/inicio-void-1280.webp":"image/webp",
   "images/inicio-void-m.webp":"image/webp",
   "images/valendo-lobby-bg.webp":"image/webp",
+  // Personagens dos cartões da sala do time (recortes das imagens de entrada de cada jogo).
+  "images/sala-free-fire-1.webp":"image/webp",
+  "images/sala-free-fire-2.webp":"image/webp",
+  "images/sala-free-fire-3.webp":"image/webp",
+  "images/sala-free-fire-4.webp":"image/webp",
+  "images/sala-valorant-1.webp":"image/webp",
+  "images/sala-valorant-2.webp":"image/webp",
+  "images/sala-valorant-3.webp":"image/webp",
+  "images/sala-valorant-4.webp":"image/webp",
+  "images/sala-valorant-5.webp":"image/webp",
+  "images/sala-fortnite-1.webp":"image/webp",
+  "images/sala-fortnite-2.webp":"image/webp",
+  "images/sala-fortnite-3.webp":"image/webp",
+  "images/sala-fortnite-4.webp":"image/webp",
+  "images/sala-fate-trigger-1.webp":"image/webp",
+  "images/sala-fate-trigger-2.webp":"image/webp",
+  "images/sala-fate-trigger-3.webp":"image/webp",
+  "images/sala-fate-trigger-4.webp":"image/webp",
+  "images/sala-superhero-1.webp":"image/webp",
+  "images/sala-superhero-2.webp":"image/webp",
+  "images/sala-superhero-3.webp":"image/webp",
+  "images/sala-superhero-4.webp":"image/webp",
   "images/valendo-p1.webp":"image/webp",
   "images/valendo-p2.webp":"image/webp",
   "images/valendo-p3.webp":"image/webp",

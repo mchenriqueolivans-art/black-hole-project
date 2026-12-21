@@ -221,3 +221,39 @@ test("central do mata-mata mostra confronto e histórico somente após resultado
   assert.match(after,/data-p="1"><div class="bh-pod-card">[^]*?Hidra Cup/,"campeão no 1º lugar do pódio");
   assert.match(after,/Campeão desta edição/);
 });
+
+test("sala do time no jeito do lobby: tela cheia, perfil, código, carteira, cartões e Prêmio · botão · Inscrição (dono, 21 Dez 2026)",()=>{
+  const t=cup({fee:500,size:4,game:"valorant"});
+  const cap=user("Capitão");
+  const r=room(cap,t.id,"Void Five");
+  const requestContext=require("../src/request-context");
+  const pages=require("../web/components/squad");
+  const html=requestContext.run({session:{userId:cap,csrf:"x",name:"Capitão"},path:"/sala/"+r.id},()=>pages.roomPage({userId:cap,csrf:"x",name:"Capitão"},r.id));
+  assert.match(html,/<div class="bh-sala is-tl" data-room="\d+" data-game="valorant"/,"cor do jogo pelo data-game");
+  assert.doesNotMatch(html,/class="bh-header|<footer/,"tela cheia, sem cabeçalho e rodapé do site");
+  assert.match(html,/data-tl-copy="\d+"/,"perfil copia o ID");
+  assert.match(html,/href="\/jogo\/valorant\/campeonatos">‹ Voltar <b>\/\/ Campeonatos<\/b>/);
+  assert.match(html,/Código da equipe<\/span><b data-sala-code-text data-masked="BH-••••••">BH-••••••<\/b>/,"código escondido por padrão");
+  assert.doesNotMatch(html,new RegExp(">"+r.code+"<"),"o código não aparece na tela");
+  assert.match(html,/data-tl-saldo="R\$/,"carteira com olhinho");
+  assert.match(html,/<em class="is-y">Copa \d+<\/em><em>VALORANT<\/em><em>Por quedas<\/em>/);
+  assert.match(html,/data-sala-pbox[^]*data-sala-cta[^]*data-sala-ibox/,"Prêmio · botão · Inscrição");
+  assert.match(html,/data-tl-chat/,"chat do time no canto");
+  assert.match(html,/sala-time\.css/);
+  // A sala de espera do launcher continua no layout dela.
+  const lobby=requestContext.run({session:{userId:cap,csrf:"x"},path:"/launcher/sala"},()=>pages.roomPage({userId:cap,csrf:"x"},r.id,{lobby:true}));
+  assert.match(lobby,/class="bh-sala is-sd is-lobby"/);
+  assert.doesNotMatch(lobby,/sala-time\.css/);
+});
+
+test("personagens dos cartões da sala existem e estão registrados",()=>{
+  const {assetUrl}=require("../src/static-assets");
+  for(const [g,k] of [["free-fire",4],["valorant",5],["fortnite",4],["fate-trigger",4],["superhero",4]])
+    for(let i=1;i<=k;i++){
+      const f="images/sala-"+g+"-"+i+".webp";
+      assert.ok(fs.existsSync(path.join(__dirname,"..","web",f)),f);
+      assert.ok(assetUrl(f),f+" registrado");
+    }
+  const js=fs.readFileSync(path.join(__dirname,"..","web","ui","sala.js"),"utf8");
+  assert.match(js,/TL_ART=\{"free-fire":4,"valorant":5,"fortnite":4,"fate-trigger":4,"superhero":4\}/);
+});

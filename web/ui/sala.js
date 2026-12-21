@@ -22,6 +22,12 @@
   if(!fixedSide)try{sideClosed=localStorage.getItem("bh-sala-side")==="fechado";}catch(_){}
   // Sala de espera do launcher: sem lista na lateral; o painel de convite/chat abre como gaveta quando chamado.
   if(root.classList.contains("is-lobby"))sideClosed=true;
+  // Sala do time no jeito do lobby (dono, 21 Dez 2026): cartões com você no meio, Prêmio · botão · Inscrição embaixo;
+  // o "+" abre a janela de chamar amigos na frente e o chat do time abre numa gaveta pelo botão do canto esquerdo.
+  var TL=root.classList.contains("is-tl");
+  if(TL)sideClosed=true;
+  ui.pbox=$("[data-sala-pbox]");ui.ibox=$("[data-sala-ibox]");
+  var tlChat=$("[data-tl-chat]"),tlUnread=$("[data-tl-unread]"),inv=null,feedDraw=null;
 
   function api(method,url,body){
     var opt={method:method,credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}};
@@ -52,7 +58,7 @@
       list.people=r.people||[];list.guild=r.guild||null;
       Object.keys(list.picked).forEach(function(id){if(!list.people.some(function(p){return p.id===id&&p.state==="free";}))delete list.picked[id];});
       // Só redesenha as linhas: a busca e o foco continuam onde a pessoa estava.
-      if(sideDraw)sideDraw();else if(sideTab!=="chat")renderSide();
+      if(inv)inv.draw();else if(TL)return;else if(sideDraw)sideDraw();else if(sideTab!=="chat")renderSide();
     }).catch(function(){});
   }
   var timers=[];
@@ -71,7 +77,8 @@
     // e as vagas não esticam); só os convites ficam travados.
     // Chat do time (dono, 2026-12-10): o painel da direita aparece para todo o time; "Chamar jogadores" só para o capitão.
     var showSide=data.me.captain||data.me.member;
-    if(!data.me.captain)sideTab="chat";
+    if(TL){if(sideTab!=="feed")sideTab="chat";if(tlChat)tlChat.hidden=!showSide;}
+    else if(!data.me.captain)sideTab="chat";
     else if(!sideTab)sideTab=data.room.status==="open"?"invite":"chat";
     root.classList.toggle("has-side",showSide&&!sideClosed);
     root.classList.toggle("has-rail",showSide&&sideClosed);
@@ -80,6 +87,7 @@
     renderBanner();renderLobby();renderSlots();renderBoxes();renderCta();renderFoot();
     if(showSide&&!ui.side.firstChild)renderSide();
     renderChat();
+    if(TL&&feedDraw)feedDraw();
   }
   /*
    * Sala do jogo (Frente 4 do Hidra, dono, 2026-12-02). O servidor só manda a senha depois do início e, com
@@ -261,6 +269,7 @@
   }
   var slotsKey="";
   function renderSlots(){
+    if(TL)return renderTlSlots();
     var box=ui.slots;
     // Otimização (dono, 18 Dez 2026): a sala recarrega a cada 2 s; as vagas só são refeitas quando mudam
     // (sem refazer as fotos e sem piscar).
@@ -380,6 +389,7 @@
     if(can)prizeBtn.textContent=data.room.prize_mode?"🏆 Mudar premiação":"🏆 Configurar premiação";
   }
   function renderBoxes(){
+    if(TL)return renderTlBoxes();
     var box=ui.boxes;box.textContent="";
     var t=data.tournament,open=data.room.status==="open",cap=data.me.captain,anyPaid=data.paid_cents>0;
     // Prêmio
@@ -431,6 +441,7 @@
     f.appendChild(ul);box.appendChild(f);
   }
   function renderCta(){
+    if(TL)return renderTlCta();
     var c=ui.cta;c.textContent="";
     var t=data.tournament,cap=data.me.captain;
     var b;
@@ -483,17 +494,272 @@
     f.appendChild(a);
   }
 
+  // ---- sala do time no jeito do lobby (dono, 21 Dez 2026) ----
+  // Personagem do cartão: a foto competitiva do perfil; sem foto, um personagem da arte do jogo (um por vaga).
+  var TL_ART={"free-fire":4,"valorant":5,"fortnite":4,"fate-trigger":4,"superhero":4};
+  function tlArt(slot){var k=TL_ART[game],i=Math.max(0,Number(slot)-1);return k?"/images/sala-"+game+"-"+(i%k+1)+".webp":"/images/valendo-p"+(i%5+1)+".webp";}
+  function tlBadge(text,kind){return el("span","bh-tl-badge is-"+(kind||"ok"),text);}
+  function isLive(){return root.classList.contains("is-live");}
+  function tlSeal(s,m){
+    var t=data.tournament;
+    if(s.reserve)return tlBadge("Reserva","muted");
+    if(isLive()){
+      if(data.lobby&&data.lobby.required&&typeof m.hidra_on==="boolean")return m.hidra_on?tlBadge("Hidra ligado"):tlBadge("Hidra desligado","wait");
+      return tlBadge("No jogo");
+    }
+    if(data.checkin&&data.checkin.phase!=="soon")return m.checkin||data.checkin.phase==="done"?tlBadge("Presente ✓"):tlBadge("Falta confirmar","wait");
+    if(data.room.status==="confirmed")return tlBadge("Inscrito ✓");
+    if(t.fee_cents>0&&data.room.prize_mode&&data.filled>=t.titulares)return m.paid?tlBadge("Pago ✓"):m.owes>0?tlBadge("Falta pagar","wait"):tlBadge("Pronto");
+    return tlBadge(m.captain?"Pronto":"Aceitou");
+  }
+  function tlCard(s,waiting){
+    var m=s.member,t=data.tournament,open=data.room.status==="open",cap=data.me.captain;
+    var card=el("div","bh-tl-card"+(s.reserve?" is-res":""));
+    if(!m){
+      var w=!s.reserve&&waiting.length?waiting.shift():null;
+      if(w){
+        card.classList.add("is-call");card.appendChild(face(w.to,"bh-tl-call-av"));
+        card.appendChild(el("span","bh-tl-inv","Chamando"));card.appendChild(el("b","bh-tl-call-n",w.to.name));
+        var d=el("span","bh-tl-dots");d.setAttribute("aria-hidden","true");d.appendChild(el("i"));d.appendChild(el("i"));d.appendChild(el("i"));card.appendChild(d);
+        return card;
+      }
+      card.classList.add("is-empty");
+      card.appendChild(el("span","bh-tl-plus",open?"+":""));
+      var lb=el("span","bh-tl-inv",s.reserve?"Reserva":open?(cap?"Convidar":"Copiar código"):"Vaga livre");
+      if(s.reserve&&open)lb.appendChild(el("small",null,"opcional"));
+      card.appendChild(lb);
+      if(open){
+        card.classList.add("is-invite");card.tabIndex=0;card.setAttribute("role","button");
+        card.setAttribute("aria-label",cap?"Convidar um amigo para "+s.label:"Copiar o código da sala para "+s.label);
+        var go=function(){if(cap)openInvite();else{var c=root.querySelector("[data-sala-copy]");if(c)c.click();}};
+        card.addEventListener("click",go);
+        card.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});
+      }
+      return card;
+    }
+    var me=m.id===data.me.id;if(me)card.classList.add("is-me");
+    var art=el("img","bh-tl-art");art.src=m.photo||tlArt(s.slot);art.alt="";art.decoding="async";card.appendChild(art);
+    if(!m.photo)card.classList.add("is-art");
+    card.appendChild(tlSeal(s,m));
+    if(m.captain){var cr=el("span","bh-tl-crown","♛");cr.setAttribute("aria-label","Capitão");card.appendChild(cr);}
+    else if(cap&&!m.paid&&open){
+      var x=el("button","bh-tl-kick","×");x.type="button";x.setAttribute("aria-label","Tirar "+m.name+" do time");x.title="Tirar do time";
+      x.addEventListener("click",function(){ask("Remover "+m.name+" da sala?",{title:"Remover jogador",ok:"Remover"}).then(function(yes){if(yes)api("POST","/api/salas/"+roomId+"/remover",{id:m.id}).then(load).then(loadList).catch(fail);});});
+      card.appendChild(x);
+    }
+    var plate=el("div","bh-tl-nick");
+    if(m.avatar){var av=el("img","bh-tl-av");av.src=m.avatar;av.alt="";av.referrerPolicy="no-referrer";plate.appendChild(av);}
+    plate.appendChild(el("b",null,m.name));
+    plate.appendChild(el("small",null,(m.nivel?"Nível "+m.nivel+" · ":"")+(m.captain?"Capitão":s.reserve?"Reserva":"Titular")+(me?" · Você":"")));
+    // Quanto cada um ganha e paga, direto no cartão (layout 2).
+    var vals=[];
+    if(!s.reserve&&data.room.prize_mode&&t.prize_cents&&m.prize>0)vals.push(["Ganha",money(m.prize),"win"]);
+    if(!s.reserve&&t.fee_cents>0&&data.room.status!=="confirmed"&&m.owes>0)vals.push([m.paid?"Pagou":"Paga",money(m.owes),m.paid?"ok":"pay"]);
+    if(vals.length){var vr=el("span","bh-tl-vals");vals.forEach(function(v){var xv=el("span","bh-tl-val is-"+v[2]);xv.appendChild(el("small",null,v[0]));xv.appendChild(el("b",null,v[1]));vr.appendChild(xv);});plate.appendChild(vr);}
+    card.appendChild(plate);
+    if(me&&data.me.hidra&&data.me.hidra_ready)card.appendChild(hidraButton());
+    return card;
+  }
+  var tlKey="";
+  function renderTlSlots(){
+    var box=ui.slots,t=data.tournament;
+    var key=JSON.stringify([data.slots,data.pending.map(function(p){return p.id;}),data.room.status,data.room.prize_mode,data.room.pay_mode,data.me.id,data.me.captain,data.me.hidra,data.me.hidra_ready,
+      data.checkin&&data.checkin.phase,t.fee_cents,t.prize_cents,isLive(),data.lobby&&data.lobby.required,data.filled]);
+    if(key===tlKey&&box.firstChild)return;
+    tlKey=key;box.textContent="";
+    var waiting=data.pending.slice(),tits=[],res=[],meCard=null;
+    data.slots.forEach(function(s){
+      var c=tlCard(s,waiting);
+      if(s.reserve)res.push(c);else if(s.member&&s.member.id===data.me.id)meCard=c;else tits.push(c);
+    });
+    // Você no meio do time, como no lobby (4 titulares: 2º lugar; 5: no centro).
+    if(meCard)tits.splice(Math.min(tits.length,Math.floor((t.titulares-1)/2)),0,meCard);
+    box.setAttribute("data-n",String(t.titulares+(res.length?1:0)));
+    tits.concat(res).forEach(function(c,i){c.style.setProperty("--i",String(i));box.appendChild(c);});
+  }
+  var PRIZE_SHORT={equal:"Igual",captain:"Capitão",advanced:"Patrocínio"};
+  var PAY_SHORT={equal:"Dividido",captain:"Capitão paga",custom:"Livre"};
+  var PAY_LONG={equal:"Racha igual entre os titulares",captain:"O capitão paga tudo",custom:"Valores livres"};
+  function reais(c){return money(c).replace(",00","");}
+  function tlBox(k,v,sub,chip,fn){
+    var b=el("button","bh-tl-box");b.type="button";
+    b.appendChild(el("small",null,k));b.appendChild(el("b",null,v));if(sub)b.appendChild(el("em",null,sub));
+    b.appendChild(el("span","bh-tl-tr",chip));b.addEventListener("click",fn);return b;
+  }
+  function renderTlBoxes(){
+    var t=data.tournament,open=data.room.status==="open",cap=data.me.captain,anyPaid=data.paid_cents>0,pm=data.room.prize_mode;
+    // Prêmio: a caixa inteira abre a divisão (o capitão muda; os outros só veem).
+    var canP=cap&&open&&!anyPaid;
+    var subP=!pm?(cap?"Escolha como dividir":"O capitão escolhe"):pm==="equal"?(t.prize_cents?money(Math.round(t.prize_cents/t.titulares))+" para cada um":"Partes iguais")
+      :pm==="captain"?"Tudo com o capitão":"Patrocinador +"+data.room.owner_pct+"%";
+    ui.pbox.textContent="";
+    ui.pbox.appendChild(tlBox("Prêmio"+(t.prize_cents?" · "+reais(t.prize_cents):""),pm?PRIZE_SHORT[pm]:"A definir",subP,canP?"Trocar":"Ver",function(){openPrize(false,!canP);}));
+    // Inscrição: quem paga e quanto falta.
+    var canI=cap&&open&&!anyPaid&&t.fee_cents>0,pay=data.room.pay_mode||"equal",v,sub;
+    var tits=data.slots.filter(function(s){return !s.reserve&&s.member;}).map(function(s){return s.member;});
+    if(!t.fee_cents){v="Grátis";sub=data.room.status==="confirmed"?"Inscrição confirmada ✓":"Sem pagamento";}
+    else if(data.room.status==="confirmed"){v="Paga ✓";sub="O time está na chave";}
+    else{
+      v=PAY_SHORT[pay]||"Dividido";
+      if(data.filled>=t.titulares&&pm){var dev=tits.filter(function(m){return m.owes>0||m.paid;}),pg=dev.filter(function(m){return m.paid;}).length;sub=pg+" de "+dev.length+" pagaram";}
+      else sub=pay==="captain"?money(t.fee_cents)+" só o capitão":pay==="custom"?"Valores livres":money(Math.floor(t.fee_cents/t.titulares))+" para cada um";
+    }
+    ui.ibox.textContent="";
+    ui.ibox.appendChild(tlBox("Inscrição"+(t.fee_cents?" · "+reais(t.fee_cents):""),v,sub,canI?"Trocar":"Ver",function(){if(canI)openValues(false);else openInsc();}));
+    // Código do anti-cheat do time: só o botão de copiar (o código não aparece na tela).
+    if(data.anticheat&&data.anticheat.code){
+      var cp=el("button","bh-tl-ac","Copiar código do anti-cheat");cp.type="button";cp.title="Cole no launcher BLACK HOLE, na página do Hidra AC.";
+      cp.addEventListener("click",function(){
+        var code=data.anticheat&&data.anticheat.code;if(!code)return;
+        if(!navigator.clipboard||!navigator.clipboard.writeText){toast("Seu navegador não deixou copiar.",true);return;}
+        navigator.clipboard.writeText(code).then(function(){toast("Código do anti-cheat copiado. Cole no launcher BLACK HOLE, na página do Hidra AC.");},function(){toast("Seu navegador não deixou copiar.",true);});
+      });
+      ui.ibox.appendChild(cp);
+    }
+  }
+  function tlGo(big,small,fn,cls,kicker){
+    var c=ui.cta,b=el(fn?"button":"div","bh-tl-go"+(cls?" "+cls:""));
+    if(fn){b.type="button";b.addEventListener("click",fn);}else b.setAttribute("aria-disabled","true");
+    if(kicker)b.appendChild(el("span","bh-tl-go-k",kicker));
+    b.appendChild(el("b",null,big));if(small)b.appendChild(el("small",null,small));
+    if(String(big).length>11)b.classList.add("is-long");
+    c.appendChild(b);return b;
+  }
+  function confirmFree(e){var b=e&&e.currentTarget;if(b)b.disabled=true;api("POST","/api/salas/"+roomId+"/confirmar").then(load).catch(function(x){if(b)b.disabled=false;fail(x);});}
+  function presenca(e){var b=e&&e.currentTarget;if(b)b.disabled=true;api("POST","/api/salas/"+roomId+"/presenca").then(function(){toast("Presença confirmada!");return load();}).catch(function(x){if(b)b.disabled=false;fail(x);});}
+  function renderTlCta(){
+    ui.cta.textContent="";
+    var t=data.tournament,cap=data.me.captain,n=t.titulares,L=data.lobby,open=data.room.status==="open";
+    if(data.no_show)return tlGo("Fora da chave","O time não confirmou presença a tempo",null,"is-bad");
+    // Campeonato começou (layout 7): o botão vira a Sala do jogo; tocar abre a janela com a senha.
+    if(isLive()){
+      var abrir=function(){setOver(false);};
+      if(L&&L.password)return tlGo("Senha "+(lobbyShown?L.password:"••••••"),"Toque para ver e copiar",abrir,"is-live","Sala do jogo · liberada");
+      if(L&&L.gate&&!L.gate.ok)return tlGo("Abra o Hidra AC","A senha libera sozinha",abrir,"is-live is-lock","Sala do jogo · travada");
+      return tlGo("Aguardando a senha","Ela aparece aqui sozinha",abrir,"is-live","Sala do jogo");
+    }
+    if(data.room.status==="confirmed"){
+      if(needMe()){var ms=Math.max(0,data.checkin.close_ms);return tlGo("Confirmar presença","Fecha em "+Math.floor(ms/6e4)+":"+String(Math.floor(ms%6e4/1e3)).padStart(2,"0"),presenca,"is-pay");}
+      var cd=countdown(t);
+      return tlGo("Inscrito ✓",t.status&&t.status!=="open"?"Campeonato em andamento":cd?"Começa em "+cd:"Toque para ver os detalhes",function(){setOver(false);},"is-ok");
+    }
+    if(data.filled<n){
+      var f=n-data.filled,pode=cap&&open;
+      return tlGo(f===1?"Falta 1":"Faltam "+f,data.room.status==="locked"?"O campeonato começou: o time travou":pode?(f===1?"Chame mais 1 titular":"Chame mais "+f+" titulares"):"Copie o código e chame um amigo",pode?openInvite:null);
+    }
+    if(!data.room.prize_mode)return cap?tlGo("Escolher prêmio","Como dividir se vocês ganharem",function(){openPrize(true);}):tlGo("Quase lá","Esperando o capitão escolher o prêmio",null,"is-wait");
+    if(!t.fee_cents)return cap?tlGo("Confirmar","O time entra na chave",confirmFree):tlGo("Quase lá","Esperando o capitão confirmar",null,"is-wait");
+    if(data.me.reserve)return tlGo("Reserva","A reserva não paga a inscrição",null,"is-wait");
+    if(!data.me.paid&&data.me.owes>0)return tlGo("Pagar "+money(data.me.owes),"Sua parte da inscrição",openPay,"is-pay");
+    var left=data.slots.filter(function(s){return !s.reserve&&s.member&&!s.member.paid&&s.member.owes>0;}).length;
+    return tlGo("Pago ✓",left?"Esperando "+left+(left===1?" pagamento":" pagamentos"):"Entrando na chave…",null,"is-ok");
+  }
+  /* Chamar para o time (layout 3): lista de amigos ou da guilda na frente, com Chamar em cada um, e o adicionar por nick ou ID. */
+  function openInvite(){
+    if(!data||!data.me.captain||data.room.status!=="open")return;
+    var livres=Math.max(0,data.slots.filter(function(s){return !s.member;}).length-data.pending.length);
+    var card=modal("Chamar para o time",data.room.name+" · "+data.tournament.title+" · "+(livres?livres+(livres===1?" vaga livre":" vagas livres"):"time completo")+". Quem aceitar primeiro entra.");
+    card.classList.add("bh-tl-invite");
+    var tabs=el("div","bh-tl-tabs");tabs.setAttribute("role","tablist");card.appendChild(tabs);
+    var filt=el("input","bh-tl-in");filt.type="search";filt.placeholder="Procurar na lista";filt.setAttribute("aria-label","Procurar na lista");filt.value=list.filter;card.appendChild(filt);
+    var rows=el("ul","bh-tl-frs");card.appendChild(rows);
+    var add=el("form","bh-tl-add");var lab=el("label",null,"Adicionar amigo");lab.htmlFor="tl-add";add.appendChild(lab);
+    var row=el("div","bh-tl-add-row");var ai=el("input","bh-tl-in");ai.id="tl-add";ai.placeholder="Nick ou ID do jogador";ai.autocomplete="off";ai.spellcheck=false;ai.maxLength=40;
+    var ab=el("button",null,"Adicionar");ab.type="submit";row.appendChild(ai);row.appendChild(ab);add.appendChild(row);
+    var found=el("ul","bh-tl-frs is-found");add.appendChild(found);card.appendChild(add);
+    function drawTabs(){
+      tabs.textContent="";
+      [["friends","Amigos"],["guild","Guilda"]].forEach(function(x){
+        var b=el("button",null,x[1]);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",list.tab===x[0]?"true":"false");
+        b.addEventListener("click",function(){if(list.tab===x[0])return;list.tab=x[0];list.people=[];drawTabs();draw();loadList();});tabs.appendChild(b);
+      });
+    }
+    function draw(){
+      rows.textContent="";
+      var q=list.filter.trim().toLowerCase();
+      var people=list.people.filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0;});
+      people=people.filter(function(p){return p.online;}).concat(people.filter(function(p){return !p.online;}));
+      if(list.tab==="guild"&&!list.guild){rows.appendChild(el("li","bh-tl-fr-empty","Você não está em uma guilda deste jogo."));return;}
+      if(!people.length){rows.appendChild(el("li","bh-tl-fr-empty",list.tab==="guild"?"Ninguém da guilda para chamar agora.":"Nenhum amigo ainda. Adicione pelo nick ou ID logo abaixo: o amigo vale para todos os jogos."));return;}
+      people.forEach(function(p){
+        var li=el("li","bh-tl-fr");var f=face(p,"bh-tl-fr-av");var dot=el("i","bh-chat-dot");dot.setAttribute("data-on",p.online?"1":"0");f.appendChild(dot);li.appendChild(f);
+        var nm=el("span","bh-tl-fr-m");nm.appendChild(el("b",null,p.name));nm.appendChild(el("small",p.online?"is-on":null,(p.role?p.role+" · ":"")+(p.online?"Online":"Offline")));li.appendChild(nm);
+        if(p.state==="free"&&livres>0){
+          var b=el("button","bh-tl-fr-call","Chamar");b.type="button";
+          b.addEventListener("click",function(){b.disabled=true;api("POST","/api/salas/"+roomId+"/convidar",{ids:[p.id]}).then(function(r){
+            if(r.sent.length)toast("Convite enviado! "+p.name+" tem 15 segundos para aceitar.");else if(r.skipped.length)toast("Não enviado: "+r.skipped[0].reason,true);
+            return load().then(loadList);}).catch(function(e){b.disabled=false;fail(e);});});
+          li.appendChild(b);
+        }else{
+          var st={in:"No time",sent:"Chamado",no:"Recusou",expired:"Não respondeu",chat:"Convite no chat",cancelled:"Cancelado",busy:"Em outro time",free:"Sem vaga"}[p.state]||"";
+          li.appendChild(el("span","bh-tl-fr-st"+(p.state==="sent"?" is-call":""),st));
+        }
+        rows.appendChild(li);
+      });
+    }
+    filt.addEventListener("input",function(){list.filter=filt.value;draw();});
+    var tm=null;
+    function busca(){
+      var q=ai.value.trim();found.textContent="";if(q.length<2)return;
+      api("GET","/api/social/"+encodeURIComponent(game)+"/buscar?q="+encodeURIComponent(q)).then(function(r){
+        found.textContent="";
+        if(!r.players.length){found.appendChild(el("li","bh-tl-fr-empty","Ninguém encontrado."));return;}
+        r.players.slice(0,5).forEach(function(p){
+          var li=el("li","bh-tl-fr");li.appendChild(face(p,"bh-tl-fr-av"));var nm=el("span","bh-tl-fr-m");nm.appendChild(el("b",null,p.name));li.appendChild(nm);
+          var b=el("button","bh-tl-fr-call",{none:"Adicionar",sent:"Enviado ✓",friend:"Já é amigo",received:"Aceitar"}[p.relation]);b.type="button";b.disabled=p.relation==="sent"||p.relation==="friend";
+          b.addEventListener("click",function(){b.disabled=true;api("POST","/api/social/amigos",{alvo:p.id}).then(function(x){b.textContent=x.status==="friend"?"Amigos ✓":"Enviado ✓";if(x.status==="friend")loadList();}).catch(function(e){b.disabled=false;fail(e);});});
+          li.appendChild(b);found.appendChild(li);
+        });
+      }).catch(fail);
+    }
+    ai.addEventListener("input",function(){clearTimeout(tm);tm=setTimeout(busca,300);});
+    add.addEventListener("submit",function(e){e.preventDefault();clearTimeout(tm);busca();});
+    drawTabs();draw();
+    inv={draw:function(){livres=Math.max(0,data.slots.filter(function(s){return !s.member;}).length-data.pending.length);draw();}};
+    loadList();
+  }
+  /* Inscrição só para ver (quem não muda): quanto cada titular paga e quem já pagou. */
+  function openInsc(){
+    var t=data.tournament;
+    var card=modal("Inscrição",t.fee_cents?money(t.fee_cents)+" por time · "+(PAY_LONG[data.room.pay_mode]||PAY_LONG.equal):"Inscrição grátis neste campeonato");
+    var ul=el("ul","bh-tl-ins");
+    data.slots.filter(function(s){return !s.reserve&&s.member;}).forEach(function(s){
+      var m=s.member,li=el("li");li.appendChild(face(m,"bh-tl-fr-av"));li.appendChild(el("span",null,m.id===data.me.id?"Você":m.name));
+      li.appendChild(el("b",null,t.fee_cents?money(m.owes):"—"));
+      if(t.fee_cents)li.appendChild(el("em",m.paid||!m.owes?"is-ok":"is-wait",m.paid?"Pagou ✓":m.owes>0?"Falta":"Não paga"));
+      ul.appendChild(li);
+    });
+    card.appendChild(ul);
+    card.appendChild(el("p","bh-sala-muted bh-tl-ro",!t.fee_cents?"Não tem pagamento: o capitão confirma quando o time estiver completo.":data.me.captain?"Depois que alguém paga, a forma de pagar não muda mais.":"Só o capitão muda quem paga, antes de alguém pagar. A reserva não paga."));
+  }
+  // Perfil: clicar copia o ID (o mesmo do "Adicionar amigo"). Carteira: olhinho esconde o saldo (lembrado neste navegador).
+  var meCopy=$("[data-tl-copy]");
+  if(meCopy)meCopy.addEventListener("click",function(){
+    var id=meCopy.getAttribute("data-tl-copy"),lb=meCopy.querySelector("[data-tl-copy-label]"),old=lb?lb.textContent:"";
+    var ok=function(){toast("ID copiado! Seu amigo usa ele no Adicionar amigo.");if(lb){lb.textContent="ID copiado!";setTimeout(function(){lb.textContent=old;},1800);}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(id).then(ok,function(){toast("Não deu para copiar.",true);});else toast("Não deu para copiar.",true);
+  });
+  var saldoEl=$("[data-tl-saldo]"),saldoEye=$("[data-tl-saldo-eye]");
+  function pintaSaldo(){
+    if(!saldoEl||!saldoEye)return;var off=false;try{off=localStorage.getItem("bh-pv-saldo-oculto")==="1";}catch(_){}
+    saldoEl.textContent=off?"R$ •••••":saldoEl.getAttribute("data-tl-saldo");
+    saldoEye.classList.toggle("is-off",off);saldoEye.setAttribute("aria-pressed",off?"true":"false");saldoEye.setAttribute("aria-label",off?"Mostrar saldo":"Esconder saldo");
+  }
+  if(saldoEye)saldoEye.addEventListener("click",function(){var off=false;try{off=localStorage.getItem("bh-pv-saldo-oculto")==="1";localStorage.setItem("bh-pv-saldo-oculto",off?"0":"1");}catch(_){}pintaSaldo();});
+  pintaSaldo();
+
   // ---- painel de convite (capitão) ----
   function openSide(){sideClosed=false;try{localStorage.setItem("bh-sala-side","aberto");}catch(_){}render();renderSide();}
   function closeLobbySide(){if(sideClosed)return;sideClosed=true;render();renderSide();}
-  if(root.classList.contains("is-lobby")){
-    document.addEventListener("keydown",function(e){if(e.key==="Escape")closeLobbySide();});
-    document.addEventListener("mousedown",function(e){if(sideClosed||!ui.side||ui.side.contains(e.target)||e.target.closest(".bh-sala-slot.is-invite,[data-lob-chat],.bh-sala-modal,.bh-inv-toast"))return;closeLobbySide();});
+  if(root.classList.contains("is-lobby")||TL){
+    document.addEventListener("keydown",function(e){if(e.key==="Escape"&&ui.modal.hidden)closeLobbySide();});
+    document.addEventListener("mousedown",function(e){if(sideClosed||!ui.side||ui.side.contains(e.target)||e.target.closest(".bh-sala-slot.is-invite,[data-lob-chat],[data-tl-chat],.bh-sala-modal,.bh-inv-toast"))return;closeLobbySide();});
   }
+  if(tlChat)tlChat.addEventListener("click",function(){if(!sideClosed){closeLobbySide();return;}sideTab="chat";sideClosed=false;render();renderSide();});
   function renderSide(){
     var s=ui.side;if(!data||s.hidden)return;
-    s.textContent="";sideDraw=null;
-    var handle=el("button","bh-sala-handle",sideClosed?"‹":"›");handle.type="button";if(fixedSide)handle.hidden=true;
+    s.textContent="";sideDraw=null;feedDraw=null;
+    var handle=el("button","bh-sala-handle",sideClosed?"‹":"›");handle.type="button";if(fixedSide||TL)handle.hidden=true;
     handle.setAttribute("aria-label",sideClosed?"Abrir painel de convite":"Fechar painel de convite");
     handle.setAttribute("aria-expanded",sideClosed?"false":"true");
     handle.addEventListener("click",function(){sideClosed=!sideClosed;try{localStorage.setItem("bh-sala-side",sideClosed?"fechado":"aberto");}catch(_){}render();renderSide();});
@@ -503,7 +769,7 @@
     if(sideClosed)return;
     chat.list=null;chat.input=null;chat.badge=null;chat.shown=-1;
     var stabs=el("div","bh-sala-sidetabs");stabs.setAttribute("role","tablist");
-    [["chat","Chat do time"],["invite","Chamar jogadores"]].forEach(function(x){
+    (TL?[["chat","Chat do time"],["feed","O que aconteceu"]]:[["chat","Chat do time"],["invite","Chamar jogadores"]]).forEach(function(x){
       if(x[0]==="invite"&&!data.me.captain)return;
       var b=el("button",null,x[1]);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",sideTab===x[0]?"true":"false");
       if(x[0]==="chat"){chat.badge=el("i","bh-sala-unread");chat.badge.hidden=true;b.appendChild(chat.badge);}
@@ -512,9 +778,16 @@
     });
     s.appendChild(stabs);
     // Sala de espera: gaveta com X para fechar (e fecha ao clicar fora ou no Esc).
-    if(root.classList.contains("is-lobby")){var x=el("button","bh-lob-close","×");x.type="button";x.setAttribute("aria-label","Fechar");x.title="Fechar";
+    if(root.classList.contains("is-lobby")||TL){var x=el("button","bh-lob-close","×");x.type="button";x.setAttribute("aria-label","Fechar");x.title="Fechar";
       x.addEventListener("click",closeLobbySide);s.appendChild(x);}
     if(sideTab==="chat"){buildChat(s);renderChat();return;}
+    if(TL){
+      // O que aconteceu (quem entrou, pagou, recusou): fica numa aba da gaveta, atualiza junto com a sala.
+      var ful=el("ul","bh-sala-feed bh-tl-feed");s.appendChild(ful);
+      feedDraw=function(){ful.textContent="";if(!data.feed.length)ful.appendChild(el("li",null,"Nada por aqui ainda."));
+        data.feed.forEach(function(e){var li=el("li");li.setAttribute("data-kind",e.kind);li.appendChild(el("b",null,e.name));li.appendChild(document.createTextNode(" "+e.text));ful.appendChild(li);});};
+      feedDraw();return;
+    }
     var head=el("div","bh-sala-side-head");head.appendChild(el("b",null,"Chamar jogadores"));
     var add=btn(list.adding?"← Voltar":"+ Adicionar amigo","bh-sala-mini","ghost");
     add.addEventListener("click",function(){list.adding=!list.adding;renderSide();});
@@ -601,6 +874,7 @@
       var unread=msgs.filter(function(m){return m.id>chat.seen&&!m.mine;}).length;
       chat.badge.hidden=!unread;chat.badge.textContent=unread>9?"9+":String(unread);
     }
+    if(tlUnread){var un=msgs.filter(function(m){return m.id>chat.seen&&!m.mine;}).length;tlUnread.hidden=!un||Boolean(open);tlUnread.textContent=un>9?"9+":String(un);}
     if(!open||chat.shown===last)return;
     var L=chat.list,near=L.scrollHeight-L.scrollTop-L.clientHeight<60||chat.shown<0||chat.stick;
     chat.stick=false;chat.shown=last;L.textContent="";
@@ -645,7 +919,7 @@
 
   // ---- janelas ----
   function modal(title,sub){
-    var m=ui.modal;m.textContent="";m.hidden=false;
+    var m=ui.modal;m.textContent="";m.hidden=false;inv=null;
     var card=el("div","bh-sala-dialog");card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");card.setAttribute("aria-label",title);
     var top=el("div","bh-sala-dialog-top");var tt=el("div");tt.appendChild(el("b",null,title));if(sub)tt.appendChild(el("small",null,sub));top.appendChild(tt);
     var x=el("button","bh-chat-x","×");x.type="button";x.setAttribute("aria-label","Fechar");x.addEventListener("click",closeModal);top.appendChild(x);
@@ -654,12 +928,12 @@
     m.onclick=null;
     return card;
   }
-  function closeModal(){ui.modal.hidden=true;ui.modal.textContent="";ui.modal.classList.remove("is-locked");}
+  function closeModal(){inv=null;ui.modal.hidden=true;ui.modal.textContent="";ui.modal.classList.remove("is-locked");}
   // Janela travada (inscrição, dono 2026-12-11): sem ×, sem Esc; só sai pelos botões dela.
   document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!ui.modal.hidden&&!ui.modal.classList.contains("is-locked"))closeModal();});
-  function openPrize(next){
+  function openPrize(next,ro){
     var t=data.tournament;
-    var card=modal("Como dividir o prêmio?",(t.prize_cents?"Se vocês ganharem "+money(t.prize_cents):"Se vocês ganharem")+" · todos do time veem essa divisão");
+    var card=modal(ro?"Divisão do prêmio":"Como dividir o prêmio?",(t.prize_cents?"Se vocês ganharem "+money(t.prize_cents):"Se vocês ganharem")+" · todos do time veem essa divisão");
     var mode=data.room.prize_mode||"equal",pct=data.room.owner_pct||20;
     // Divisão do prêmio (dono, 2026-12-11): abas curtas; Igual/Capitão em pilhas de moedas, Patrocínio em pizza.
     var COR=["#a78bfa","#38bdf8","#4ade80","#f472b6","#facc15","#fb923c","#22d3ee","#e879f9"];
@@ -675,13 +949,13 @@
     function valor(share){return t.prize_cents?money(Math.round(t.prize_cents*share/100)):(Math.round(share*10)/10)+"%";}
     function nome(s){return s.member?s.member.name:s.label.replace("Titular","Vaga");}
     function draw(){
-      seg.textContent="";
-      [["equal","Igual"],["captain","Capitão"],["advanced","Patrocínio"]].forEach(function(o){
+      seg.textContent="";seg.hidden=Boolean(ro);
+      if(!ro)[["equal","Igual"],["captain","Capitão"],["advanced","Patrocínio"]].forEach(function(o){
         var b=el("button","bh-sala-segb",o[1]);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",mode===o[0]?"true":"false");
         b.addEventListener("click",function(){mode=o[0];draw();});seg.appendChild(b);
       });
-      adv.textContent="";adv.hidden=mode!=="advanced";
-      if(mode==="advanced"){
+      adv.textContent="";adv.hidden=mode!=="advanced"||Boolean(ro);
+      if(mode==="advanced"&&!ro){
         var lab=el("label","bh-sala-advlabel");lab.appendChild(el("span",null,"Sua parte extra (patrocinador)"));var out=el("b",null,pct+"%");lab.appendChild(out);adv.appendChild(lab);
         var range=el("input","bh-sala-range");range.type="range";range.min="0";range.max="90";range.step="5";range.value=String(pct);range.setAttribute("aria-label","Parte extra do capitão em porcentagem");
         range.addEventListener("input",function(){pct=Number(range.value);out.textContent=pct+"%";drawViz();});adv.appendChild(range);
@@ -718,6 +992,7 @@
       }
     }
     draw();
+    if(ro){card.appendChild(el("p","bh-sala-muted bh-tl-ro",data.room.prize_mode?(data.me.captain?"Depois que alguém paga, a divisão não muda mais.":"Só o capitão muda a divisão, antes de alguém pagar."):"O capitão ainda vai escolher como dividir."));return;}
     var save=btn("Salvar divisão","bh-sala-save");save.addEventListener("click",function(){
       save.disabled=true;api("POST","/api/salas/"+roomId+"/premio",{modo:mode,dono:pct}).then(function(){closeModal();return load();}).then(function(){
         // Sala nova (dono, 2026-12-11): depois de salvar o prêmio, já pergunta como pagar a inscrição.

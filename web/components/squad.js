@@ -70,11 +70,64 @@ function newRoomPage(session,t){
   return c.page({title:"Inscrição · "+t.title,body,styles:["game.css","sala.css"],scripts:["ui/sala-nova.js"],motion:false});
 }
 
+/*
+ * Sala do time no jeito do lobby (dono, 21 Dez 2026: "quero tudo" dos layouts 1 a 10 do quadro): tela cheia com o
+ * fundo do jogo borrado, perfil e Voltar no canto esquerdo, código da equipe e carteira à direita, os cartões com você
+ * no meio e embaixo Prêmio · botão grande · Inscrição. O conteúdo continua vindo de web/ui/sala.js (atualiza sozinho).
+ */
+function timePage(session,v,t,game){
+  const me=String(session.userId);
+  const eu={id:me,name:session.name||session.username||"Você",avatar:session.avatar||""};
+  try{Object.assign(eu,social.person(me,t.game_id)||{});eu.id=me;}catch{}
+  let nv=null;try{nv=require("../../src/missions").nivelAtual(me);}catch{}
+  let saldo=0;try{saldo=Number(require("../../src/referrals").balance(me).available)||0;}catch{}
+  const code=String(v.room.code||"");
+  const masked=code?code.replace(/^(\w+-).*/,"$1")+"•".repeat(6):"";
+  const chips=[`<em class="is-y">${h(t.title)}</em>`,game?`<em>${h(game.name)}</em>`:"",`<em>${t.format==="mata-mata"?"Mata-mata":"Por quedas"}</em>`,
+    `<em>${h(fmtDayTime(t.starts_at))}</em>`,t.prize_first&&t.prize_first!=="A definir"?`<em>1º lugar ${h(t.prize_first)}</em>`:""].join("");
+  const perfil=`<button type="button" class="bh-tl-me" data-tl-copy="${h(me)}" title="Copiar meu ID: ${h(me)}" aria-label="Copiar meu ID">
+    ${eu.avatar?`<img src="${h(eu.avatar)}" alt="" referrerpolicy="no-referrer">`:`<span class="bh-tl-me-av" aria-hidden="true">${h(String(eu.name||"?").slice(0,1).toUpperCase())}</span>`}
+    <span class="bh-tl-me-t"><b>${h(eu.name||"Você")}</b><small data-tl-copy-label>${nv?`Nível ${Number(nv)} · `:""}copiar ID</small></span></button>`;
+  const eye=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z"/></svg>`;
+  const codigo=code?`<span class="bh-tl-code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.7 0-8 1.3-8 4v3h10v-3c0-1.1.4-2.1 1.2-3-.9-.6-2-1-3.2-1Zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4Z"/></svg>
+      <span class="bh-tl-code-l">Código da equipe</span><b data-sala-code-text data-masked="${h(masked)}">${h(masked)}</b>
+      <button type="button" class="bh-tl-eye" data-sala-eye aria-pressed="false" aria-label="Mostrar o código" title="Mostrar o código">${eye}</button>
+      <button type="button" class="bh-sala-code" data-sala-copy="${h(code)}" aria-label="Copiar o código" title="Copiar o código (funciona mesmo oculto)">⧉</button></span>`:"";
+  const carteira=`<span class="bh-tl-wallet">Carteira <b data-tl-saldo="${h(money(saldo))}">${h(money(saldo))}</b>
+    <button type="button" class="bh-tl-eye" data-tl-saldo-eye aria-pressed="false" aria-label="Esconder saldo">${eye}</button></span>`;
+  const top=`<header class="bh-tl-top">
+      <div class="bh-tl-left">${perfil}<a class="bh-tl-back" href="/jogo/${h(t.game_id)}/campeonatos">‹ Voltar <b>// Campeonatos</b></a></div>
+      <div class="bh-tl-head"><h1>Time <i aria-hidden="true">·</i> <span data-sala-name>${h(v.room.name)}</span>${v.me.captain&&v.room.status==="open"?`<button class="bh-tl-rename" type="button" data-sala-rename aria-label="Mudar o nome do time" title="Mudar o nome do time">✎</button>`:""}</h1>
+        <p class="bh-tl-chips">${chips}</p></div>
+      <div class="bh-tl-right">${codigo}${carteira}</div>
+    </header>`;
+  const body=`${game?`<img class="bh-tl-bg" src="${h(assetUrl(GAME_ART(game.id)))}" alt="" aria-hidden="true">`:""}<div class="bh-tl-vig" aria-hidden="true"></div><div class="bh-sala is-tl" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
+    ${top}
+    <div class="bh-sala-main">
+      <div class="bh-sala-over" data-sala-over><div class="bh-sala-over-card" role="dialog" aria-label="Sala do jogo">
+        <p class="bh-sala-over-head"><span class="bh-sala-over-pill">● A partida começou</span><b>Entre na sala do jogo</b></p>
+        <div class="bh-sala-banner" data-sala-banner></div>
+        <section class="bh-sala-game" data-sala-lobby hidden aria-live="polite"></section>
+        <div class="bh-tl-over-foot"><a class="bh-tl-over-chave" href="/torneio/${Number(t.id)}/chave">Ver a chave</a>
+          <button class="bh-sala-over-hide" type="button" data-sala-over-hide hidden>Fechar · ver o time</button></div>
+      </div></div>
+      <div class="bh-tl-stage"><div class="bh-tl-cards" data-sala-slots></div></div>
+      <div class="bh-tl-bar"><div class="bh-tl-slot is-l" data-sala-pbox></div><div class="bh-tl-cta" data-sala-cta></div><div class="bh-tl-slot is-r" data-sala-ibox></div></div>
+    </div>
+    <div class="bh-tl-foot"><button class="bh-tl-chat" type="button" data-tl-chat aria-label="Abrir o chat do time"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg><span>Chat do time</span><i data-tl-unread hidden></i></button>
+      <div class="bh-sala-foot" data-sala-foot></div></div>
+    <aside class="bh-sala-side" data-sala-side hidden></aside>
+    <div class="bh-sala-modal" data-sala-modal hidden></div>
+  </div>`;
+  return c.page({title:"Sala · "+v.room.name,body,styles:["sala.css","sala-estilos.css","sala-time.css"],scripts:["ui/sala.js"],motion:false,bare:true});
+}
+
 /** Passos 2 a 6: esqueleto da sala; o conteúdo vem do script (atualiza sozinho). */
 function roomPage(session,roomId,{lobby=false}={}){
   const v=squads.view(session.userId,roomId,session);
   const t=store.tournament(v.tournament.id);
   const game=games.findGame(t.game_id);
+  if(!lobby)return timePage(session,v,t,game);
   // Sala no modelo "Equilibrado" do quadro (dono, 2026-12-03): foto do time no fundo da página inteira,
   // nome e código no topo, vagas altas, faixa Prêmio · Inscrição · O que aconteceu e o botão no pé;
   // chamar jogadores fixo à direita. O código vem oculto (olhinho mostra; copiar funciona oculto).
