@@ -58,8 +58,8 @@ function centro(meHtml,outros,n){const pos=n<=2?0:1,arr=[...outros];arr.splice(p
 const toast=(ok,erro)=>erro?`<div class="bh-lob-toast is-err" role="alert" data-pv-toast><b>!</b><span>${h(ERROS[erro]||erro)}</span><button type="button" aria-label="Fechar aviso" data-pv-toast-x>×</button></div>`
   :ok?`<div class="bh-lob-toast" role="status" data-pv-toast><b>✓</b><span>${h(ok)}</span><button type="button" aria-label="Fechar aviso" data-pv-toast-x>×</button></div>`:"";
 /** Caixa que abre inteira ao clicar (Squad, Valor). */
-function caixa({label,value,chip="Trocar",itens,cls=""}){
-  return `<details class="bh-lob-box is-dd${cls}" data-gf-dd><summary><small>${h(label)}</small><b>${h(value)}</b><span class="bh-lob-tr">${h(chip)}</span></summary>
+function caixa({label,value,chip="Trocar",itens,cls="",tut=""}){
+  return `<details class="bh-lob-box is-dd${cls}" data-gf-dd${tut?` data-pv-tut="${tut}"`:""}><summary><small>${h(label)}</small><b>${h(value)}</b><span class="bh-lob-tr">${h(chip)}</span></summary>
     <div class="bh-lob-menu" role="menu">${itens}</div></details>`;
 }
 const itemLink=(href,txt,{on=false,sub=""}={})=>`<a role="menuitem" href="${h(href)}"${on?' aria-current="true"':""}>${h(txt)}${sub?` <small>${h(sub)}</small>`:""}</a>`;
@@ -90,9 +90,21 @@ function amigosDialog(session,gameId,{n,v,sq,pend}){
   </dialog>`;
 }
 
+/** Perfil no lobby (dono, 21 Dez 2026): foto, nick e nível; clicar copia o ID (o mesmo que o amigo usa no "Adicionar amigo"). */
+function perfilChip(eu){
+  const nv=nivelOf(eu.id);
+  return `<button type="button" class="bh-lob-me" data-pv-copy="${h(eu.id)}" data-pv-copy-ok="ID copiado!" title="Copiar meu ID: ${h(eu.id)}" aria-label="Copiar meu ID">
+    ${eu.avatar?`<img src="${h(eu.avatar)}" alt="" referrerpolicy="no-referrer">`:`<span class="bh-lob-me-av" aria-hidden="true">${h(String(eu.name||"?").slice(0,1).toUpperCase())}</span>`}
+    <span class="bh-lob-me-t"><b>${h(eu.name||"Você")}</b><small data-pv-copy-label>${nv?`Nível ${nv} · `:""}copiar ID</small></span></button>`;
+}
+/** Carteira com olhinho para esconder o saldo (lembrado neste navegador). */
+function carteiraChip(saldo){
+  return `<span class="bh-lob-wallet">Carteira <b data-pv-saldo="${h(money(saldo))}">${h(money(saldo))}</b>
+    <button type="button" class="bh-lob-eye" data-pv-saldo-eye aria-pressed="false" aria-label="Esconder saldo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z"/></svg></button></span>`;
+}
 function codigoEquipe(session,gameId,sq){
   const mask=sq?sq.codigo.replace(/^(SQ-).*/,"$1••••••"):"";
-  return `<details class="bh-lob-team" data-gf-dd><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.7 0-8 1.3-8 4v3h10v-3c0-1.1.4-2.1 1.2-3-.9-.6-2-1-3.2-1Zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4Z"/></svg>
+  return `<details class="bh-lob-team" data-gf-dd data-pv-tut="codigo"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.7 0-8 1.3-8 4v3h10v-3c0-1.1.4-2.1 1.2-3-.9-.6-2-1-3.2-1Zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4Z"/></svg>
       <span>Código da equipe</span>${sq?`<code>${h(mask)}</code>`:""}</summary>
     <div class="bh-lob-pop">
       ${sq?`<small>Código da sua equipe</small><div class="bh-lob-code-row"><code data-pv-code="${h(sq.codigo)}" data-pv-mask="${h(mask)}">${h(mask)}</code>
@@ -122,15 +134,15 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
   const capMonta=sq&&sq.capitao&&sq.status==="montando";
   const pend=sq?pv.pendentesDoSquad(sq.id):[];
   // Abas: sem squad trocam a tela; com squad, o capitão troca o modo sem desfazer o time (só para um modo onde todos cabem).
-  const tabs=`<nav class="bh-lob-tabs" aria-label="Modo">${MODOS.map(([id,name])=>{
+  const tabs=`<nav class="bh-lob-tabs" aria-label="Modo" data-pv-tut="modo">${MODOS.map(([id,name])=>{
       const on=n===id;
-      if(id==="sala")return achou||(sq&&sq.status==="procurando")?`<span class="bh-lob-tab is-off" aria-disabled="true">${h(name)}</span>`:`<a class="bh-lob-tab" href="/jogo/${h(gameId)}/valendo?modo=sala">${h(name)}</a>`;
+      if(id==="sala")return achou||(sq&&sq.status==="procurando")?`<span class="bh-lob-tab is-off" aria-disabled="true">${h(name)}</span>`:`<a class="bh-lob-tab" href="/jogo/${h(gameId)}/valendo?modo=sala" data-pv-tut="sala">${h(name)}</a>`;
       if(on)return `<span class="bh-lob-tab is-on" aria-current="page">${h(name)}</span>`;
       if(achou||(sq&&!capMonta)||(sq&&Number(id)<sq.membros.length))return `<span class="bh-lob-tab is-off" aria-disabled="true">${h(name)}</span>`;
       if(sq)return `<form method="post" action="/valendo/mudar">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}"><input type="hidden" name="por_time" value="${id}"><button class="bh-lob-tab" type="submit">${h(name)}</button></form>`;
       return `<a class="bh-lob-tab" href="${link(id,v)}">${h(name)}</a>`;}).join("")}</nav>`;
   const top=`<header class="bh-lob-top"><a class="bh-lob-back" href="/jogo/${h(gameId)}">‹ Voltar <b>// Partida Valendo</b></a>
-    <div class="bh-lob-right">${achou?"":codigoEquipe(session,gameId,sq)}<span class="bh-lob-wallet">Carteira <b>${h(money(saldo))}</b></span></div></header>`;
+    <div class="bh-lob-right">${perfilChip(eu)}${achou?"":codigoEquipe(session,gameId,sq)}${carteiraChip(saldo)}</div></header>`;
   let stage="",bar="",auto=false,dialogs="";
   if(achou){
     // Achou partida (modelo 8): os dois times com VS e cada um paga a parte.
@@ -168,7 +180,7 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     if(!sq)vItens=vals.map(x=>itemLink(link(N,x),reais(x),{on:x===v,sub:"por jogador"})).join("");
     else if(capMonta)vItens=vals.map(x=>itemPost(session,"/valendo/mudar",{jogo:gameId,valor:x/100},reais(x),{on:x===v,sub:"por jogador"})).join("");
     else vItens=itemInfo(sq.status==="procurando"&&sq.capitao?"Cancele a busca para mudar o valor.":"Só o capitão muda o valor.");
-    const valBox=caixa({label:"Valor",value:reais(v),itens:vItens,cls:" is-right"});
+    const valBox=caixa({label:"Valor",value:reais(v),itens:vItens,cls:" is-right",tut:"valor"});
     // JOGAR (modelo 2) / procurando (modelo 7)
     const faltam=sq?sq.faltam:N-1;
     let play;
@@ -190,7 +202,7 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     bar=sqBox+play+valBox;
   }
   const hint=!achou?`<p class="bh-lob-hint">Quando achar a partida, cada jogador paga ${h(reais(v))} (carteira ou Pix) em até ${pv.PRAZO_PAGAR_MIN} minutos. Todos pagaram: a senha da sala aparece. Sem taxa: o time que ganhar leva tudo.</p>`:"";
-  const body=`<section class="bh-lob"${auto?" data-pv-auto":""}><div class="bh-lob-bg" aria-hidden="true"></div>
+  const body=`<section class="bh-lob"${auto?" data-pv-auto":""}${achou?"":" data-pv-tutorial"}><div class="bh-lob-bg" aria-hidden="true"></div>
     ${top}${tabs}<div class="bh-lob-stage">${stage}</div><div class="bh-lob-bar">${bar}</div>${hint}</section>`;
   return page(body,abrir==="amigos"?dialogs.replace("<dialog","<dialog data-pv-start-open"):dialogs);
 }
@@ -231,7 +243,7 @@ function formSala(session,{gameId,saldo,v=500,p=null,confirma=""}){
 }
 function dlgSala(id,titulo,corpo,{saldo=null,lock=true,cls=""}={}){
   return `<dialog class="bh-lob-dlg is-sala${cls}" id="${id}"${lock?" data-pv-lock":""} aria-labelledby="${id}-t">
-    <div class="bh-cs-head"><h2 id="${id}-t">${h(titulo)}</h2>${saldo!=null?`<span class="bh-cs-wallet">Carteira <b>${h(money(saldo))}</b></span>`:""}
+    <div class="bh-cs-head"><h2 id="${id}-t">${h(titulo)}</h2>${saldo!=null?`<span class="bh-cs-wallet">Carteira <b data-pv-saldo="${h(money(saldo))}">${h(money(saldo))}</b></span>`:""}
       <form method="dialog"><button class="bh-cs-x" aria-label="Fechar">×</button></form></div>${corpo}</dialog>`;
 }
 
@@ -256,7 +268,7 @@ function salasTela(session,gameId,{saldo,filtro,v,sq=null,ativa=null}){
           <a class="bh-salas-btn" href="${base}${fx?"&f="+fx:""}">Atualizar</a></div>
         <ul class="bh-salas-list">${lista.length?lista.map(row).join(""):`<li class="bh-salas-empty">Sem salas abertas. Crie agora!</li>`}</ul></div>
       <aside class="bh-salas-aside">
-        <div class="bh-salas-card"><small>Sua carteira</small><div class="bh-salas-saldo"><b>${h(money(saldo))}</b></div>
+        <div class="bh-salas-card"><small>Sua carteira</small><div class="bh-salas-saldo"><b data-pv-saldo="${h(money(saldo))}">${h(money(saldo))}</b><button type="button" class="bh-lob-eye" data-pv-saldo-eye aria-pressed="false" aria-label="Esconder saldo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z"/></svg></button></div>
           <p>Criar: você paga a sua parte na hora. Entrar: paga ao escolher a vaga. Sem taxa: quem ganhar leva tudo.</p>
           <button type="button" class="bh-salas-link" data-wallet-open>Adicionar saldo ›</button></div>
         <form class="bh-salas-card" method="post" action="/valendo/codigo">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">

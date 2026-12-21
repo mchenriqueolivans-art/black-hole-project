@@ -34,7 +34,7 @@ function connect(id,now=Date.now()){
   return dev;
 }
 function cup(){
-  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:org,title:"Copa Portão "+(++n),startsAt:"2026-12-20T20:00",
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:org,title:"Copa Portão "+(++n),startsAt:"2099-12-20T20:00",
     mode:"solo",teamSize:1,capacity:8,feeCents:0,rounds:3});
   store.run("UPDATE tournaments SET status='open' WHERE id=?",t.id);
   return t;

@@ -28,7 +28,24 @@
     var up=function(){var s=Math.max(0,Math.floor((Date.now()-start)/1000));since.textContent=pad(Math.floor(s/60))+":"+pad(s%60);};
     up();setInterval(up,1000);
   }
-  document.querySelectorAll("[data-pv-copy]").forEach(function(b){
+  // Saldo escondido com o olhinho (dono, 21 Dez 2026): vale para todas as telas da Partida Valendo neste navegador.
+  var SALDO="bh-pv-saldo-oculto";
+  var pintaSaldo=function(){
+    var off=false;try{off=localStorage.getItem(SALDO)==="1";}catch(e){}
+    document.querySelectorAll("[data-pv-saldo]").forEach(function(b){b.textContent=off?"R$ •••••":b.getAttribute("data-pv-saldo");});
+    document.querySelectorAll("[data-pv-saldo-eye]").forEach(function(e){e.setAttribute("aria-pressed",off?"true":"false");e.setAttribute("aria-label",off?"Mostrar saldo":"Esconder saldo");e.classList.toggle("is-off",off);});
+  };
+  document.querySelectorAll("[data-pv-saldo-eye]").forEach(function(e){
+    e.addEventListener("click",function(){var off=false;try{off=localStorage.getItem(SALDO)==="1";localStorage.setItem(SALDO,off?"0":"1");}catch(x){}pintaSaldo();});
+  });
+  pintaSaldo();
+  document.querySelectorAll("[data-pv-copy-ok]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var t=b.getAttribute("data-pv-copy"),lb=b.querySelector("[data-pv-copy-label]"),old=lb?lb.textContent:"";
+      if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){if(lb){lb.textContent=b.getAttribute("data-pv-copy-ok");setTimeout(function(){lb.textContent=old;},1800);}},function(){});
+    });
+  });
+  document.querySelectorAll("[data-pv-copy]:not([data-pv-copy-ok])").forEach(function(b){
     var rot=b.textContent;
     b.addEventListener("click",function(){
       var t=b.getAttribute("data-pv-copy"),link=b.getAttribute("data-pv-copy-link");
@@ -121,13 +138,53 @@
   dds.forEach(function(d){d.addEventListener("toggle",function(){if(d.open)dds.forEach(function(o){if(o!==d)o.open=false;});});});
   document.addEventListener("click",function(e){dds.forEach(function(d){if(d.open&&!d.contains(e.target))d.open=false;});});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")dds.forEach(function(d){d.open=false;});});
+  // Mini tutorial na primeira vez no lobby (dono, 21 Dez 2026): código da equipe, modo, valor e sala personalizada.
+  var tutorial=false;
+  (function(){
+    var KEY="bh-pv-tutorial-v1";
+    if(!document.querySelector("[data-pv-tutorial]"))return;
+    try{if(localStorage.getItem(KEY)==="1")return;}catch(e){return;}
+    var passos=[
+      ["codigo","Código da equipe","Entre na equipe de um amigo pelo código. O seu código fica aqui, escondido, para ninguém ver na live."],
+      ["modo","Troque o modo","X1, Duo, Trio ou Squad. Também dá para trocar clicando na caixa Squad, embaixo."],
+      ["valor","Valor","Quanto cada jogador paga. Clique na caixa para trocar. Sem taxa: quem ganhar leva tudo."],
+      ["sala","Sala personalizada","Crie ou entre numa sala com senha, de Battle Royale ou Clash."]
+    ].filter(function(p){return document.querySelector('[data-pv-tut="'+p[0]+'"]');});
+    if(!passos.length)return;
+    tutorial=true;
+    var i=0,fundo=document.createElement("div"),luz=document.createElement("div"),card=document.createElement("div");
+    fundo.className="bh-tut-fundo";luz.className="bh-tut-luz";card.className="bh-tut-card";card.setAttribute("role","dialog");card.setAttribute("aria-live","polite");
+    document.body.appendChild(fundo);document.body.appendChild(luz);document.body.appendChild(card);
+    var fim=function(){try{localStorage.setItem(KEY,"1");}catch(e){}fundo.remove();luz.remove();card.remove();tutorial=false;window.removeEventListener("resize",mostra);};
+    function mostra(){
+      var p=passos[i],alvo=document.querySelector('[data-pv-tut="'+p[0]+'"]'),r=alvo.getBoundingClientRect(),m=8;
+      luz.style.left=(r.left-m)+"px";luz.style.top=(r.top-m)+"px";luz.style.width=(r.width+m*2)+"px";luz.style.height=(r.height+m*2)+"px";
+      card.innerHTML="";
+      var k=document.createElement("small");k.textContent="Passo "+(i+1)+" de "+passos.length;
+      var t=document.createElement("b");t.textContent=p[1];
+      var d=document.createElement("p");d.textContent=p[2];
+      var row=document.createElement("div");row.className="bh-tut-row";
+      var pular=document.createElement("button");pular.type="button";pular.className="is-ghost";pular.textContent="Pular";pular.addEventListener("click",fim);
+      var prox=document.createElement("button");prox.type="button";prox.textContent=i<passos.length-1?"Próximo":"Entendi";
+      prox.addEventListener("click",function(){if(i<passos.length-1){i++;mostra();}else fim();});
+      row.appendChild(pular);row.appendChild(prox);card.appendChild(k);card.appendChild(t);card.appendChild(d);card.appendChild(row);
+      var cw=Math.min(320,window.innerWidth-24),below=r.bottom+m+14+190<window.innerHeight;
+      card.style.width=cw+"px";
+      card.style.left=Math.max(12,Math.min(window.innerWidth-cw-12,r.left+r.width/2-cw/2))+"px";
+      card.style.top=(below?r.bottom+m+14:Math.max(12,r.top-m-14-card.offsetHeight))+"px";
+      prox.focus();
+    }
+    window.addEventListener("resize",mostra);
+    document.addEventListener("keydown",function(e){if(e.key==="Escape"&&tutorial)fim();});
+    mostra();
+  })();
   if(!document.querySelector("[data-pv-auto]"))return;
   // Não recarrega enquanto a pessoa digita, escolhe algo, está com um menu aberto ou com uma janela na frente.
   var mexeu=0;
   document.addEventListener("input",function(){mexeu=Date.now();});
   setInterval(function(){
     var a=document.activeElement;
-    if(Date.now()-mexeu<15000||document.hidden||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||document.querySelector("details[open],dialog[open],.bh-inv"))return;
+    if(Date.now()-mexeu<15000||document.hidden||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||document.querySelector("details[open],dialog[open],.bh-inv")||tutorial)return;
     location.reload();
   },5000);
 })();

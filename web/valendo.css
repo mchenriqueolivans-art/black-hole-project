@@ -253,7 +253,8 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 .bh-lob-toast.is-in.is-out{opacity:1;transform:none}
 .bh-lob-dlg-note{margin:0 0 12px;padding:10px 12px;border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.08);font-size:.86rem;color:#fecdd3}
 /* o balão do chat vai para a esquerda aqui (o canto direito tem o Valor e o Criar sala) */
-@media (min-width:861px){body:has(.bh-lob,.bh-salas) .bh-chat-bubble{right:auto;left:24px}body:has(.bh-lob,.bh-salas) .bh-chat-win{right:auto;left:24px}}
+@media (min-width:861px){body:has(.bh-salas) .bh-chat-bubble{right:auto;left:24px}body:has(.bh-salas) .bh-chat-win{right:auto;left:24px}}
+/* no lobby o balão do chat fica à direita (dono, 21 Dez 2026) */
 /* na sala os dois cantos de baixo têm botões: o balão do chat vai para o alto, ao lado do X */
 @media (min-width:1181px){
   body:has(.bh-sala) .bh-chat-bubble{left:auto;bottom:auto;top:clamp(12px,2.2vh,22px);right:calc(clamp(20px,2.4vw,40px) + clamp(48px,7vh,76px) + 14px);width:clamp(48px,7vh,62px);height:clamp(48px,7vh,62px)}
@@ -639,3 +640,33 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 /* tela baixa (notebook): some as dicas da esquerda para os botões caberem sem rolar */
 @media (min-width:1181px) and (max-height:760px){.bh .bh-sala-note.is-hint{display:none}.bh-sala-actions{padding-top:8px;gap:6px}}
 .bh-sala-kv>b{font-size:clamp(1.05rem,min(2.8vh,1.4vw),1.6rem)}
+
+/* ---------------- lobby: perfil com copiar ID, olhinho do saldo e mini tutorial (dono, 21 Dez 2026) ---------------- */
+.bh-lob-me{display:flex;align-items:center;gap:9px;padding:5px 12px 5px 5px;background:rgba(10,8,6,.78);border:1px solid rgba(255,255,255,.22);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.bh-lob-me:hover{border-color:var(--y)}
+.bh-lob-me:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.bh-lob-me img,.bh-lob-me-av{width:34px;height:34px;object-fit:cover;flex:none}
+.bh-lob-me-av{display:grid;place-items:center;background:#7c3aed;font-weight:900}
+.bh-lob-me-t{display:flex;flex-direction:column;line-height:1.1}
+.bh-lob-me-t b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.15rem;text-transform:uppercase;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-lob-me-t small{font-size:.7rem;font-weight:700;color:var(--y)}
+.bh-lob-wallet{display:inline-flex;align-items:center;gap:6px}
+.bh-lob-eye{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}
+.bh-lob-eye svg{width:18px;height:18px;fill:#cfc6b8}
+.bh-lob-eye:hover svg{fill:#fff}
+.bh-lob-eye.is-off svg{fill:#6b6459}
+.bh-lob-eye.is-off{position:relative}
+.bh-lob-eye.is-off:after{content:"";position:absolute;width:20px;height:2px;background:#cfc6b8;transform:rotate(-40deg)}
+.bh-lob-eye:focus-visible{outline:2px solid var(--y)}
+.bh-salas-saldo{display:flex;align-items:center;justify-content:center;gap:10px}
+.bh-tut-fundo{position:fixed;inset:0;z-index:70}
+.bh-tut-luz{position:fixed;z-index:71;border:2px solid #facc15;border-radius:4px;box-shadow:0 0 0 9999px rgba(0,0,0,.72),0 0 30px rgba(250,204,21,.5);pointer-events:none;transition:all .25s ease}
+.bh-tut-card{position:fixed;z-index:72;display:grid;gap:8px;padding:16px;background:#15110b;border:1px solid #facc15;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.7);font-family:system-ui,sans-serif}
+.bh-tut-card small{font-size:.7rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#facc15}
+.bh-tut-card b{font-family:"BH Barlow C",system-ui,sans-serif;font-weight:900;font-style:italic;font-size:1.6rem;text-transform:uppercase;line-height:1}
+.bh-tut-card p{margin:0;font-size:.9rem;color:#e7e2d6;line-height:1.4}
+.bh-tut-row{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.bh-tut-row button{min-height:38px;padding:0 16px;border:0;background:#facc15;color:#111;font-weight:900;cursor:pointer}
+.bh-tut-row button.is-ghost{background:none;color:#cfc6b8;border:1px solid rgba(255,255,255,.25)}
+.bh-tut-row button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (max-width:860px){.bh-lob-me-t{display:none}.bh-lob-me{padding:4px}}
