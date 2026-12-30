@@ -271,7 +271,10 @@ test("tela da sala: dono, quem entra, espectador, valendo, fim e partida da fila
   const f=pv.ativaDe(c);
   html=view.partidaPage(sess(c),pv.ver(f,c),{saldo:2000});
   assert.match(html,/Time Azul/);assert.match(html,/action="\/valendo\/pagar"/);
-  pv.sair(c,f.id);
+  assert.doesNotMatch(html,/Desistir|valendo\/sair/);assert.doesNotMatch(view.hubPage(sess(c),"el-rush",{saldo:2000}),/Desistir|valendo\/sair/);
+  pv.pagar(c,f.id);assert.throws(()=>pv.sair(c,f.id),/não pode ser cancelada/);assert.throws(()=>pv.sair(d,f.id),/não pode ser cancelada/);
+  assert.equal(pv.partida(f.id).status,"pagando");assert.equal(bal(c),1800);
+  store.run("UPDATE pv_partidas SET prazo_pagar=datetime('now','-1 minutes') WHERE id=?",f.id);pv.expirar(true);assert.equal(bal(c),2000,"o outro não pagou: o prazo cancela e devolve");
   assert.match(view.partidaPage(sess(c),pv.ver(pv.partida(f.id),c),{saldo:2000}),/Cancelada/);
 });
 
@@ -305,5 +308,5 @@ test("criar sala estando no squad: montando sai sozinho; procurando só com conf
   pv.montarSquad(c,{gameId:"el-rush",porTime:1,valor:"10"});pv.montarSquad(b,{gameId:"el-rush",porTime:1,valor:"10"});
   assert.equal(pv.ativaDe(c).status,"pagando");
   assert.throws(()=>pv.criarSala(c,{gameId:"el-rush",nome:"Achou",modoJogo:"clash",porTime:1,valor:"2"},{sairDaFila:true}),/Partida Valendo/);
-  pv.sair(c,pv.ativaDe(c).id);
+  pv.cancelar(pv.ativaDe(c).id,null,"teste");
 });

@@ -133,6 +133,8 @@ async function route(req,res,u,current) {
   if(await cofreRoutes.handle(req,res,u,current)) return;
   // Launcher obrigatório (13 Dez 2026): instalador dos apps só sai para o launcher; /launcher e /launcher/baixar.
   if(await require("./launcher-gate").handle(req,res,u)) return;
+  // Login do launcher pelo navegador da pessoa (30 Dez 2026): /launcher/entrar e /launcher/sessao.
+  if(await require("./launcher-login").handle(req,res,u,current)) return;
   // Hermes Optimizer: /hermes/entrar leva quem não está logado direto ao Discord (sem a tela de login) e volta.
   if(await hermesRoutes.handleMember(req,res,u,current)) return;
   // HIDRA Security (dono, 16 Dez 2026): p\u00e1gina de venda e de afiliados, abertas a visitantes.
@@ -160,6 +162,21 @@ async function route(req,res,u,current) {
     if(!jpg){res.writeHead(404,{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"});return res.end("Foto não encontrada.");}
     res.writeHead(200,{"Content-Type":"image/jpeg","Content-Length":jpg.length,"Cache-Control":"public, max-age=86400","X-Content-Type-Options":"nosniff"});
     return res.end(method==="HEAD"?undefined:jpg);
+  }
+  // Avisos do launcher (30 Dez 2026): fila encontrada e campeão do Diário.
+  if(u.pathname==="/conta/avisos.json"){
+    if(method!=="GET"&&method!=="HEAD")return json(res,405,{error:"method"},{Allow:"GET, HEAD"});
+    if(!current)return json(res,401,{error:"login"},{"Cache-Control":"no-store"});
+    return json(res,200,require("./avisos-launcher").para(current.userId,u.searchParams.get("jogo")),{"Cache-Control":"no-store"});
+  }
+  const logoAviso=/^\/conta\/avisos-logo\/(\d{1,12})\.png$/.exec(u.pathname);
+  if(logoAviso){
+    if(method!=="GET")return json(res,405,{error:"method"},{Allow:"GET"});
+    if(!current)return json(res,401,{error:"login"},{"Cache-Control":"no-store"});
+    const png=await require("./avisos-launcher").logo(logoAviso[1]);
+    if(!png)return json(res,404,{error:"logo"},{"Cache-Control":"no-store"});
+    res.writeHead(200,{"Content-Type":"image/png","Content-Length":png.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
+    return res.end(png);
   }
   if(u.pathname==="/conta/resumo.json"){
     if(method!=="GET"&&method!=="HEAD")return json(res,405,{error:"method"},{Allow:"GET, HEAD"});

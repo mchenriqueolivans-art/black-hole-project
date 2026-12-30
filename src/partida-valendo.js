@@ -271,14 +271,17 @@ function assistir(userId,partidaId){
 }
 function pararDeAssistir(userId,partidaId){store.run("DELETE FROM pv_espectadores WHERE partida_id=? AND discord_id=?",Number(partidaId),String(userId));return partida(partidaId);}
 
-/** Sair antes de começar: a parte volta. O dono saindo passa a liderança para quem entrou primeiro (sozinho, cancela). */
-function sair(userId,partidaId){
+/** Partida achada na fila não tem desistência (dono, 30 Dez 2026): só o prazo de pagar, a staff ou o estorno do Pix cancelam.
+ *  Sair da sala personalizada antes de começar: a parte volta. O dono saindo passa a liderança para quem entrou primeiro (sozinho, cancela). */
+function sair(userId,partidaId,{estorno=false}={}){
   return store.tx(()=>{
     const p=partida(partidaId);
     if(!p)fail("Partida não encontrada.",404);
     const eu=naSala(p.id,userId);
     if(!eu)fail("Você não está nessa partida.",403);
-    if(p.status==="pagando"){cancelar(p.id,String(userId),"Um jogador saiu antes de todos pagarem.");return partida(p.id);}
+    if(p.status==="pagando"){
+      if(!estorno)fail("Partida encontrada não pode ser cancelada. Se alguém não pagar no prazo, ela cai sozinha e o dinheiro volta.",409);
+      cancelar(p.id,String(userId),"O pagamento de um jogador foi estornado. Os outros receberam de volta.");return partida(p.id);}
     if(p.status!=="aberta")fail("A partida já começou: não dá mais para sair. Se algo deu errado, informe o resultado ou chame a staff.",409);
     const outros=jogadores(p.id).filter(j=>j.discord_id!==String(userId));
     if(p.criador_id===String(userId)&&!outros.length){cancelar(p.id,String(userId),"O dono saiu e a sala ficou vazia.");return partida(p.id);}

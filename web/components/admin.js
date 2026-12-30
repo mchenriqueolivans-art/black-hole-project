@@ -64,6 +64,7 @@ const NAV_PAINEL=[
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
   ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],
+  ["diario","Mediador do Diário","/jogo/el-rush/mediador",ICONS.events],
   ["valendo","Partidas valendo","/admin/valendo",'<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>'],
 ];
 const NAV_CAMP=[

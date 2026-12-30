@@ -61,17 +61,16 @@ test("convite liga a conta nova uma única vez e nunca a própria conta",()=>{
   assert.equal(store.row("SELECT referred_by r FROM user_accounts WHERE discord_id=?",fresh).r,inviter);
 });
 
-test("elo do jogador pelo gasto em inscrições: começa no Bronze, Ferro R$ 100, Ouro R$ 300, Diamante R$ 5.000",()=>{
-  assert.deepEqual(referrals.LEVELS.map(l=>l.name),["Bronze","Ferro","Ouro","Diamante"]);
+test("degraus do convite pelo gasto em inscrições: R$ 100, R$ 300 e R$ 5.000",()=>{
+  assert.deepEqual(referrals.LEVELS.map(l=>l.name),["Início","1º degrau","2º degrau","3º degrau"]);
   assert.deepEqual(referrals.PLAYER_STEPS,[0,10000,30000,500000]);
   const p=user();
-  assert.equal(referrals.playerElo(p).name,"Bronze","todo mundo começa no Bronze");
-  assert.equal(referrals.playerElo(p).pct,0);
-  spend(p,4000);
-  assert.deepEqual(referrals.playerElo(p),{level:0,name:"Bronze",key:"bronze",pct:40,next:"Ferro"});
-  spend(p,6000);assert.equal(referrals.playerElo(p).name,"Ferro");
-  spend(p,20000);assert.equal(referrals.playerElo(p).name,"Ouro");
-  spend(p,470000);assert.equal(referrals.playerElo(p).name,"Diamante");assert.equal(referrals.playerElo(p).next,null);
+  const {playerLevel}=referrals;
+  assert.equal(playerLevel(p),0);spend(p,4000);assert.equal(playerLevel(p),0);
+  spend(p,6000);assert.equal(playerLevel(p),1);
+  spend(p,20000);assert.equal(playerLevel(p),2);
+  spend(p,470000);assert.equal(playerLevel(p),3);
+  assert.equal(require("../src/rank").de(p).name,"Sem classificação","dinheiro não dá rank");
 });
 
 test("afiliado: R$ 4 no depósito de R$ 20 e R$ 10 / R$ 20 / R$ 100 em Ferro / Ouro / Diamante, uma vez só",()=>{
@@ -127,7 +126,7 @@ test("aba Afiliados: escada de ganhos, link, lista única de movimentações e s
   assert.match(html,/Quanto você ganha por convidado/);assert.match(html,/\+ R\$\s?100,00/,"Diamante paga R$ 100");
   assert.doesNotMatch(html,/Histórico de convidados/,"uma lista só");
   assert.match(html,/Amigo \d+ entrou com o seu link/);
-  assert.match(html,/Amigo \d+ chegou em Ferro/);assert.match(html,/Amigo \d+ depositou R\$\s?20,00/);
+  assert.match(html,/Amigo \d+ chegou no 1º degrau/);assert.match(html,/Amigo \d+ depositou R\$\s?20,00/);
   assert.match(html,/data-aff-filter="convidado"/);assert.match(html,/data-aff-filter="saque"/);
   assert.match(html,/class="bh-aff-inv"/,"aba Convite mostra os convidados (dono, 2026-12-06)");
   assert.match(html,/bh-aff-dot bh-aff-dot--ferro is-on/,"bolinha do Ferro acesa para quem chegou");
@@ -139,14 +138,14 @@ test("aba Afiliados: escada de ganhos, link, lista única de movimentações e s
   assert.doesNotMatch(html,/ style="/,"sem style inline (CSP)");
 });
 
-test("menu do perfil: barrinha de elo em %",()=>{
+test("menu do perfil: rank por partidas, sem dinheiro",()=>{
   const c=require("../web/components/index");
   const id=user();spend(id,4000);
   const menu=requestContext.run({session:session(id),path:"/"},()=>c.header());
-  assert.match(menu,/class="bh-elo bh-elo--bronze"/);
-  assert.match(menu,/<progress class="bh-elo-bar" max="100" value="40"/);
-  assert.match(menu,/<span>40%<\/span><b>Ferro<\/b>/);
-  assert.doesNotMatch(menu,/R\$\s?(40|100),00/,"só %, sem valores");
+  assert.match(menu,/class="bh-elo bh-elo--sem"/);
+  assert.match(menu,/<progress class="bh-elo-bar" max="100" value="0"/);
+  assert.match(menu,/<span>Falta 1 partida<\/span><b>Ferro<\/b>/);
+  assert.doesNotMatch(menu,/R\$\s?(40|100),00/);
 });
 
 test("menu do perfil tem Afiliados",()=>{

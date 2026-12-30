@@ -1668,6 +1668,88 @@ const MIGRATIONS=Object.freeze([
       CREATE INDEX pv_convites_partida ON pv_convites(partida_id,status);
       ALTER TABLE wallet_deposits ADD COLUMN valendo_id INTEGER;
       ALTER TABLE wallet_deposits ADD COLUMN valendo_lado INTEGER;`)
+  },
+  {
+    version:73,
+    name:"diario",
+    // Diário (dono, 30 Dez 2026): seis partidas de squad por dia, inscrição grátis, prêmio lançado pelo mediador.
+    // di_jogadores guarda quem estava no squad na hora da inscrição; di_premios entra no saldo (uma vez por partida e jogador).
+    up:db=>db.exec(`CREATE TABLE di_squads (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        nome TEXT NOT NULL,
+        capitao_id TEXT NOT NULL,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        desfeito_em TEXT
+      );
+      CREATE TABLE di_membros (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        squad_id INTEGER NOT NULL REFERENCES di_squads(id),
+        discord_id TEXT NOT NULL,
+        entrou_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        saiu_em TEXT
+      );
+      CREATE UNIQUE INDEX di_membros_um ON di_membros(discord_id) WHERE saiu_em IS NULL;
+      CREATE INDEX di_membros_squad ON di_membros(squad_id);
+      CREATE TABLE di_partidas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        dia TEXT NOT NULL,
+        numero INTEGER NOT NULL CHECK(numero BETWEEN 1 AND 24),
+        status TEXT NOT NULL DEFAULT 'aberta' CHECK(status IN ('aberta','finalizada','cancelada')),
+        sala_id TEXT,
+        senha TEXT,
+        vencedor_id INTEGER,
+        segundo_id INTEGER,
+        terceiro_id INTEGER,
+        decidido_por TEXT,
+        finalizada_em TEXT,
+        UNIQUE(game_id,dia,numero)
+      );
+      CREATE TABLE di_inscricoes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partida_id INTEGER NOT NULL REFERENCES di_partidas(id),
+        squad_id INTEGER NOT NULL REFERENCES di_squads(id),
+        nome TEXT NOT NULL,
+        na_sala_em TEXT,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        saiu_em TEXT
+      );
+      CREATE UNIQUE INDEX di_inscricoes_um ON di_inscricoes(partida_id,squad_id) WHERE saiu_em IS NULL;
+      CREATE INDEX di_inscricoes_squad ON di_inscricoes(squad_id);
+      CREATE TABLE di_jogadores (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        inscricao_id INTEGER NOT NULL REFERENCES di_inscricoes(id),
+        discord_id TEXT NOT NULL,
+        capitao INTEGER NOT NULL DEFAULT 0,
+        visto_em TEXT,
+        UNIQUE(inscricao_id,discord_id)
+      );
+      CREATE INDEX di_jogadores_quem ON di_jogadores(discord_id);
+      CREATE TABLE di_premios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partida_id INTEGER NOT NULL REFERENCES di_partidas(id),
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(partida_id,discord_id)
+      );
+      CREATE INDEX di_premios_quem ON di_premios(discord_id);
+      -- Dias em que o Diário abre, escolhidos pelo mediador; os da mesma edição somam no Resultado Final.
+      CREATE TABLE di_dias (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        dia TEXT NOT NULL,
+        edicao INTEGER NOT NULL,
+        escolhido_por TEXT NOT NULL,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(game_id,dia)
+      );
+      CREATE TABLE di_mediadores (
+        discord_id TEXT PRIMARY KEY,
+        posto_por TEXT NOT NULL,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );`)
   }
 ]);
 

@@ -135,7 +135,7 @@ function revokeSpentDeposit(dep){
       AND j.devolvido_em IS NULL AND j.saiu_em IS NULL AND p.status IN ('aberta','pagando') AND j.pago_em>=COALESCE(?,j.pago_em) ORDER BY j.id DESC`,String(dep.discord_id),dep.approved_at||null);
     for(const x of pays){
       if(referrals.balance(dep.discord_id).available>=0)break;
-      try{pv.sair(dep.discord_id,x.partida_id);revoked.push("valendo-"+x.partida_id);}catch(error){store.audit("valendo.chargeback_kept",x.partida_id,dep.discord_id,String(error&&error.message||"").slice(0,120));}
+      try{pv.sair(dep.discord_id,x.partida_id,{estorno:true});revoked.push("valendo-"+x.partida_id);}catch(error){store.audit("valendo.chargeback_kept",x.partida_id,dep.discord_id,String(error&&error.message||"").slice(0,120));}
     }
   }
   // Ainda negativo: aluguel de membro (15 Dez 2026). Pedido esperando resposta \u00e9 cancelado; aceito volta (sai de

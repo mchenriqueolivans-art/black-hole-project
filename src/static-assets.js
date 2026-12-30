@@ -15,7 +15,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const zlib=require("node:zlib");
-const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8",HTML="text/html; charset=utf-8";
+const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8",HTML="text/html; charset=utf-8",WAV="audio/wav";
 const PUBLIC_FILES=Object.freeze({
   // dragão 3D do /otimizador (quadros pré-renderizados, 13 Dez 2026)
   ...Object.fromEntries([["a",90],["b",45],["c",60]].flatMap(([l,n])=>Array.from({length:n},(_,i)=>["images/dragao2/"+l+String(i).padStart(3,"0")+".webp","image/webp"]))),
@@ -144,7 +144,7 @@ const PUBLIC_FILES=Object.freeze({
   // Hidra AC (anti-cheat dos campeonatos, 2026-12-01): página do jogador e painel.
   "hidra.css":CSS,
   // Hermes Optimizer: login do app e licenças (2026-12-03).
-  "hermes.css":CSS,
+  "hermes.css":CSS,"launcher-login.css":CSS,"diario.css":CSS,
   "launcher.css":CSS,
   "launcher-guilda.css":CSS,
   // Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026).
@@ -157,7 +157,10 @@ const PUBLIC_FILES=Object.freeze({
   "valendo.css":CSS,
   "crie.css":CSS,
   "ui/criar.js":JS,
-  "ui/valendo.js":JS,
+  "ui/valendo.js":JS,"ui/diario.js":JS,
+  // Sons da interface e subida de elo (dono, 30 Dez 2026).
+  "ui/sons.js":JS,"ui/elo.js":JS,"elo.css":CSS,
+  "sons/passa.wav":WAV,"sons/clica.wav":WAV,"sons/aba.wav":WAV,"sons/elo.wav":WAV,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -259,6 +262,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/sala-superhero-2.webp":"image/webp",
   "images/sala-superhero-3.webp":"image/webp",
   "images/sala-superhero-4.webp":"image/webp",
+  "images/rank-sem.webp":"image/webp","images/rank-ferro.webp":"image/webp","images/rank-bronze.webp":"image/webp","images/rank-prata.webp":"image/webp","images/rank-esmeralda.webp":"image/webp","images/rank-diamante.webp":"image/webp","images/rank-imortal.webp":"image/webp","images/rank-radiante.webp":"image/webp",
+  "images/diario-p1.webp":"image/webp","images/diario-p2.webp":"image/webp","images/diario-p3.webp":"image/webp","images/diario-p4.webp":"image/webp","images/diario-p5.webp":"image/webp",
   "images/valendo-p1.webp":"image/webp",
   "images/valendo-p2.webp":"image/webp",
   "images/valendo-p3.webp":"image/webp",
