@@ -50,7 +50,7 @@
   var v=el.getAttribute("data-di-v"),tela=el.getAttribute("data-di-tela"),base=location.pathname;
   setInterval(function(){
     if(document.hidden||el.dataset.foi)return;
-    fetch(el.getAttribute("data-di-estado"),{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+    fetch(el.getAttribute("data-di-estado"),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===403&&!sujo)location.reload();return r.ok?r.json():null;}).then(function(j){
       if(!j||j.v===v||el.dataset.foi)return;
       if(j.tela&&j.tela!==tela){location.replace(base);return;}
       if(el.querySelector("[data-di-auto]"))return; // resultado: a contagem não recomeça

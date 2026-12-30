@@ -350,7 +350,8 @@ function newSession(discordId,isAdmin=false) {
 }
 /** Painel: 30 minutos sem uso derruba; cada uso renova (dono, 2026-12-02). */
 const ADMIN_IDLE_MS=30*60*1000;
-function getSession(token) {
+/** uso:false = pedido que a tela faz sozinha: lê a sessão sem contar como uso do painel. */
+function getSession(token,{uso=true}={}) {
   if(!/^[a-f0-9]{64}$/.test(String(token||""))) return null;
   const s=store.row(`SELECT s.*,a.display_name,a.username,a.avatar_hash,a.game_name
     FROM account_sessions s JOIN user_accounts a ON a.discord_id=s.discord_id
@@ -358,7 +359,7 @@ function getSession(token) {
   if(!s) return null;
   const now=Date.now();
   // Renova a janela do painel enquanto está em uso (grava no máximo 1 vez por minuto).
-  if(s.is_admin&&s.admin_expires_at>now&&s.admin_expires_at-now<ADMIN_IDLE_MS-60000){
+  if(uso&&s.is_admin&&s.admin_expires_at>now&&s.admin_expires_at-now<ADMIN_IDLE_MS-60000){
     s.admin_expires_at=now+ADMIN_IDLE_MS;
     store.run("UPDATE account_sessions SET admin_expires_at=? WHERE token_hash=?",s.admin_expires_at,s.token_hash);
   }

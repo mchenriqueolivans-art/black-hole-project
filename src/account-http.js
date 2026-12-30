@@ -192,7 +192,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     queueMicrotask(()=>Promise.resolve().then(()=>refreshAnnouncement(tournamentId))
       .catch(error=>console.warn("[site registration announcement]",String(error?.message||"Erro").slice(0,160))));
   };
-  const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE]);
+  // Telas que se atualizam sozinhas (Diário, mediador e avisos do launcher) não seguram a sessão de painel aberta.
+  const SOZINHA=/^\/(?:jogo\/[a-z0-9-]{2,30}\/(?:diario|mediador)\/estado|conta\/avisos\.json|conta\/avisos-logo\/\d{1,12}\.png)(?:\?|$)/;
+  const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE],{uso:!SOZINHA.test(String(req.url||""))});
   const invalid=(res,message)=>errorPage(res,403,message);
   // Para onde ir depois do login. returnTo já chega validado como caminho interno.
   // Quem não é da organização nunca é devolvido para dentro de /admin.

@@ -183,6 +183,18 @@ test("painel: 30 minutos desde o último uso, renovando enquanto mexe (2026-12-0
   assert.equal(late.isAdmin,false);assert.equal(late.adminExpired,true);
 });
 
+test("painel: a tela que se atualiza sozinha não conta como uso (30 Dez 2026)",()=>{
+  const org=user(),s=community.newSession(org,true);
+  const {createAccountRoutes}=require("../src/account-http");
+  const rotas=createAccountRoutes({send(){},redirect(){},errorPage(){},readBody(){},cookie(){},cookies:()=>({winnerscup_session:s.token})});
+  const exp=()=>store.row("SELECT admin_expires_at e FROM account_sessions WHERE discord_id=?",org).e;
+  const quase=()=>store.run("UPDATE account_sessions SET admin_expires_at=? WHERE discord_id=?",Date.now()+10*60000,org);
+  for(const url of ["/jogo/el-rush/mediador/estado?dia=2026-12-30","/jogo/el-rush/diario/estado","/conta/avisos.json?jogo=el-rush"]){
+    quase();assert.equal(rotas.getSession({url,headers:{}}).isAdmin,true,url);assert.ok(exp()<Date.now()+11*60000,"não renova: "+url);
+  }
+  quase();rotas.getSession({url:"/jogo/el-rush/mediador",headers:{}});assert.ok(exp()>Date.now()+29*60000,"abrir a página renova");
+});
+
 test("(h) vínculo aprovado não põe a mesma conta em duas equipes do campeonato; guilda não vai para jogo legado",()=>{
   const capA=user(),capB=user(),x=user();
   const t=openTournament("valorant",3);
