@@ -20,7 +20,9 @@ const msg=error=>{
   return "Não foi possível concluir agora. Tente de novo em instantes.";
 };
 
-function get(res,path,u,session,{send,json,errorPage}){
+/** Conta da organização usa o painel só com a sessão de painel em dia (Discord com 2FA, 30 min sem uso derruba), como no /admin: aqui se paga prêmio. */
+const semPainel=session=>di.chefe(session.userId)&&session.isAdmin!==true;
+function get(res,path,u,session,{send,json,errorPage,redirect}){
   const med0=MED_RE.exec(path),m=med0||GET_RE.exec(path);
   if(!m)return false;
   const jogo=m[1];
@@ -29,6 +31,7 @@ function get(res,path,u,session,{send,json,errorPage}){
   res.setHeader("Cache-Control","no-store");
   if(med0){
     if(!di.podeMediar(session.userId)){errorPage(res,403,"Esse painel é só do mediador do Diário.");return true;}
+    if(semPainel(session)){if(m[2])json(res,403,{error:"painel"});else redirect(res,"/admin/login?next="+encodeURIComponent(path+u.search));return true;}
     const v=di.mediar(session.userId,jogo,{dia:q("dia"),pid:Number(q("p"))||0});
     if(m[2])json(res,200,{v:di.versao(v),tela:""});else send(res,200,med.mediadorPage(session,v,{ver:q("ver"),ok:q("ok"),erro:q("erro")}));
     return true;
@@ -42,6 +45,7 @@ function postMediador(res,path,form,session,redirect){
   const me=session.userId,id=Number(form.get("id")),jogo=di.JOGOS.has(String(form.get("jogo")))?String(form.get("jogo")):"el-rush",rota=path.slice("/mediador/".length);
   const vai=o=>{const q=new URLSearchParams(Object.entries(o).filter(([,x])=>x));redirect(res,`/jogo/${jogo}/mediador${String(q)?"?"+q:""}`);return true;};
   const ver=rota==="dias"?"dias":["por","tirar"].includes(rota)?"mediadores":"",onde=ver?{ver}:{p:id||""};
+  if(semPainel(session)){redirect(res,"/admin/login?next="+encodeURIComponent(`/jogo/${jogo}/mediador`));return true;}
   try{
     di.checaMediador(me,ver?null:id);
     if(rota==="dias"){const d=di.definirDias(me,jogo,form.getAll("dia"));return vai({ver,ok:d.length?"Dias salvos. As inscrições estão abertas.":"Nenhum dia marcado. O Diário fica fechado."});}

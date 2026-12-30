@@ -548,7 +548,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Partida Valendo do El Rush (dono, 20 Dez 2026).
       if(await require("./routes/valendo").get(res,path,u,session,{send,errorPage}))return true;
       // Diário do El Rush (dono, 30 Dez 2026).
-      if(require("./routes/diario").get(res,path,u,session,{send,json:require("./http-kit").json,errorPage}))return true;
+      if(require("./routes/diario").get(res,path,u,session,{send,json:require("./http-kit").json,errorPage,redirect}))return true;
       // Taxa do CRIAR com Pix (dono, 19 Dez 2026): o launcher abre esta página no navegador; o POST sai daqui.
       if(path==="/loja/pix-criar") {
         const C=require("./criar-campeonato");

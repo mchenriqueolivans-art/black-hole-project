@@ -17,7 +17,7 @@ let gg=0;const guilda=(lider,gente)=>{const id=require("../src/community").creat
 const time=(nome="Time "+n)=>{const r=[user(),user(),user(),user()];guilda(r[0],r.slice(1));di.criarSquad(r[0],{gameId:J,nome});r.slice(1).forEach(u=>di.puxar(r[0],u));return r;};
 const ps=()=>di.partidasDoDia(J);
 const bal=id=>referrals.balance(id);
-const sess=id=>({userId:id,csrf:"c".repeat(64),username:"x"});
+const sess=id=>({userId:id,isAdmin:id===CHEFE,csrf:"c".repeat(64),username:"x"});
 // O mediador marca os dias: aqui, k dias seguidos a partir de hoje.
 const data=(i=0)=>new Date(Date.UTC(2027,0,dia+i)).toISOString().slice(0,10);
 const marca=(k=1)=>di.definirDias("m",J,Array.from({length:k},(_,i)=>data(i)));
@@ -223,6 +223,14 @@ test("mediador: só quem a organização escolhe entra, e não mexe na partida q
   assert.equal(medPag(a).c,200);assert.match(medPag(a).x,/Quem joga não media/);assert.match(medPost("sala",{jogo:J,id:p.id,sala:"1",senha:"2"},a),/erro=Você joga/);
   assert.match(medPost("tirar",{jogo:J,quem:x},a),/erro=Só a organização/);assert.ok(!medPag(a).x.includes("ver=mediadores"));
   medPost("tirar",{jogo:J,quem:x},CHEFE);assert.equal(medPag(x).c,403);
+});
+test("mediador: a conta da organização precisa da sessão de painel em dia, como no /admin",()=>{
+  conta(CHEFE);const velha={...sess(CHEFE),isAdmin:false},antes=di.mediadores().length;let loc="",st=0;const redirect=(_,l)=>{loc=l;};
+  rota.get({setHeader(){}},"/jogo/el-rush/mediador",new URL("https://x/?ver=dias"),velha,{redirect,send:()=>assert.fail("abriu sem painel"),errorPage:()=>assert.fail()});
+  assert.equal(loc,"/admin/login?next="+encodeURIComponent("/jogo/el-rush/mediador?ver=dias"));
+  rota.get({setHeader(){}},"/jogo/el-rush/mediador/estado",new URL("https://x/"),velha,{redirect,json:(_,c)=>{st=c;}});assert.equal(st,403);
+  loc="";rota.post({},"/mediador/por",new URLSearchParams({jogo:J,quem:user()}),velha,{redirect});
+  assert.match(loc,/^\/admin\/login\?next=/);assert.equal(di.mediadores().length,antes,"nada foi gravado");
 });
 test("mediador: sala, pódio, correção devolve o prêmio e a página não quebra em nenhum estado",()=>{
   limpa();conta(CHEFE);const ts=[time("Um<b>"),time("Dois"),time("Tres")],p=ps()[0],i=t=>di.inscritos(p.id).find(y=>y.nome===t).id,tela=(q="")=>{const r=medPag(CHEFE,q);assert.equal(r.c,200);assert.ok(!/ style="|undefined|NaN|\[object|<b>"|Um<b>/.test(r.x));return r.x;};
