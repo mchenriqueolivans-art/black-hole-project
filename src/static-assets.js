@@ -160,7 +160,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/valendo.js":JS,"ui/diario.js":JS,
   // Sons da interface e subida de elo (dono, 30 Dez 2026).
   "ui/sons.js":JS,"ui/elo.js":JS,"elo.css":CSS,
-  "sons/passa.wav":WAV,"sons/clica.wav":WAV,"sons/aba.wav":WAV,"sons/elo.wav":WAV,
+  "sons/passa.wav":WAV,"sons/clica.wav":WAV,"sons/aba.wav":WAV,"sons/elo.wav":WAV,"sons/elo-ferro.wav":WAV,"sons/elo-bronze.wav":WAV,"sons/elo-prata.wav":WAV,"sons/elo-esmeralda.wav":WAV,"sons/elo-diamante.wav":WAV,"sons/elo-imortal.wav":WAV,"sons/elo-radiante.wav":WAV,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -436,6 +436,8 @@ const PUBLIC_FILES=Object.freeze({
   "media/blackhole-login.mp4":"video/mp4",
   "media/buraco-negro-roxo.webm":"video/webm",
   "media/buraco-negro-roxo.mp4":"video/mp4",
+  // Subida de rank com filme próprio. Ver web/ui/elo.js.
+  "media/subida-ferro.mp4":"video/mp4","media/subida-bronze.mp4":"video/mp4","media/subida-prata.mp4":"video/mp4","media/subida-esmeralda.mp4":"video/mp4","media/subida-diamante.mp4":"video/mp4","media/subida-imortal.mp4":"video/mp4","media/subida-radiante.mp4":"video/mp4",
   "media/blackhole-campeonato.gif":"image/gif",
   // Troféu oficial (arte do dono), usado no painel de campeonato da página do jogo.
   "media/trofeu-blackhole.webp":"image/webp",
@@ -664,6 +666,13 @@ function diskHeaders(entry,headers,stat){
   delete changed.ETag;
   return changed;
 }
+/** Um pedaço do arquivo ("bytes=a-b"): o Safari do iPhone só toca vídeo se o site souber mandar em pedaços. */
+function pedaco(req,entry,stat){
+  if(!stat||stat.size!==entry.size||stat.mtimeMs!==entry.mtimeMs||req.headers["if-range"]&&req.headers["if-range"]!=='"'+entry.revision+'"')return null;
+  const m=/^bytes=(\d{0,15})-(\d{0,15})$/.exec(String(req.headers.range||""));if(!m||(!m[1]&&!m[2]))return null;
+  const fim=entry.size-1,a=m[1]?Number(m[1]):Math.max(0,entry.size-Number(m[2])),z=m[1]&&m[2]?Math.min(Number(m[2]),fim):fim;
+  return a<=z?{start:a,end:z}:null; // pedido sem sentido: manda o arquivo inteiro
+}
 /** Vídeo/GIF: mesmos cabeçalhos de sempre (send), corpo lido do disco aos pedaços. */
 function streamFromDisk(req,res,entry,headers,send){
   if(req.method==="HEAD"){
@@ -673,7 +682,9 @@ function streamFromDisk(req,res,entry,headers,send){
     });
     return true;
   }
-  const stream=fs.createReadStream(entry.file);
+  let stat0=null;try{stat0=fs.statSync(entry.file);}catch{}
+  const parte=pedaco(req,entry,stat0);
+  const stream=fs.createReadStream(entry.file,parte||{});
   const fail=()=>{
     if(res.headersSent)return res.destroy();
     send(res,500,"",entry.type,{"Cache-Control":"no-store"});
@@ -686,7 +697,9 @@ function streamFromDisk(req,res,entry,headers,send){
       // send() escreve os cabeçalhos (segurança inclusa) e chama end(""); esse end vira o envio do arquivo.
       const end=res.end;
       res.end=function(){res.end=end;stream.pipe(res);return res;};
-      send(res,200,"",entry.type,diskHeaders(entry,headers,stat));
+      const h={...diskHeaders(entry,headers,stat),"Accept-Ranges":"bytes"};
+      if(parte)Object.assign(h,{"Content-Length":String(parte.end-parte.start+1),"Content-Range":`bytes ${parte.start}-${parte.end}/${entry.size}`});
+      send(res,parte?206:200,"",entry.type,h);
     });
   });
   res.once("close",()=>stream.destroy());
