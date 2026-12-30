@@ -47,16 +47,17 @@
   document.addEventListener("submit",function(e){if(e.defaultPrevented)return;if(el.dataset.foi){e.preventDefault();return;}el.dataset.foi="1";setTimeout(function(){delete el.dataset.foi;},6000);});
 
   // Mudou algo: recarrega. A sala abriu ou saiu o resultado: vai para a tela do momento, onde quer que a pessoa esteja no Diário.
+  var sozinha=function(){document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax";}; // recarga automática não conta como uso do painel
   var v=el.getAttribute("data-di-v"),tela=el.getAttribute("data-di-tela"),base=location.pathname;
   setInterval(function(){
     if(document.hidden||el.dataset.foi)return;
-    fetch(el.getAttribute("data-di-estado"),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===403&&!sujo)location.reload();return r.ok?r.json():null;}).then(function(j){
+    fetch(el.getAttribute("data-di-estado"),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===403&&!sujo){sozinha();location.reload();}return r.ok?r.json():null;}).then(function(j){
       if(!j||j.v===v||el.dataset.foi)return;
-      if(j.tela&&j.tela!==tela){location.replace(base);return;}
+      if(j.tela&&j.tela!==tela){sozinha();location.replace(base);return;}
       if(el.querySelector("[data-di-auto]"))return; // resultado: a contagem não recomeça
       if(sujo)return;var a=document.activeElement;
       if(marcadas()||(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=="checkbox"&&a.value!==a.defaultValue)||(dlg&&dlg.open))return; // não perde o que a pessoa está fazendo
-      location.reload();
+      sozinha();location.reload();
     }).catch(function(){});
   },5000);
 

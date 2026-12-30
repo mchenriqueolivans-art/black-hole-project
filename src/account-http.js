@@ -192,9 +192,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     queueMicrotask(()=>Promise.resolve().then(()=>refreshAnnouncement(tournamentId))
       .catch(error=>console.warn("[site registration announcement]",String(error?.message||"Erro").slice(0,160))));
   };
-  // Telas que se atualizam sozinhas (Diário, mediador e avisos do launcher) não seguram a sessão de painel aberta.
-  const SOZINHA=/^\/(?:jogo\/[a-z0-9-]{2,30}\/(?:diario|mediador)\/estado|conta\/avisos\.json|conta\/avisos-logo\/\d{1,12}\.png)(?:\?|$)/;
-  const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE],{uso:!SOZINHA.test(String(req.url||""))});
+  // Só ação da pessoa segura a sessão de painel aberta (dono, 30 Dez 2026): envio ou abrir página. Busca em segundo plano
+  // (chat, convites, salas, avisos) não conta; recarga automática também não: a tela marca com o cookie bh_auto antes de recarregar.
+  const usoDaPessoa=req=>{
+    if(req.method!=="GET"&&req.method!=="HEAD")return true;
+    if(cookies(req).bh_auto)return false;
+    const q=req.headers||{},modo=q["sec-fetch-mode"],alvo=q["sec-fetch-dest"];
+    return modo?modo==="navigate"&&(!alvo||alvo==="document"):/text\/html/i.test(String(q.accept||""));
+  };
+  const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE],{uso:usoDaPessoa(req)});
   const invalid=(res,message)=>errorPage(res,403,message);
   // Para onde ir depois do login. returnTo já chega validado como caminho interno.
   // Quem não é da organização nunca é devolvido para dentro de /admin.

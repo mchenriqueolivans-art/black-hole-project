@@ -8,5 +8,5 @@
     var reserva=function(){el.select();try{document.execCommand("copy");ok();}catch(x){}};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(ok,reserva);else reserva();
   });
-  setInterval(function(){if(!document.hidden&&document.activeElement&&document.activeElement.tagName!=="INPUT")location.reload();},20000);
+  setInterval(function(){if(!document.hidden&&document.activeElement&&document.activeElement.tagName!=="INPUT"){document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax";location.reload();}},20000);
 })();

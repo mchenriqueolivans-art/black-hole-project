@@ -350,7 +350,7 @@ function newSession(discordId,isAdmin=false) {
 }
 /** Painel: 30 minutos sem uso derruba; cada uso renova (dono, 2026-12-02). */
 const ADMIN_IDLE_MS=30*60*1000;
-/** uso:false = pedido que a tela faz sozinha: lê a sessão sem contar como uso do painel. */
+/** uso:false = pedido que a página faz sozinha: lê a sessão sem contar como uso do painel. */
 function getSession(token,{uso=true}={}) {
   if(!/^[a-f0-9]{64}$/.test(String(token||""))) return null;
   const s=store.row(`SELECT s.*,a.display_name,a.username,a.avatar_hash,a.game_name

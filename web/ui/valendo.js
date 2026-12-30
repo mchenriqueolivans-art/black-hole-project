@@ -185,6 +185,7 @@
   setInterval(function(){
     var a=document.activeElement;
     if(Date.now()-mexeu<15000||document.hidden||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||document.querySelector("details[open],dialog[open],.bh-inv")||tutorial)return;
+    document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax"; // recarga automática não conta como uso do painel
     location.reload();
   },5000);
 })();

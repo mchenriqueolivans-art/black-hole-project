@@ -15,6 +15,7 @@
     if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
     if(document.querySelector("details[open]"))return;
     if(document.querySelector("dialog[open]"))return;
+    document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax"; // recarga automática não conta como uso do painel
     location.reload();
   },20000);
 })();
