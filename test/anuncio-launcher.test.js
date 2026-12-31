@@ -10,6 +10,7 @@ const fake=(guild="1543646911444291637")=>{const l={posts:0,edits:0,msg:null,cor
 test("anúncio: outro servidor não recebe; posta uma vez, sem marcar ninguém, com os prêmios certos",async()=>{
   const fora=fake("1");assert.equal(await an.sincronizar(fora),false);assert.equal(fora.l.posts,0);
   const d=fake();assert.equal(await an.sincronizar(d),true);assert.equal(await an.sincronizar(d),false,"reiniciar não repete");assert.equal(d.l.posts,1);
+  const arq=d.l.corpo.files[0];assert.equal(d.l.corpo.embeds[0].toJSON().image.url,"attachment://"+arq.name);assert.equal(arq.attachment.subarray(0,3).toString(),"GIF","banner animado");assert.ok(arq.attachment.length<9*1024*1024,"cabe no Discord");
   assert.deepEqual(d.l.corpo.allowedMentions,{parse:[]});const e=JSON.stringify(d.l.corpo.embeds[0]);
   assert.match(e,/R\$ 9,30/);assert.match(e,/R\$ 18,60/);assert.match(e,/R\$ 93\*/);assert.match(JSON.stringify(d.l.corpo.components),/\/launcher"/);
   const muda=()=>store.run("UPDATE hidra_settings SET value=json_set(value,'$.ass','velha') WHERE key='anuncio_launcher'");

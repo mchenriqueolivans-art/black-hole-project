@@ -10,7 +10,7 @@ const store=require("../store");
 const {config}=require("../config");
 const pv=require("../partida-valendo");
 
-const KEY="anuncio_launcher",BANNER=path.join(__dirname,"..","..","web","images","anuncio-launcher.jpg");
+const KEY="anuncio_launcher",BANNER=path.join(__dirname,"..","..","web","images","anuncio-launcher.gif");
 const canal=()=>String(process.env.ANUNCIO_LAUNCHER_CHANNEL_ID??"1588022333459923004").trim();
 const servidor=()=>String(process.env.CARTEIRA_GUILD_ID??"1543646911444291637").trim();
 const reais=c=>"R$ "+(c/100).toLocaleString("pt-BR",{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2});
@@ -25,7 +25,7 @@ function mensagem(){
       {name:`${emoji("jogo")} Como jogar`,value:"**1.** Baixe o launcher e entre com o seu Discord\n**2.** Escolha X1, Duo, Trio ou Squad, de **R$ 2 a R$ 50** por jogador\n**3.** Aperte **JOGAR**. Você só paga quando a fila achar a partida"},
       {name:`${emoji("premio")} Quanto o vencedor recebe no X1`,value:[500,1000,5000].map(c=>`Valendo ${reais(c)}: **${ganha(c)}**`).join("\n")},
       {name:`${emoji("dinheiro")} Como sacar`,value:"A partir de **R$ 5**, por Pix, no seu CPF. No primeiro saque, você cria uma senha e espera 24 horas."})
-    .setImage("attachment://launcher.jpg").setFooter({text:"BLACK HOLE. Partida Valendo é para maiores de 18 anos. Jogue com responsabilidade."});
+    .setImage("attachment://launcher.gif").setFooter({text:"BLACK HOLE. Partida Valendo é para maiores de 18 anos. Jogue com responsabilidade."});
   return {embeds:[embed],components:[new ActionRowBuilder().addComponents(link("Baixar o launcher","/launcher","⬇️"),link("Entrar na fila","/jogo/el-rush/valendo","🎮"))],allowedMentions:{parse:[]}};
 }
 /** Nunca lança: o bot não pode cair por causa do anúncio. */
@@ -39,7 +39,7 @@ async function sincronizar(client){
     if(salvo&&salvo.canal===canal()&&salvo.ass===ass)return false;
     const c=await client.channels.fetch(canal());
     if(!c?.isTextBased()||c.guildId!==servidor())throw new Error("canal do anúncio não é do servidor oficial");
-    const corpo={...m,files:[new AttachmentBuilder(banner,{name:"launcher.jpg"})]};
+    const corpo={...m,files:[new AttachmentBuilder(banner,{name:"launcher.gif"})]};
     let msg=null;
     if(salvo&&salvo.canal===c.id){
       const velha=await c.messages.fetch(salvo.msg).catch(e=>{if(e.code===10008)return null;throw e;});
