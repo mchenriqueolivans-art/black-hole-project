@@ -32,7 +32,7 @@ test("banco do ar (até a 80) recebe só o Diário (81) e nenhuma linha antiga m
   assert.ok(db.prepare("SELECT 1 x FROM sqlite_master WHERE name='di_premios'").get());
   runMigrations(db);assert.equal(tira(),antes,"rodar de novo não muda nada");
 });
-test("prêmio do Diário cai na carteira e só sai com CPF, senha e depois de 24 h",()=>{
+test("prêmio do Diário cai na carteira e sai na hora com CPF e senha",()=>{
   as(12);di.definirDias("m",J,["2027-01-12"]);
   const a=time(),b=time(),p=di.partidasDoDia(J)[0];
   di.inscrever(a[0],[p.id]);di.inscrever(b[0],[p.id]);
@@ -43,9 +43,8 @@ test("prêmio do Diário cai na carteira e só sai com CPF, senha e depois de 24
   dep(a[0],2000);const saldo=referrals.balance(a[0]).available;
   const pede=s=>referrals.requestWithdrawal(a[0],{amount:"20",pixKey:"529.982.247-25",senha:s});
   assert.throws(()=>pede("739154"),/cadastre seu CPF/);
-  senha.cadastrar(a[0],{cpf:"529.982.247-25",senha:"739154",repetir:"739154"});
-  assert.throws(()=>pede("739154"),/a partir de/);
-  store.run("UPDATE account_senha_saque SET criada_em=0 WHERE discord_id=?",a[0]);
+  // Sem espera depois do cadastro (dono, 31 Dez 2026).
+  assert.equal(senha.cadastrar(a[0],{cpf:"529.982.247-25",senha:"739154",repetir:"739154"}).liberaEm,0);assert.equal(senha.estado(a[0]).liberaEm,0);
   assert.throws(()=>pede("111119"),/Senha errada/);assert.ok(pede("739154")>0);
   assert.equal(referrals.balance(a[0]).available,saldo-2000);
 });

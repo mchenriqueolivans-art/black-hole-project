@@ -142,7 +142,7 @@ function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
           back(res,"erro",error.code,{},{...onde,q:onde.q+(error.code==="senha"&&["iniciar","pagar","asaas","mercadopago"].includes(what)?"&pagar="+wid:"")});return true;
         }
       }
-      // Senha de saque esquecida ou conta invadida (dono, 29 Dez 2026): zera; as 24 h começam de novo no próximo cadastro.
+      // Senha de saque esquecida ou conta invadida (dono, 29 Dez 2026): zera; a pessoa cadastra de novo.
       if(action==="/senha-saque"){
         const alvo=String(form.get("id")||""),onde={aba:"/jogadores/"+alvo};
         try{

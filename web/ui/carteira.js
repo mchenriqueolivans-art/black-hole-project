@@ -218,13 +218,13 @@
       if(!pw.saindo&&!pw.cancelar)p.appendChild(cancelBtn(pw,pw.paying));
       box.appendChild(p);return;
     }
-    // Senha de saque (dono, 29 Dez 2026): primeiro cadastra CPF e senha; o saldo pode sair 24 h depois.
+    // Senha de saque (dono, 29 Dez 2026): primeiro cadastra CPF e senha. liberaEm só vem se o servidor tiver uma espera ligada.
     var ss=d&&d.senhaSaque;
     if(!d)return;
     if(ss&&ss.cadastrada&&ss.liberaEm){
       var w=el("div","bh-wallet-pending");
       w.appendChild(el("b",null,"Saque liberado em "+new Date(ss.liberaEm).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).replace(","," às")));
-      w.appendChild(el("span",null,"CPF "+cpfOculto(d.cpf)+" e senha já cadastrados. Essa espera de 24 horas protege o seu dinheiro se alguém entrar na sua conta. Enquanto isso, dá para jogar normal."));
+      w.appendChild(el("span",null,"CPF "+cpfOculto(d.cpf)+" e senha já cadastrados. Essa espera protege o seu dinheiro se alguém entrar na sua conta. Enquanto isso, dá para jogar normal."));
       w.appendChild(el("span",null,"Não foi você? Abra um ticket no Discord."));
       box.appendChild(w);return;
     }
@@ -402,9 +402,9 @@
       if(s2.valor()!==s1.valor()){s2.limpa();return erra("As duas senhas não são iguais.",s2);}
       o.diz("");o.ocupa(true,"Cadastrando…");
       api("POST","/api/carteira/senha",{chave:k?k.value:"",senha:s1.valor(),repetir:s2.valor()}).then(function(r){
-        o.ocupa(false,"Entendi");o.el.classList.add("is-ok");o.titulo.textContent="Senha cadastrada";
-        o.texto.textContent="Seu saque libera em "+new Date(r.liberaEm).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).replace(",", " às")+".";
-        o.corpo.textContent="";o.corpo.appendChild(el("p","bh-senha-fim","Essa espera de 24 horas protege você se alguém entrar na sua conta. Enquanto isso, dá para jogar normal. A equipe nunca pede a sua senha."));
+        o.ocupa(false,r.liberaEm?"Entendi":"Sacar agora");o.el.classList.add("is-ok");o.titulo.textContent="Senha cadastrada";
+        o.texto.textContent=r.liberaEm?"Seu saque libera em "+new Date(r.liberaEm).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).replace(",", " às")+".":"Você já pode sacar.";
+        o.corpo.textContent="";o.corpo.appendChild(el("p","bh-senha-fim","A equipe nunca pede a sua senha. Não conte para ninguém."));
         o.pronto=true;o.go.focus();state.note="";load();
       }).catch(function(err){
         o.ocupa(false,"Cadastrar senha");var t=err.message==="Failed to fetch"?"Sem internet. Tente de novo.":err.message;

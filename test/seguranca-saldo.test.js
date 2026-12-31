@@ -31,11 +31,10 @@ const partida=(vencedor,jogs)=>Number(store.run(`INSERT INTO pv_partidas(game_id
   VALUES('el-rush','sala',?,2,1000,?,'finalizada',?,CURRENT_TIMESTAMP)`,jogs[0].id,"PV-SG"+(++n),vencedor).lastInsertRowid);
 const doPV=(id,cents,quando="-1 hours")=>store.run("INSERT INTO pv_premios(partida_id,discord_id,amount_cents,criado_em) VALUES(?,?,?,datetime('now',?))",partida(1,[{id}]),id,cents,quando);
 
-test("1: pôr saldo no prêmio pede a senha de saque, espera as 24 h e respeita o saldo pausado",()=>{
+test("1: pôr saldo no prêmio pede a senha de saque e respeita o saldo pausado",()=>{
   const dono=conta();dep(dono,10000);const id=camp(dono),tem=()=>referrals.balance(dono).available,antes=tem();
   assert.throws(()=>porSaldo(dono,id,"20",S),/cadastre seu CPF/);
-  comSenha(dono,false);assert.throws(()=>porSaldo(dono,id,"20",S),/a partir de/);
-  store.run("UPDATE account_senha_saque SET criada_em=0 WHERE discord_id=?",dono);
+  comSenha(dono,false);
   assert.throws(()=>porSaldo(dono,id,"20"),/Digite sua senha/);
   assert.throws(()=>porSaldo(dono,id,"20","111119"),/Senha errada/);
   assert.equal(store.row("SELECT erros FROM account_senha_saque WHERE discord_id=?",dono).erros,1,"o erro fica contado");

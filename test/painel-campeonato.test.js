@@ -555,8 +555,6 @@ test("pagamentos: forma Saldo da carteira + Pix usa o saldo do organizador; Pix 
   const tela=async()=>(await get("/hidra/controle?aba=pagamentos",s)).text();
   assert.match(await tela(),/cadastre seu CPF e sua senha de saque/);assert.doesNotMatch(await tela(),/id="pp-senha"/);
   require("../src/senha-saque").cadastrar(s.id,{cpf:"529.982.247-25",senha:"739154",repetir:"739154"});
-  assert.match(await tela(),/seu saldo libera em/);
-  store.run("UPDATE account_senha_saque SET criada_em=0 WHERE discord_id=?",s.id);
   assert.match(await tela(),/id="pp-senha"/);
   r=await acao(s,{acao:"camp-saldo",id:String(id),aba:"pagamentos",valor:"1000",senha:"739154"});
   assert.match(msg(r).erro,/Seu saldo é/);

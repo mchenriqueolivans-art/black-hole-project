@@ -1,17 +1,18 @@
 "use strict";
 /*
  * Senha de saque (dono, 29 Dez 2026: "Proteção primeiro"). Quem invadir a conta do Discord de alguém não consegue tirar o
- * dinheiro: para sacar, doar o saldo ou alugar jogador é preciso a senha de 6 números, e o saldo só pode sair 24 h depois
- * que o CPF e a senha foram cadastrados. O dono da conta recebe um aviso no privado e tem esse tempo para abrir um ticket.
+ * dinheiro: para sacar, doar o saldo ou alugar jogador é preciso a senha de 6 números.
+ *  - Sem espera (dono, 31 Dez 2026: "pode deixar o saque pra sacar na hora"): cadastrou, já pode sacar. O dono da conta
+ *    recebe um aviso no privado. SENHA_SAQUE_ESPERA_HORAS=24 volta à espera de antes.
  *  - A senha fica só como hash scrypt com sal. Nunca vai para log, auditoria ou tela.
  *  - 5 senhas erradas seguidas travam por 1 hora (a contagem fica no banco: reiniciar o site não zera).
- *  - Esqueceu: a equipe zera no Cofre (aba Jogadores) e as 24 h começam de novo.
+ *  - Esqueceu: a equipe zera no Cofre (aba Jogadores).
  * Jogar, pagar inscrição e receber prêmio não pedem senha.
  */
 const crypto=require("node:crypto");
 const store=require("./store");
 
-const ESPERA_MS=24*3600e3,TRAVA_MS=3600e3,MAX_ERROS=5;
+const ESPERA_MS=Math.min(168,Math.max(0,Number(process.env.SENHA_SAQUE_ESPERA_HORAS)||0))*3600e3,TRAVA_MS=3600e3,MAX_ERROS=5;
 const SCRYPT={N:16384,r:8,p:1,maxmem:64*1024*1024};
 const COMUNS=new Set(["123123","112233","121212","101010","102030","696969","131313","123321","159753","147258","142536","010203"]);
 
@@ -39,7 +40,7 @@ function estado(id,now=Date.now()){
   return {cadastrada:true,liberaEm:libera>now?libera:0,travadaAte:Number(r.travada_ate)>now?Number(r.travada_ate):0};
 }
 
-/** Primeiro uso: liga o CPF (se ainda não tem) e cria a senha. As 24 h contam daqui. */
+/** Primeiro uso: liga o CPF (se ainda não tem) e cria a senha. A espera, se houver, conta daqui. */
 function cadastrar(id,{cpf,senha,repetir}={},now=Date.now()){
   id=String(id);
   const R=require("./referrals"),nova=String(senha??"").trim();
@@ -60,8 +61,8 @@ function cadastrar(id,{cpf,senha,repetir}={},now=Date.now()){
       ON CONFLICT(discord_id) DO UPDATE SET hash=excluded.hash,criada_em=excluded.criada_em,erros=0,travada_ate=0`,id,hash(nova),now);
     store.audit("wallet.senha.criada",null,id,"");
   });
-  const libera=now+ESPERA_MS;
-  avisar(id,`🔐 **CPF e senha de saque cadastrados na sua carteira da Black Hole.**\nO saldo pode sair a partir de **${quando(libera)}** (horário de Brasília).\n\n⚠️ **Não foi você?** Abra um ticket agora: a equipe segura o seu dinheiro.`);
+  const libera=ESPERA_MS?now+ESPERA_MS:0;
+  avisar(id,`🔐 **CPF e senha de saque cadastrados na sua carteira da Black Hole.**\n${libera?`O saldo pode sair a partir de **${quando(libera)}** (horário de Brasília).`:"Você já pode sacar."}\n\n⚠️ **Não foi você?** Abra um ticket agora: a equipe segura o seu dinheiro.`);
   return {liberaEm:libera};
 }
 
@@ -105,7 +106,7 @@ function zerar(actor,id,{tirarCpf=false}={}){
     store.audit("wallet.senha.zerada",null,String(actor),JSON.stringify({jogador:id,cpf:Boolean(cpf)}));
     return r;
   });
-  avisar(id,`🔐 **A equipe zerou a sua senha de saque da Black Hole${tirarCpf?" e desligou o CPF":""}.** Cadastre de novo na carteira. O saldo volta a poder sair 24 h depois.`);
+  avisar(id,`🔐 **A equipe zerou a sua senha de saque da Black Hole${tirarCpf?" e desligou o CPF":""}.** Cadastre de novo na carteira.${ESPERA_MS?` O saldo volta a poder sair ${ESPERA_MS/3600e3} h depois.`:""}`);
   return {recusados};
 }
 

@@ -35,7 +35,7 @@ const WALLET_ROUTES=[
   {method:"POST",pattern:/^\/api\/carteira\/deposito$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.startDeposit(me(ctx),body(ctx).valor)))},
   {method:"POST",pattern:/^\/api\/carteira\/saque\/(\d{1,12})\/cancelar$/,access:"member",write:true,run:safe(ctx=>wallet.pedirCancelamento(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:/^\/api\/carteira\/saque$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.withdraw(me(ctx),{amount:body(ctx).valor,pixKey:body(ctx).chave,senha:body(ctx).senha})))},
-  // Primeiro uso do saque (dono, 29 Dez 2026): liga o CPF e cria a senha; o saldo pode sair 24 h depois.
+  // Primeiro uso do saque (dono, 29 Dez 2026): liga o CPF e cria a senha.
   {method:"POST",pattern:/^\/api\/carteira\/senha$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),require("../senha-saque").cadastrar(me(ctx),{cpf:body(ctx).chave,senha:body(ctx).senha,repetir:body(ctx).repetir})))}
 ];
 module.exports={WALLET_ROUTES};

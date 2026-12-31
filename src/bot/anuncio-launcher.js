@@ -24,7 +24,7 @@ function mensagem(){
     .addFields(
       {name:`${emoji("jogo")} Como jogar`,value:"**1.** Baixe o launcher e entre com o seu Discord\n**2.** Escolha X1, Duo, Trio ou Squad, de **R$ 2 a R$ 50** por jogador\n**3.** Aperte **JOGAR**. Você só paga quando a fila achar a partida"},
       {name:`${emoji("premio")} Quanto o vencedor recebe no X1`,value:[500,1000,5000].map(c=>`Valendo ${reais(c)}: **${ganha(c)}**`).join("\n")},
-      {name:`${emoji("dinheiro")} Como sacar`,value:"A partir de **R$ 5**, por Pix, no seu CPF. No primeiro saque, você cria uma senha e espera 24 horas."})
+      {name:`${emoji("dinheiro")} Como sacar`,value:"A partir de **R$ 5**, por Pix, no seu CPF. No primeiro saque, você só cria uma senha."})
     .setImage("attachment://launcher.gif").setFooter({text:"BLACK HOLE. Partida Valendo é para maiores de 18 anos. Jogue com responsabilidade."});
   return {embeds:[embed],components:[new ActionRowBuilder().addComponents(link("Baixar o launcher","/launcher",emoji("galaxia")),link("Entrar na fila","/jogo/el-rush/valendo",emoji("jogo")))],allowedMentions:{parse:[]}};
 }

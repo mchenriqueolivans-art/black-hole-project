@@ -300,7 +300,7 @@ function escolherForma(userId,id,forma){
 
 /**
  * Saldo da carteira + Pix: passa parte do saldo do organizador para o caixa do prêmio. O prêmio vai para outras contas,
- * então vale a mesma trava do saque, da doação e do aluguel (30 Dez 2026): senha, 24 h, saldo pausado e recebido na espera.
+ * então vale a mesma trava do saque, da doação e do aluguel (30 Dez 2026): senha, saldo pausado e recebido na espera.
  */
 function usarSaldo(userId,id,valor,senha){
   const t=PC().dono(userId,id);

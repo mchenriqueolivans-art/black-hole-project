@@ -104,7 +104,7 @@ async function cadastrar(i,id){
   await i.deferReply({flags:MessageFlags.Ephemeral});
   let cpf="";try{cpf=i.fields.getTextInputValue("cpf");}catch{/* conta que já tinha CPF */}
   const r=senhaSaque.cadastrar(id,{cpf,senha:i.fields.getTextInputValue("senha"),repetir:i.fields.getTextInputValue("repetir")});
-  return i.editReply({embeds:[cartao("Cadastro feito",`**CPF:** ${cpfOculto(id)}\n**Saque liberado a partir de:** <t:${Math.ceil(r.liberaEm/1000)}:f>\n\nEssa espera de 24 horas protege o seu dinheiro se alguém entrar na sua conta. A senha é a mesma no site. Não conte para ninguém: a equipe nunca pede.`,VERDE)],allowedMentions:mudo});
+  return i.editReply({embeds:[cartao("Cadastro feito",`**CPF:** ${cpfOculto(id)}\n${r.liberaEm?`**Saque liberado a partir de:** <t:${Math.ceil(r.liberaEm/1000)}:f>`:"Você já pode sacar: toque em **Sacar** de novo."}\n\nA senha é a mesma no site. Não conte para ninguém: a equipe nunca pede.`,VERDE)],allowedMentions:mudo});
 }
 async function sacar(i,id){
   if(!i.isModalSubmit()){

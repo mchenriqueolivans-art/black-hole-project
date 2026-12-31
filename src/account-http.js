@@ -84,7 +84,7 @@ const FLASH_ERRORS={
     ["senha-vazia","Digite sua senha de saque."],
     ["senha-travada","Muitas senhas erradas. Espere 1 hora e tente de novo."],
     ["sem-senha","Primeiro cadastre seu CPF e sua senha de saque na carteira."],
-    ["espera","Por segurança, o saldo só pode sair 24 horas depois de cadastrar o CPF e a senha."],
+    ["espera","Por segurança, o saldo ainda não pode sair. Veja na carteira quando libera."],
     ["falha","Não foi possível pedir o saque. Tente de novo."]
   ]),
   links:new Map([
