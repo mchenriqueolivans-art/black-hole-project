@@ -4,15 +4,15 @@
  *   GET  /jogo/:jogo/diario            a tela do momento (?ver=modos | time | horarios | final escolhe outra)
  *   GET  /jogo/:jogo/diario/estado     versão da tela, para ela se atualizar sozinha
  *   POST /diario/squad (cria ou troca o nome) | squad/puxar | squad/sair | squad/remover | inscrever | sair |  na-sala | visto
- *   GET  /jogo/:jogo/mediador          painel do mediador, no site e fora do launcher (?ver=dias | mediadores, ?dia, ?p)
- *   POST /mediador/ dias | sala | resultado | cancelar | corrigir | por | tirar
+ *   GET  /jogo/:jogo/mediador          painel do mediador, no site e fora do launcher (?ver=dias, ?dia, ?p)
+ *   POST /mediador/ dias | sala | resultado | cancelar | corrigir (quem é mediador: só o dono, em /admin/mediadores)
  */
 const di=require("../diario");
 const view=require("../../web/components/diario");
 const med=require("../../web/components/diario-mediador");
 
 const GET_RE=/^\/jogo\/([a-z0-9-]{2,30})\/diario(\/estado)?$/,MED_RE=/^\/jogo\/([a-z0-9-]{2,30})\/mediador(\/estado)?$/;
-const POSTS=new Set(["squad","squad/puxar","squad/sair","squad/remover","inscrever","sair","na-sala","visto"].map(x=>"/diario/"+x).concat(["dias","sala","resultado","cancelar","corrigir","por","tirar"].map(x=>"/mediador/"+x)));
+const POSTS=new Set(["squad","squad/puxar","squad/sair","squad/remover","inscrever","sair","na-sala","visto"].map(x=>"/diario/"+x).concat(["dias","sala","resultado","cancelar","corrigir"].map(x=>"/mediador/"+x)));
 const isPath=path=>GET_RE.test(path)||MED_RE.test(path)||POSTS.has(path);
 const msg=error=>{
   if(error&&error.expose)return String(error.message);
@@ -44,13 +44,11 @@ function get(res,path,u,session,{send,json,errorPage,redirect}){
 function postMediador(res,path,form,session,redirect){
   const me=session.userId,id=Number(form.get("id")),jogo=di.JOGOS.has(String(form.get("jogo")))?String(form.get("jogo")):"el-rush",rota=path.slice("/mediador/".length);
   const vai=o=>{const q=new URLSearchParams(Object.entries(o).filter(([,x])=>x));redirect(res,`/jogo/${jogo}/mediador${String(q)?"?"+q:""}`);return true;};
-  const ver=rota==="dias"?"dias":["por","tirar"].includes(rota)?"mediadores":"",onde=ver?{ver}:{p:id||""};
+  const ver=rota==="dias"?"dias":"",onde=ver?{ver}:{p:id||""};
   if(semPainel(session)){redirect(res,"/admin/login?next="+encodeURIComponent(`/jogo/${jogo}/mediador`));return true;}
   try{
     di.checaMediador(me,ver?null:id);
     if(rota==="dias"){const d=di.definirDias(me,jogo,form.getAll("dia"));return vai({ver,ok:d.length?"Dias salvos. As inscrições estão abertas.":"Nenhum dia marcado. O Diário fica fechado."});}
-    if(rota==="por"){di.porMediador(me,form.get("quem"));return vai({ver,ok:"Mediador adicionado."});}
-    if(rota==="tirar"){di.tirarMediador(me,form.get("quem"));return vai({ver,ok:"Mediador removido."});}
     if(rota==="sala"){di.definirSala(me,id,form.get("sala"),form.get("senha"));return vai({...onde,ok:"Sala salva. Os times veem 10 minutos antes."});}
     if(rota==="resultado"){di.lancarVencedor(me,id,form.get("campeao"),{segundo:form.get("segundo"),terceiro:form.get("terceiro")});return vai({...onde,ok:"Resultado lançado e prêmio pago."});}
     if(rota==="cancelar"){di.cancelar(me,id);return vai({...onde,ok:"Partida cancelada."});}
@@ -68,10 +66,11 @@ function post(res,path,form,session,{redirect}){
   };
   try{
     if(path==="/diario/squad"){if(di.squadDe(me)){di.renomear(me,form.get("nome"));return vai("time");}
+      di.exigeAberto(jogo);
       // Time criado: a lista da guilda abre sozinha para já puxar os jogadores.
       di.criarSquad(me,{gameId:jogo,nome:form.get("nome")});return vai("time","","",true);}
     // Ainda falta gente: a lista da guilda continua aberta.
-    if(path==="/diario/squad/puxar"){di.puxar(me,form.get("alvo"));return vai("time","","",di.ver(me,jogo).squad.membros.length<di.POR_SQUAD);}
+    if(path==="/diario/squad/puxar"){di.exigeAberto(jogo);di.puxar(me,form.get("alvo"));return vai("time","","",di.ver(me,jogo).squad.membros.length<di.POR_SQUAD);}
     if(path==="/diario/squad/sair"){di.sairSquad(me);return vai("time");}
     if(path==="/diario/squad/remover"){di.remover(me,form.get("alvo"));return vai("time");}
     if(path==="/diario/inscrever"){

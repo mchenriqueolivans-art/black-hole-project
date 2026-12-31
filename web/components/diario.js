@@ -36,7 +36,7 @@ function modos(v){
   const off=(nome,a)=>`<div class="mod off">${fx(a)}<span class="in"><span class="t n">${nome}</span><span class="lk">${cadeado}Bloqueado, em breve</span></span></div>`;
   return topo(`<div><h1 class="t">Diário</h1><p>${v.dias.length?`${v.dias.length>1?"Dias":"Dia"} ${lista(v.dias.map(d=>`${semana(d)} ${dataBR(d)}`))}, a partir das 16h.`:"Os próximos dias ainda vão ser marcados."}${v.temFinal?` <a class="vf" href="/jogo/${h(v.game)}/diario?ver=final">Ver o resultado final ›</a>`:""}</p></div>`,proxima(v))+`<div class="mods">
     ${off("Solo",[2])}${off("Duo",[3,5])}
-    <a class="mod ok" href="/jogo/${h(v.game)}/diario?ver=${v.dia?"horarios":"time"}">${fx([1,4,3,5])}<span class="in li"><span><span class="t n">Squad</span><small>${di.HORAS.length} partidas por dia. ${PREMIO} por vitória. Inscrição grátis.</small></span><span class="t cta">Entrar</span></span></a></div>`;
+    ${!v.dia?off("Squad",[1,4,3,5]):`<a class="mod ok" href="/jogo/${h(v.game)}/diario?ver=horarios">${fx([1,4,3,5])}<span class="in li"><span><span class="t n">Squad</span><small>${di.HORAS.length} partidas por dia. ${PREMIO} por vitória. Inscrição grátis.</small></span><span class="t cta">Entrar</span></span></a>`}</div>`;
 }
 
 /**
@@ -52,7 +52,6 @@ function espera(session,v,{puxar=false}={}){
   const pe=!s?`<button class="conf" type="submit" form="di-nf"><b class="t">Criar time</b><span>Escreva o nome lá em cima e puxe a guilda</span></button>`
     :!cap?`<button class="conf" type="button" disabled><b class="t">Esperando o líder</b><span>É ele quem escolhe os horários</span></button>`
     :falta?`<button class="conf" type="button" data-di-abre><b class="t">Puxar jogador</b><span>Falta${falta>1?"m":""} ${falta} para completar o time</span></button>`
-    :!v.dia?`<button class="conf" type="button" disabled><b class="t">Time pronto</b><span>Os dias do Diário ainda vão ser marcados</span></button>`
     :`<a class="conf" href="/jogo/${h(v.game)}/diario?ver=horarios"><b class="t">Confirmar time</b><span>Escolher os horários</span></a>`;
   const E={time:"No time",ocupado:"Em outro time"};
   const lista=g?`<dialog class="dlg" data-di-dlg${puxar&&falta?" data-di-ja":""} aria-labelledby="di-dt"><form method="dialog"><button class="fecha" aria-label="Fechar">×</button></form>
@@ -177,7 +176,9 @@ function diarioPage(session,v,{ver="",dia="",ok="",erro="",puxar=false}={}){
   const cheio=v.squad&&v.squad.membros.length===di.POR_SQUAD;
   // Sem o time completo não há o que inscrever: a tela de espera vem antes dos horários.
   const f=ver==="final"||(!ver&&v.tela==="final")?v.final||di.resultadoFinal(session.userId,v.game):null;
-  const qual=f?"final":ver==="final"?v.tela||"modos":ver==="horarios"?(cheio?(v.dia?"horarios":"modos"):"time"):ver==="modos"||ver==="time"?ver:v.tela||"modos";
+  // Sem dia marcado pelo mediador, montar time e inscrição ficam fechados: só os modos, bloqueados.
+  if(!v.dia&&(ver==="time"||ver==="horarios"))ver="modos";
+  const qual=f?"final":ver==="final"?v.tela||"modos":ver==="horarios"?(cheio?"horarios":"time"):ver==="modos"||ver==="time"?ver:v.tela||"modos";
   const venceu=qual==="resultado"&&v.partida.venceu;
   const [fundo,corpo]=qual==="final"?["w",final(v,f,dia)]:qual==="modos"?["m",modos(v)]:qual==="time"?["t",espera(session,v,{puxar})]:qual==="horarios"?["m",inscricao(session,v,dia)]:qual==="sala"?["s",sala(session,v)]
     :qual==="valendo"?["t",valendo(v)]:[v.partida.venceu?"w":"t",resultado(session,v)];

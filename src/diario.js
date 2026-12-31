@@ -76,6 +76,8 @@ function diaMostrado(gameId,now=relogio.agora()){
   if(h&&lista(gameId,hoje,now).some(p=>p.fase==="aberta"||p.fase==="sala"))return hoje;
   return dias.find(d=>d>hoje)||(h?hoje:null);
 }
+/** Diário fechado (dono, 30 Dez 2026: "só liberar quando o mediador criar a data"): sem dia marcado ninguém monta time. */
+const exigeAberto=gameId=>{if(!diaMostrado(gameId))fail("O Diário abre quando o mediador marcar o próximo dia.",409);};
 /** Dia que já passou ou já rodou (sala aberta com time dentro, resultado lançado): não sai mais da edição. */
 const travado=(gameId,dia,now=relogio.agora())=>dia<diaDe(now)||(dia===diaDe(now)&&lista(gameId,dia,now).some(p=>p.status!=="aberta"||(p.n&&now>=p.inicio-ABRE_MS)));
 /** Marca os dias da edição atual (ou abre outra, se a última acabou). Dia desmarcado perde as inscrições. */
@@ -104,12 +106,14 @@ function definirDias(actor,gameId,escolha){
 }
 
 /* ---------------- quem é mediador ---------------- */
-/** Chefe = conta da organização (ADMIN_DISCORD_IDS): também escolhe os mediadores. */
+/** Chefe = conta da organização (ADMIN_DISCORD_IDS): sempre pode mediar. */
 const chefe=id=>require("./config").config.adminIds.has(String(id));
+/** Só o dono (quem abre o Cofre) escolhe os mediadores, em /admin/mediadores. Outro ADM ou mediador nem vê (dono, 30 Dez 2026). */
+const dono=id=>chefe(id)&&require("./cofre").allowed(id);
 const podeMediar=id=>chefe(id)||Boolean(store.row("SELECT 1 x FROM di_mediadores WHERE discord_id=?",String(id)));
 const mediadores=()=>store.all("SELECT m.discord_id id,a.display_name name,a.username FROM di_mediadores m JOIN user_accounts a ON a.discord_id=m.discord_id ORDER BY m.criado_em,m.discord_id");
 function porMediador(actor,quem){
-  if(!chefe(actor))fail("Só a organização escolhe os mediadores.",403);
+  if(!dono(actor))fail("Só o dono escolhe os mediadores.",403);
   const q=String(quem||"").trim().replace(/^@/,"");
   const a=q&&store.all("SELECT discord_id FROM user_accounts WHERE discord_id=? OR username=? COLLATE NOCASE LIMIT 2",q,q);
   if(!a||a.length!==1)fail("Conta não encontrada. Use o @usuário do Discord de quem já entrou no site.",404);
@@ -117,7 +121,7 @@ function porMediador(actor,quem){
   store.audit("diario.mediador.pos",null,String(actor),a[0].discord_id);
 }
 function tirarMediador(actor,quem){
-  if(!chefe(actor))fail("Só a organização escolhe os mediadores.",403);
+  if(!dono(actor))fail("Só o dono escolhe os mediadores.",403);
   store.run("DELETE FROM di_mediadores WHERE discord_id=?",String(quem||""));
   store.audit("diario.mediador.tirou",null,String(actor),String(quem||"").slice(0,30));
 }
@@ -337,7 +341,7 @@ function mediar(userId,gameId,{dia="",pid=0}={}){
   const seg=soma(hoje,-((new Date(hoje+"T00:00Z").getUTCDay()+6)%7)),usados=new Set(store.all("SELECT dia FROM di_dias WHERE game_id=?",String(gameId)).map(x=>x.dia));
   const calendario=Array.from({length:35},(_,n)=>{const d=soma(seg,n),x=e.ativa&&dias.find(y=>y.dia===d);
     return {dia:d,hoje:d===hoje,marcado:Boolean(x),preso:Boolean(x&&x.preso),n:x?x.n:0,livre:x?!x.preso:d>=hoje&&!usados.has(d)&&(d>hoje||now<inicioDe(d,HORAS.length))};});
-  return {game:String(gameId),agora:now,chefe:chefe(userId),ativa:e.ativa,dias,dia:D&&D.dia,partida:P||null,times,joga:Boolean(P&&!chefe(userId)&&minhaInscricao(P.id,userId)),calendario,mediadores:chefe(userId)?mediadores():[]};
+  return {game:String(gameId),agora:now,chefe:chefe(userId),ativa:e.ativa,dias,dia:D&&D.dia,partida:P||null,times,joga:Boolean(P&&!chefe(userId)&&minhaInscricao(P.id,userId)),calendario};
 }
 /** Prêmios do Diário, para referrals.balance(). */
 const premiosDe=discordId=>sum("SELECT COALESCE(SUM(amount_cents),0) v FROM di_premios WHERE discord_id=?",String(discordId));
@@ -455,5 +459,5 @@ function terminou(gameId,now=relogio.agora()){
   // Partida com time e sem resultado segura o aviso (o mediador esqueceu ou está corrigindo).
   return acabouODia(ps,now)&&ps.every(p=>p.status!=="aberta"||!p.n)&&ps.some(p=>p.status==="finalizada");
 }
-module.exports={terminou,MAX_DIAS,lista,edicaoAtual,definirDias,diaMostrado,horariosDe,chefe,podeMediar,mediadores,porMediador,tirarMediador,checaMediador,corrigir,mediar,placar,resultadoFinal,JOGOS,HORAS,VAGAS,POR_SQUAD,PREMIO_CENTS,ABRE_MS,DiarioError,relogio,diaDe,inicioDe,partidasDoDia,partida,fase,squadDe,inscritos,
+module.exports={terminou,MAX_DIAS,lista,edicaoAtual,definirDias,diaMostrado,exigeAberto,horariosDe,chefe,dono,podeMediar,mediadores,porMediador,tirarMediador,checaMediador,corrigir,mediar,placar,resultadoFinal,JOGOS,HORAS,VAGAS,POR_SQUAD,PREMIO_CENTS,ABRE_MS,DiarioError,relogio,diaDe,inicioDe,partidasDoDia,partida,fase,squadDe,inscritos,
   criarSquad,renomear,daGuilda,puxar,sairSquad,remover,inscrever,desinscrever,entramosNaSala,viu,definirSala,lancarVencedor,cancelar,premiosDe,ver,versao};

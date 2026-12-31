@@ -19,7 +19,7 @@ const licensing=require("../licensing");
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/premio/liberar","/admin/premio/reverter","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar","/admin/valendo/decidir","/admin/valendo/senha",
-  "/admin/situacoes/decidir","/admin/situacoes/punir","/admin/situacoes/tirar","/admin/situacoes/concluir"]);
+  "/admin/situacoes/decidir","/admin/situacoes/punir","/admin/situacoes/tirar","/admin/situacoes/concluir","/admin/mediadores/por","/admin/mediadores/tirar"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -146,6 +146,16 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       if(!Number.isSafeInteger(pid)||pid<1) return fail(res,400,"Produto inválido.",sess,backFor(u.pathname,0,form));
       licensing.setProductActive(pid,form.get("active")==="1",sess.userId);
       return redirect(res,"/admin/loja");
+    }
+    // Mediadores do Diário (dono, 30 Dez 2026): só o dono põe e tira; src/diario.js confere de novo.
+    if(u.pathname.startsWith("/admin/mediadores/")){
+      const di=require("../diario"),por=u.pathname.endsWith("/por");
+      try{if(por)di.porMediador(sess.userId,form.get("quem"));else di.tirarMediador(sess.userId,form.get("quem"));}
+      catch(error){
+        if(!error||!error.expose)console.error("[mediadores]",String(error&&error.message||error).slice(0,200));
+        return redirect(res,"/admin/mediadores?erro="+encodeURIComponent(error&&error.expose?String(error.message).slice(0,160):"Não deu certo. Tente de novo."));
+      }
+      return redirect(res,"/admin/mediadores?ok="+(por?"por":"tirar"));
     }
     // Resolver situação (dono, 29 Dez 2026): partida negada, punições e Concluído.
     if(u.pathname.startsWith("/admin/situacoes/")){
@@ -523,6 +533,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin/verificados"){send(res,200,adminVerified(sess,u.searchParams.get("q")||""));return true;}
     if(u.pathname==="/admin/afiliados"){send(res,200,require("../../web/components/admin").adminReferrals(sess));return true;}
     if(u.pathname==="/admin/denuncias"){send(res,200,require("../../web/components/admin").adminReports(sess));return true;}
+    if(u.pathname==="/admin/mediadores"&&require("../diario").dono(sess.userId)){send(res,200,require("../../web/components/admin-mediadores").adminMediadores(sess,{ok:u.searchParams.get("ok")||"",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     if(u.pathname==="/admin/situacoes"){send(res,200,require("../../web/components/admin-situacoes").adminSituacoes(sess,{ok:u.searchParams.get("ok")==="1",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     if(u.pathname==="/admin/valendo"){send(res,200,require("../../web/components/admin").adminValendo(sess,{ok:u.searchParams.get("ok")==="1",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     // Referência interna do design system (Fase 4).

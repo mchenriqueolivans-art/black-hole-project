@@ -1,7 +1,7 @@
 "use strict";
 /*
  * Painel do mediador do Diário (dono, 30 Dez 2026): "escolhemos os dias, decidimos o vencedor e etc".
- * Página do site (/jogo/:jogo/mediador), fora do launcher. Regras em src/diario.js (mediar, definirDias, lancarVencedor, corrigir).
+ * Página do site (/jogo/:jogo/mediador), fora do launcher. Só o trabalho dele: quem é mediador fica em /admin/mediadores. Regras em src/diario.js (mediar, definirDias, lancarVencedor, corrigir).
  */
 const c=require("./index");
 const {html:h}=require("../../src/security");
@@ -16,7 +16,7 @@ const ESTADO=(p,agora)=>p.status==="cancelada"?["x","Cancelada"]:p.status==="fin
 
 function abas(v,qual){
   const a=(href,t,on,n=0)=>`<a href="${href}"${on?' aria-current="page"':""}>${t}${n?`<i>${n}</i>`:""}</a>`;
-  return `<nav class="abs" aria-label="Painel do mediador">${v.dias.map(d=>a(`${base(v)}?dia=${d.dia}`,`${semana(d.dia)} ${dataBR(d.dia)}`,qual==="partidas"&&v.dia===d.dia,d.ps.filter(p=>p.pede).length)).join("")}${a(base(v)+"?ver=dias","Escolher dias",qual==="dias")}${v.chefe?a(base(v)+"?ver=mediadores","Mediadores",qual==="mediadores"):""}</nav>`;
+  return `<nav class="abs" aria-label="Painel do mediador">${v.dias.map(d=>a(`${base(v)}?dia=${d.dia}`,`${semana(d.dia)} ${dataBR(d.dia)}`,qual==="partidas"&&v.dia===d.dia,d.ps.filter(p=>p.pede).length)).join("")}${a(base(v)+"?ver=dias","Escolher dias",qual==="dias")}</nav>`;
 }
 
 /** Calendário: marca os dias; quem já rodou fica preso. */
@@ -31,12 +31,6 @@ function dias(session,v){
       <dl><div><dt>Dias</dt><dd class="t nu" data-soma="dias">${m}</dd></div><div><dt>Partidas</dt><dd class="t nu" data-soma="partidas">${m*di.HORAS.length}</dd></div><div><dt>Prêmios</dt><dd class="t nu" data-soma="premio">${reais(m*porDia)}</dd></div></dl>
       <p class="hr">Horários de cada dia: ${di.HORAS.map(x=>x.slice(0,2)+"h").join(", ")}.</p>
       <button class="go" type="submit" disabled><b class="t">Salvar dias</b><span>${v.ativa?"Mude a marcação para salvar":"Marque pelo menos um dia"}</span></button></div></form>`;
-}
-
-function mediadores(session,v){
-  return `<div class="mds"><h2 class="t">Quem pode mediar</h2><p>O mediador escolhe os dias, abre a sala e lança o resultado, que paga ${PREMIO} ao campeão. Ele não mexe nas partidas que joga.</p>
-    <form method="post" action="/mediador/por" class="ad">${campos(session,v)}<label for="di-quem">@usuário do Discord</label><div><input id="di-quem" name="quem" required maxlength="40" autocomplete="off" spellcheck="false"><button class="go" type="submit"><b class="t">Adicionar</b></button></div></form>
-    ${v.mediadores.length?`<form method="post" action="/mediador/tirar" data-di-confirma="Tirar esse mediador?">${campos(session,v)}<ul>${v.mediadores.map(m=>`<li><b>${h(m.name)}</b><small>@${h(m.username||"")}</small><button name="quem" value="${h(m.id)}" type="submit">Tirar</button></li>`).join("")}</ul></form>`:`<p class="vz0">Ninguém ainda. A conta da organização sempre pode mediar.</p>`}</div>`;
 }
 
 /** A partida escolhida: sala antes, pódio depois, resumo quando acabou. */
@@ -70,8 +64,8 @@ function partidas(session,v){
 }
 
 function mediadorPage(session,v,{ver="",ok="",erro=""}={}){
-  const qual=ver==="mediadores"&&v.chefe?"mediadores":ver==="dias"||!v.dias.length?"dias":"partidas";
-  const corpo=qual==="dias"?dias(session,v):qual==="mediadores"?mediadores(session,v):partidas(session,v);
+  const qual=ver==="dias"||!v.dias.length?"dias":"partidas";
+  const corpo=qual==="dias"?dias(session,v):partidas(session,v);
   return c.page({title:"Mediador do Diário",description:"Painel do mediador do Diário",motion:false,styles:["diario.css"],scripts:["ui/diario.js"],
     body:`<section class="di di-med" data-di data-di-med data-di-estado="${base(v)}/estado?dia=${h(v.dia||"")}&p=${v.partida?v.partida.id:""}" data-di-v="${di.versao(v)}" data-di-tela="" data-di-agora="${v.agora}">
       <div class="bg b-m"><img src="/images/jogo-el-rush-banner.webp" alt=""></div><canvas data-di-brasas aria-hidden="true"></canvas>

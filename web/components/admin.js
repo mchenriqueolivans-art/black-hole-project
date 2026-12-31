@@ -65,7 +65,6 @@ const NAV_PAINEL=[
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
   ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],
   ["situacoes","Resolver situação","/admin/situacoes",'<path d="M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 21h8"/>'],
-  ["diario","Mediador do Diário","/jogo/el-rush/mediador",ICONS.events],
   ["valendo","Partidas valendo","/admin/valendo",'<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>'],
 ];
 const NAV_CAMP=[
@@ -120,7 +119,10 @@ function shell(session,active,{title,titleIcon="",head=true,lead="",eyebrow,crum
   let painel=NAV_PAINEL;
   if(!camp&&!hidraArea){try{const cofre=require("../../src/cofre");const pode=cofre.allowed(session&&session.userId);
     // Financeiro e Jogadores ficam dentro dele, como abas (dono, 27 Dez 2026).
-    if(cofre.base()&&pode)painel=[...painel,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}}
+    if(cofre.base()&&pode)painel=[...painel,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}
+    // Diário separado do resto (dono, 30 Dez 2026): o painel do mediador e, só para o dono, quem é mediador.
+    painel=[...painel,["--","Diário"],["diario","Painel do mediador","/jogo/el-rush/mediador",ICONS.events]];
+    try{if(require("../../src/diario").dono(session&&session.userId))painel.push(["mediadores","Mediadores","/admin/mediadores",ICONS.referrals]);}catch{/* sem Diário */}}
   const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:painel).map(([key,label,url,paths])=>key==="--"?`<span class="bh-adm-nav-group">${h(label)}</span>`
     :`<a href="${url}"${key===active?' aria-current="page"':""}${hidraArea?` title="${h(label)}" aria-label="${h(label)}${badge[key]?" ("+Number(badge[key])+")":""}" data-tip="${h(label)}"`:""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";

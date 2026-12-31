@@ -201,9 +201,12 @@ const conta=id=>{community.syncDiscordProfile({id,username:"chefe",global_name:"
 test("dias: sem dia marcado o Diário não abre; dá para se inscrever em qualquer dia marcado",()=>{
   limpa();store.run("DELETE FROM di_dias");const [a]=time("Espera"),h=q=>view.diarioPage(sess(a),di.ver(a,J),q);
   assert.equal(di.ver(a,J).dia,null);assert.throws(()=>di.inscrever(a,ps()[0].id),/não encontrado/);
-  assert.match(h({ver:"modos"}),/ainda vão ser marcados[\s\S]*Em breve/);assert.match(h({ver:"horarios"}),/class="mods"/);assert.match(h({ver:"time"}),/Os dias do Diário ainda vão/);
+  assert.match(h({ver:"modos"}),/ainda vão ser marcados[\s\S]*Em breve/);assert.match(h({ver:"horarios"}),/class="mods"/);
+  const fechada=h({ver:"time"});assert.match(fechada,/class="mods"/,"montar time também fica fechado");assert.equal(fechada.match(/Bloqueado, em breve/g).length,3,"Solo, Duo e Squad");assert.ok(!fechada.includes('class="mod ok"'));
+  {const novo=user();let loc="";const f=new URLSearchParams({jogo:J,nome:"Cedo"});rota.post({},"/diario/squad",f,sess(novo),{redirect:(_,l)=>{loc=l;}});assert.match(decodeURIComponent(loc.replace(/\+/g," ")),/erro=O Diário abre quando o mediador/);assert.equal(di.squadDe(novo),null);}
+  const vf=di.versao(di.ver(a,J));
   assert.deepEqual(di.definirDias("m",J,[data(3),data(4)]),[data(3),data(4)]);
-  const v=di.ver(a,J);assert.equal(v.dia,data(3));assert.equal(v.proxima,di.inicioDe(data(3),1));
+  assert.notEqual(di.versao(di.ver(a,J)),vf,"marcou a data: a tela aberta percebe");assert.match(h({ver:"modos"}),/class="mod ok"[^>]*ver=horarios/);assert.match(h({ver:"horarios"}),/di-insc/);const v=di.ver(a,J);assert.equal(v.dia,data(3));assert.equal(v.proxima,di.inicioDe(data(3),1));
   const p4=di.partidasDoDia(J,data(4))[0];di.inscrever(a,p4.id);assert.match(h({ver:"horarios",dia:data(4)}),new RegExp('aria-current="page">[^<]*'+data(4).slice(8)+"/"));
   assert.equal(di.ver(a,J).tela,"");assert.ok(!/undefined|NaN|\[object/.test(h({ver:"horarios"})+h({ver:"modos"})));
   di.definirDias("m",J,[data(3)]);assert.equal(di.inscritos(p4.id).length,0,"dia desmarcado solta as inscrições");
@@ -215,26 +218,38 @@ test("dias: valida data, limite de 7, passado e dia que já rodou fica preso",()
   assert.throws(()=>di.definirDias("m",J,Array.from({length:8},(_,i)=>data(i))),/máximo 7/);
   di.inscrever(a,p.id);as(15,55);assert.deepEqual(di.definirDias("m",J,[data(1)]),[data(0),data(1)],"sala aberta com time: hoje não sai");assert.equal(di.inscritos(p.id).length,1);
 });
-test("mediador: só quem a organização escolhe entra, e não mexe na partida que joga",()=>{
+test("mediador: só quem o dono escolhe entra, e não mexe na partida que joga",()=>{
   limpa();conta(CHEFE);const [a]=time("Joga"),x=user(),p=ps()[0];di.inscrever(a,p.id);
-  assert.equal(medPag(x).c,403);assert.match(medPost("dias",{jogo:J,dia:data(1)},x),/erro=Só o mediador/);assert.match(medPost("por",{jogo:J,quem:x},x),/erro=/);
+  assert.equal(medPag(x).c,403);assert.match(medPost("dias",{jogo:J,dia:data(1)},x),/erro=Só o mediador/);assert.throws(()=>di.porMediador(x,x),/Só o dono/);
   assert.ok(!view.diarioPage(sess(x),di.ver(x,J),{}).includes("/mediador"),"o painel é do site: o Diário do launcher não tem link");
-  assert.match(medPost("por",{jogo:J,quem:a},CHEFE),/ok=Mediador adicionado/);medPost("por",{jogo:J,quem:x},CHEFE);assert.match(medPost("por",{jogo:J,quem:"ninguem"},CHEFE),/erro=Conta não encontrada/);
+  di.porMediador(CHEFE,a);di.porMediador(CHEFE,x);assert.throws(()=>di.porMediador(CHEFE,"ninguem"),/Conta não encontrada/);
   assert.equal(medPag(a).c,200);assert.match(medPag(a).x,/Quem joga não media/);assert.match(medPost("sala",{jogo:J,id:p.id,sala:"1",senha:"2"},a),/erro=Você joga/);
-  assert.match(medPost("tirar",{jogo:J,quem:x},a),/erro=Só a organização/);assert.ok(!medPag(a).x.includes("ver=mediadores"));
-  medPost("tirar",{jogo:J,quem:x},CHEFE);assert.equal(medPag(x).c,403);
+  assert.throws(()=>di.tirarMediador(a,x),/Só o dono/);
+  di.tirarMediador(CHEFE,x);assert.equal(medPag(x).c,403);
+});
+test("mediadores: só o dono vê e mexe; outro ADM e o painel do mediador não mostram nada disso",()=>{
+  limpa();conta(CHEFE);const {config}=require("../src/config"),adm=user(),m=user();config.adminIds.add(adm);
+  const {adminMediadores}=require("../web/components/admin-mediadores"),{shell}=require("../web/components/admin"),menu=id=>shell({...sess(id),isAdmin:true},"home",{title:"x",content:""});
+  try{
+    assert.ok(di.podeMediar(adm)&&!di.dono(adm)&&di.dono(CHEFE));
+    assert.throws(()=>di.porMediador(adm,m),/Só o dono/);assert.throws(()=>di.tirarMediador(adm,m),/Só o dono/);
+    assert.match(menu(CHEFE),/href="\/admin\/mediadores"/);assert.ok(!menu(adm).includes("/admin/mediadores"));assert.match(menu(adm),/Painel do mediador/);
+    di.porMediador(CHEFE,m);assert.match(adminMediadores(sess(CHEFE)),new RegExp('value="'+m+'"'));
+    for(const q of ["","?ver=dias","?ver=mediadores"])for(const id of [CHEFE,m]){const x=medPag(id,q).x;assert.ok(!/Adicionar|mediador\/por|ver=mediadores|Quem pode mediar/.test(x));}
+    for(const r of ["por","tirar"])assert.ok(!rota.isPath("/mediador/"+r));
+  }finally{config.adminIds.delete(adm);}
 });
 test("mediador: a conta da organização precisa da sessão de painel em dia, como no /admin",()=>{
-  conta(CHEFE);const velha={...sess(CHEFE),isAdmin:false},antes=di.mediadores().length;let loc="",st=0;const redirect=(_,l)=>{loc=l;};
+  conta(CHEFE);const velha={...sess(CHEFE),isAdmin:false},antes=di.edicaoAtual(J).dias;let loc="",st=0;const redirect=(_,l)=>{loc=l;};
   rota.get({setHeader(){}},"/jogo/el-rush/mediador",new URL("https://x/?ver=dias"),velha,{redirect,send:()=>assert.fail("abriu sem painel"),errorPage:()=>assert.fail()});
   assert.equal(loc,"/admin/login?next="+encodeURIComponent("/jogo/el-rush/mediador?ver=dias"));
   rota.get({setHeader(){}},"/jogo/el-rush/mediador/estado",new URL("https://x/"),velha,{redirect,json:(_,c)=>{st=c;}});assert.equal(st,403);
-  loc="";rota.post({},"/mediador/por",new URLSearchParams({jogo:J,quem:user()}),velha,{redirect});
-  assert.match(loc,/^\/admin\/login\?next=/);assert.equal(di.mediadores().length,antes,"nada foi gravado");
+  loc="";rota.post({},"/mediador/dias",new URLSearchParams({jogo:J,dia:data(5)}),velha,{redirect});
+  assert.match(loc,/^\/admin\/login\?next=/);assert.deepEqual(di.edicaoAtual(J).dias,antes,"nada foi gravado");
 });
 test("mediador: sala, pódio, correção devolve o prêmio e a página não quebra em nenhum estado",()=>{
   limpa();conta(CHEFE);const ts=[time("Um<b>"),time("Dois"),time("Tres")],p=ps()[0],i=t=>di.inscritos(p.id).find(y=>y.nome===t).id,tela=(q="")=>{const r=medPag(CHEFE,q);assert.equal(r.c,200);assert.ok(!/ style="|undefined|NaN|\[object|<b>"|Um<b>/.test(r.x));return r.x;};
-  tela("?ver=dias");tela("?ver=mediadores");tela();for(const t of ts)di.inscrever(t[0],p.id);
+  tela("?ver=dias");tela();for(const t of ts)di.inscrever(t[0],p.id);
   as(15,40);assert.match(tela(),/Falta a sala/);assert.match(medPost("sala",{jogo:J,id:p.id,sala:"4839",senha:"77"},CHEFE),/ok=Sala salva/);assert.match(tela(),/value="4839"/);
   as(16,25);assert.match(tela(),/Falta o resultado/);
   assert.match(medPost("resultado",{jogo:J,id:p.id,campeao:i("Dois"),segundo:i("Dois")},CHEFE),/erro=/);
