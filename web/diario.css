@@ -27,6 +27,8 @@ h1{margin:0;font-size:3.4rem}header{display:flex;justify-content:space-between;a
 /* entrada: a arte na tela inteira e um painel de vidro (dono, 31 Dez 2026) */
 /* sem filtro de cor por cima: a cena aparece como é, só escurece atrás do título */
 .b-v img{object-position:50% 50%;animation:di-camera 26s ease-in-out infinite alternate}
+/* o filme cobre a foto quando já está andando; no celular fica a foto (dados) */
+.b-v video{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0;transition:opacity .8s!important}.b-v video.anda{opacity:1}
 .b-v:after{z-index:2;background:linear-gradient(#0b0705a6,transparent 24%),linear-gradient(transparent 70%,#0b070599)}
 /* vidro sem backdrop-filter: o site o desliga em toda página (bh-lite, para não pesar). O fundo é a própria arte já desfocada, presa à tela. */
 .vid{border:1px solid #ffffff33;background:linear-gradient(135deg,#ffffff26,#ffffff0a 46%,#ffffff14),linear-gradient(#120b0899,#120b0899),url("/images/diario-tiroteio-vidro.webp") 50% 50%/cover fixed;box-shadow:inset 0 1px 0 #ffffff4d,0 1.6rem 4rem #0a050399}

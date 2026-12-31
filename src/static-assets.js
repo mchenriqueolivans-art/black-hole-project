@@ -481,7 +481,7 @@ const PUBLIC_FILES=Object.freeze({
   "media/buraco-negro-roxo.webm":"video/webm",
   "media/buraco-negro-roxo.mp4":"video/mp4",
   // Subida de rank com filme próprio. Ver web/ui/elo.js.
-  "media/subida-ferro.mp4":"video/mp4","media/subida-bronze.mp4":"video/mp4","media/subida-prata.mp4":"video/mp4","media/subida-esmeralda.mp4":"video/mp4","media/subida-diamante.mp4":"video/mp4","media/subida-imortal.mp4":"video/mp4","media/subida-radiante.mp4":"video/mp4",
+  "media/diario-tiroteio.mp4":"video/mp4","media/subida-ferro.mp4":"video/mp4","media/subida-bronze.mp4":"video/mp4","media/subida-prata.mp4":"video/mp4","media/subida-esmeralda.mp4":"video/mp4","media/subida-diamante.mp4":"video/mp4","media/subida-imortal.mp4":"video/mp4","media/subida-radiante.mp4":"video/mp4",
   "media/blackhole-campeonato.gif":"image/gif",
   // Troféu oficial (arte do dono), usado no painel de campeonato da página do jogo.
   "media/trofeu-blackhole.webp":"image/webp",

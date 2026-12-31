@@ -85,6 +85,14 @@
 
   // Confete dourado na vitória e no resultado final. Brasas leves no fundo; na partida iniciada, faíscas quadradas douradas. Fora de foco (a pessoa foi para o jogo) tudo para, para não pesar.
   var c=el.querySelector("[data-di-brasas]"),x=c.getContext("2d"),B=[],lobby=el.classList.contains("di-lobby"),ouro=el.classList.contains("di-ouro"),vivo=lobby||ouro,cai=ouro||el.classList.contains("di-derrota");
+  // O filme da entrada: só em tela de computador; sem som; se não carregar, a foto continua lá.
+  var filme=el.querySelector("[data-di-filme]");
+  if(filme&&matchMedia("(min-width:821px)").matches){
+    var roda=function(){var p=filme.play();if(p&&p.catch)p.catch(function(){});};
+    filme.muted=true;filme.addEventListener("playing",function(){filme.classList.add("anda");},{once:true});
+    filme.src=filme.getAttribute("data-di-filme");roda();
+    addEventListener("blur",function(){filme.pause();});addEventListener("focus",roda);
+  }
   if(el.classList.contains("di-modos")){addEventListener("blur",function(){el.classList.add("para");});addEventListener("focus",function(){el.classList.remove("para");});}
   var calmo=matchMedia("(prefers-reduced-motion:reduce)").matches;if(calmo&&!vivo)return;
   var OURO=["#ffe27a","#facc15","#d99a06","#fff6d0"];

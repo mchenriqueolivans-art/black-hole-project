@@ -194,6 +194,6 @@ function diarioPage(session,v,{ver="",dia="",ok="",erro="",puxar=false}={}){
   const derrota=qual==="resultado"&&!v.partida.venceu;
   return c.page({title:"Diário",description:"Diário do El Rush: partidas de squad todo dia",bare:true,motion:false,styles:["diario.css"],scripts:["ui/diario.js"],
     body:`<section class="di di-${qual}${qual==="valendo"||derrota?" di-lobby":""}${derrota?" di-derrota":""}${venceu||qual==="final"?" di-ouro":""}${venceu?" di-vitoria":""}" data-di data-di-estado="/jogo/${h(v.game)}/diario/estado" data-di-v="${di.versao(v)}" data-di-tela="${h(v.tela)}" data-di-agora="${v.agora}">
-      <div class="bg b-${fundo}"><img src="/images/${arte}.webp" alt="">${fundo==="w"?`<img class="luz" src="/images/${arte}.webp" alt="">`:""}</div><canvas data-di-brasas aria-hidden="true"></canvas><div class="palco">${corpo}</div>${avisos(ok,erro)}</section>`});
+      <div class="bg b-${fundo}"><img src="/images/${arte}.webp" alt="">${fundo==="w"?`<img class="luz" src="/images/${arte}.webp" alt="">`:""}${fundo==="v"?`<video data-di-filme="/media/diario-tiroteio.mp4" muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video>`:""}</div><canvas data-di-brasas aria-hidden="true"></canvas><div class="palco">${corpo}</div>${avisos(ok,erro)}</section>`});
 }
 module.exports={diarioPage,escudo,reais,plural,dataBR,semana,campos,avisos};
