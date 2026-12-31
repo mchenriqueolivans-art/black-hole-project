@@ -7,7 +7,7 @@
  *  Imortal com mais 5 e Radiante com mais 10. Quem perde pontos pode cair de rank, mas nunca abaixo do Prata.
  *  No Diário, 2º e 3º lugar não ganham nem perdem pontos (até o Prata contam como partida jogada).
  *
- * Nada é gravado: o rank sai das partidas encerradas do Diário, da Partida Valendo e dos campeonatos.
+ * O rank não é gravado (só o último comemorado, em elo_visto): ele sai das partidas encerradas do Diário, da Partida Valendo e dos campeonatos.
  * O bônus de convite em dinheiro NÃO usa este rank (src/referrals.js segue pelas inscrições pagas).
  */
 const store=require("./store");
@@ -60,4 +60,13 @@ function calcula(lista){
     texto:!prox?`${pontos} pontos`:noInicio?`${falta===1?"Falta 1 partida":`Faltam ${falta} partidas`}`:`${pontos} de ${ate} pontos`};
 }
 const de=discordId=>calcula(partidas(discordId));
-module.exports={RANKS,PONTOS,partidas,calcula,de};
+/** Último rank comemorado da conta. null = ainda não anotado. */
+const visto=discordId=>store.row("SELECT nivel FROM elo_visto WHERE discord_id=?",String(discordId))?.nivel??null;
+/** Anota o rank que a tela vai comemorar. true só na primeira vez: duas abas, ou launcher e navegador, não repetem. */
+function comemora(discordId,nivel){
+  const id=String(discordId),atual=Math.min(de(id).level,nivel),antes=visto(id);
+  if(antes===atual)return false;
+  store.run("INSERT INTO elo_visto(discord_id,nivel) VALUES(?,?) ON CONFLICT(discord_id) DO UPDATE SET nivel=excluded.nivel",id,atual);
+  return antes===null||atual>antes;
+}
+module.exports={RANKS,PONTOS,partidas,calcula,de,visto,comemora};

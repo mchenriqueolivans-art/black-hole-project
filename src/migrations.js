@@ -1864,6 +1864,12 @@ const MIGRATIONS=Object.freeze([
         posto_por TEXT NOT NULL,
         criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );`)
+  },
+  {
+    version:82,
+    name:"elo_visto",
+    // Último rank comemorado de cada conta (dono, 30 Dez 2026): a subida aparece uma vez só, em qualquer aba ou aparelho.
+    up:db=>db.exec("CREATE TABLE elo_visto(discord_id TEXT PRIMARY KEY,nivel INTEGER NOT NULL)")
   }
 ]);
 

@@ -112,6 +112,13 @@ function createApiRoutes({json,readBody,getSession,limiter}){
     return {removed:true};
   }
 
+  /** Subida de rank: a tela pergunta logo antes de comemorar. Ver web/ui/elo.js. */
+  function eloVisto(ctx){
+    const n=ctx.body.nivel,rank=require("../rank");
+    if(!Number.isInteger(n)||n<0||n>=rank.RANKS.length)throw new HttpError(400,"invalid_level","Rank inválido.");
+    return {mostra:rank.comemora(ctx.session.userId,n)};
+  }
+
   const ROUTES=[
     {method:"GET",pattern:/^\/api\/games$/,access:"member",run:listGames},
     {method:"GET",pattern:/^\/api\/games\/([a-z0-9-]{1,40})$/,access:"member",run:showGame},
@@ -123,6 +130,7 @@ function createApiRoutes({json,readBody,getSession,limiter}){
     {method:"GET",pattern:/^\/api\/me$/,access:"member",run:showMe},
     {method:"PUT",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:saveMyProfile},
     {method:"DELETE",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:removeMyProfile},
+    {method:"POST",pattern:/^\/api\/me\/elo$/,access:"member",write:true,run:eloVisto},
     // Sala do time, amigos por jogo, chat e convites (routes/social-api.js).
     ...require("./social-api").SOCIAL_ROUTES,
     ...require("./wallet-api").WALLET_ROUTES

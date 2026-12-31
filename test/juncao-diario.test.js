@@ -19,16 +19,16 @@ const dep=(id,c)=>store.run("INSERT INTO wallet_deposits(discord_id,amount_cents
 test("banco do ar (até a 80) recebe só o Diário (81) e nenhuma linha antiga muda",()=>{
   const db=new DatabaseSync(":memory:");
   const fonte=new DatabaseSync(process.env.DB_PATH);
-  for(const t of fonte.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'di_%' AND name!='schema_migrations' AND type='table'").all())db.exec(t.sql);
+  for(const t of fonte.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'di_%' AND name NOT IN ('schema_migrations','elo_visto') AND type='table'").all())db.exec(t.sql);
   db.exec("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
   for(const m of MIGRATIONS.filter(m=>m.version<=80))db.prepare("INSERT INTO schema_migrations(version,name) VALUES(?,?)").run(m.version,m.name);
   db.prepare("INSERT INTO wallet_deposits(discord_id,amount_cents,status,payment_id,approved_at) VALUES('980000000000000999',12345,'approved','x1','2026-12-01')").run();
   db.prepare("INSERT INTO account_senha_saque(discord_id,hash,criada_em) VALUES('980000000000000999','h',1)").run();
-  const tira=()=>JSON.stringify(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'di_%' AND name!='schema_migrations' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(t=>[t.name,db.prepare(`SELECT * FROM "${t.name}"`).all()]));
+  const tira=()=>JSON.stringify(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'di_%' AND name NOT IN ('schema_migrations','elo_visto') AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(t=>[t.name,db.prepare(`SELECT * FROM "${t.name}"`).all()]));
   const antes=tira();
-  assert.equal(MIGRATIONS.at(-1).version,81);assert.equal(MIGRATIONS.at(-1).name,"diario");
+  assert.equal(MIGRATIONS.find(m=>m.version===81).name,"diario");
   runMigrations(db);assert.equal(tira(),antes);
-  assert.equal(db.prepare("SELECT MAX(version) v FROM schema_migrations").get().v,81);
+  assert.equal(db.prepare("SELECT MAX(version) v FROM schema_migrations").get().v,MIGRATIONS.at(-1).version);
   assert.ok(db.prepare("SELECT 1 x FROM sqlite_master WHERE name='di_premios'").get());
   runMigrations(db);assert.equal(tira(),antes,"rodar de novo não muda nada");
 });

@@ -170,7 +170,7 @@ function seoHead(description,seo){
     +meta("twitter:card",img?"summary_large_image":"summary","name")+ld;
 }
 /** Rank de quem está vendo: o ui/elo.js compara com o último visto e comemora a subida. */
-function eloMeta(viewer){try{return `<meta name="bh-elo" content="${require("../../src/rank").de(viewer.userId).level}">`;}catch{return "";}}
+function eloMeta(viewer){try{const r=require("../../src/rank");return `<meta name="bh-elo" content="${r.de(viewer.userId).level}" data-visto="${r.visto(viewer.userId)??""}">`;}catch{return "";}}
 function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={},brand=null,bare=false,rodape=true}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;

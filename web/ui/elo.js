@@ -1,5 +1,6 @@
 /* Subida de elo (dono, 30 Dez 2026): quando o rank sobe, a tela inteira comemora uma vez.
- * O servidor manda o rank atual em <meta name="bh-elo">; o último visto fica neste navegador, por conta.
+ * O servidor manda em <meta name="bh-elo"> o rank atual e o último comemorado (data-visto). Logo antes de comemorar, a
+ * página pergunta ao servidor, que só diz sim uma vez por conta: duas abas, ou launcher e navegador, não repetem.
  * Nomes e ordem iguais aos de src/rank.js (há teste). O estouro cai em 1,4 s, junto com o som sons/elo.wav. */
 (function(){
   "use strict";
@@ -9,10 +10,14 @@
   // O som sai do próprio filme, em sons/elo-<rank>.wav. Se o filme não carregar, vale a animação comum.
   var FILMES={ferro:{pronto:4350,fim:9000},bronze:{pronto:4350,fim:9000},prata:{pronto:4350,fim:9000},esmeralda:{pronto:4350,fim:9000},diamante:{pronto:4350,fim:9000},imortal:{pronto:4350,fim:9000},radiante:{pronto:4350,fim:10500}};
   var meta=document.querySelector('meta[name="bh-elo"]'),me=document.querySelector('meta[name="bh-me"]');if(!meta||!me||!Element.prototype.animate)return;
-  var nivel=Number(meta.content),chave="bh-elo-"+me.content,antes=null;
-  try{antes=localStorage.getItem(chave);}catch(e){return;}
-  var guarda=function(){try{localStorage.setItem(chave,String(nivel));}catch(e){}};
-  if(antes===null||!(nivel>Number(antes))||!RANKS[nivel]||!RANKS[antes]){guarda();return;}
+  var nivel=Number(meta.content),antes=meta.getAttribute("data-visto");
+  if(!RANKS[nivel]||antes===String(nivel))return;
+  // Conta ainda sem registro no servidor: vale o que este navegador tinha guardado.
+  if(!antes)try{antes=localStorage.getItem("bh-elo-"+me.content);}catch(e){antes=null;}
+  var csrf=document.querySelector('meta[name="bh-csrf"]');
+  var pergunta=function(){return fetch("/api/me/elo",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"Content-Type":"application/json","X-CSRF-Token":csrf?csrf.content:""},body:JSON.stringify({nivel:nivel})})
+    .then(function(r){return r.ok?r.json():{};}).then(function(d){return d.mostra===true;}).catch(function(){return false;});};
+  if(antes===null||!(nivel>Number(antes))||!RANKS[antes]){pergunta();return;}
   // Sala aberta ou partida rolando: não tampa a tela. Fica para a próxima página.
   var di=document.querySelector("[data-di-tela]"),tela=di?di.getAttribute("data-di-tela"):"";
   if(tela==="sala"||tela==="valendo")return;
@@ -20,7 +25,7 @@
   var espera=tela==="resultado"?3400:700;
   var css=document.createElement("link");css.rel="stylesheet";css.href="/elo.css";document.head.appendChild(css);
   [antes,nivel].forEach(function(n){new Image().src="/images/rank-"+RANKS[n][0]+".webp";});
-  var quando=function(){if(document.hidden){document.addEventListener("visibilitychange",quando,{once:true});return;}setTimeout(function(){if(document.hidden)quando();else mostra(filme&&filme.readyState>2?filme:null);},espera);};
+  var quando=function(){if(document.hidden){document.addEventListener("visibilitychange",quando,{once:true});return;}setTimeout(function(){if(document.hidden)quando();else pergunta().then(function(sim){if(sim)mostra(filme&&filme.readyState>2?filme:null);});},espera);};
   var filme=null,temFilme=FILMES[RANKS[nivel][0]];
   // Chama "vai" uma vez: com o filme pronto, com erro ou depois de 8 s de internet lenta.
   var busca=function(vai){
@@ -32,7 +37,6 @@
   if(temFilme&&!matchMedia("(prefers-reduced-motion:reduce)").matches)busca(quando);else quando();
 
   function mostra(video){
-    guarda();
     var F=video&&FILMES[RANKS[nivel][0]],FIM_=F?F.fim:FIM,TEXTO=F?F.pronto:ESTOURO+260;
     var de=RANKS[antes],para=RANKS[nivel],cor=para[2],calmo=!F&&matchMedia("(prefers-reduced-motion:reduce)").matches;
     var el=function(t,c,p){var e=document.createElement(t);e.className=c;(p||caixa).appendChild(e);return e;};
