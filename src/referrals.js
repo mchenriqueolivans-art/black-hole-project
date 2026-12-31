@@ -232,13 +232,13 @@ function balance(discordId){
 }
 
 /**
- * Recebido de outro jogador ainda na carência (doação e aluguel de membro): não paga doação nem aluguel adiante,
+ * Recebido de outro jogador ainda na carência (doação, aluguel, campeonato e Partida Valendo): não sai para outra conta,
  * senão o estorno do depósito de origem não seguiria a corrente. Um lugar só para todas as travas usarem.
  */
 function heldIncoming(discordId){
   const id=String(discordId),hold=`-${holdDays()} days`;
   const q=t=>Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM ${t} WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)`,id,hold).v);
-  return q("wallet_donations")+q("guild_rent_payments")+campTotals(id,hold).held;
+  return q("wallet_donations")+q("guild_rent_payments")+campTotals(id,hold).held+Math.max(0,require("./partida-valendo").walletTotals(id,hold).held);
 }
 /** Dinheiro do campeonato do jogador (tabela camp_dinheiro; antes da migração 71 tudo é 0). */
 function campTotals(discordId,holdArg){

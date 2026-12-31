@@ -198,17 +198,17 @@ function pendentes(){
         motivos:Array.isArray(motivos)?motivos.map(String):[]};
     });
 }
-/** Depositou até 3 dias antes de pedir o saque e não gastou nada no site desde esse depósito. */
+/** Depositou até 3 dias antes de pedir o saque e não gastou nada no site desde esse depósito. Gasto devolvido não conta. */
 function sacouSemJogar(w){
   const dep=store.row(`SELECT COALESCE(approved_at,created_at) at,amount_cents FROM wallet_deposits WHERE discord_id=? AND status='approved'
     AND COALESCE(approved_at,created_at)<=? AND COALESCE(approved_at,created_at)>=datetime(?,'-3 days') ORDER BY id DESC LIMIT 1`,w.discord_id,w.created_at,w.created_at);
   if(!dep)return null;
   const gastou=sum(`SELECT
-      (SELECT COUNT(*) FROM squad_payments WHERE discord_id=?1 AND created_at>=?2)
-     +(SELECT COUNT(*) FROM pv_jogadores WHERE discord_id=?1 AND pago_em>=?2 AND pago_cents>0)
-     +(SELECT COUNT(*) FROM wallet_spends WHERE discord_id=?1 AND created_at>=?2)
-     +(SELECT COUNT(*) FROM passe_elite WHERE discord_id=?1 AND created_at>=?2)
-     +(SELECT COUNT(*) FROM guild_plan_payments WHERE discord_id=?1 AND created_at>=?2) v`,w.discord_id,dep.at);
+      (SELECT COUNT(*) FROM squad_payments WHERE discord_id=?1 AND created_at>=?2 AND status='approved')
+     +(SELECT COUNT(*) FROM pv_jogadores WHERE discord_id=?1 AND pago_em>=?2 AND pago_cents>0 AND devolvido_em IS NULL)
+     +(SELECT COUNT(*) FROM wallet_spends WHERE discord_id=?1 AND created_at>=?2 AND reverted_at IS NULL)
+     +(SELECT COUNT(*) FROM passe_elite WHERE discord_id=?1 AND created_at>=?2 AND reverted_at IS NULL)
+     +(SELECT COUNT(*) FROM guild_plan_payments WHERE discord_id=?1 AND created_at>=?2 AND status='approved') v`,w.discord_id,dep.at);
   return gastou?null:{deposito_cents:num(dep.amount_cents),em:dep.at};
 }
 

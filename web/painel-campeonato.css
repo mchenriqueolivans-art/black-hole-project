@@ -186,7 +186,7 @@ button.pc-team:hover{border-color:var(--pc-gold)}
 .pp-src>span{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}
 .pp-src>span svg{grid-row:span 2;color:var(--pc-gold)}
 .pp-src small{color:var(--hc-dim);font-size:.75rem}
-.pp-src-f{display:flex;gap:8px;margin:0}.pp-src-f .hc-input{width:110px}
+.pp-src-f{display:flex;gap:8px;margin:0}.pp-src-f .hc-input{width:110px}.pp-src-f #pp-senha{width:140px}.pp-src-f{flex-wrap:wrap}
 /* Pódio */
 .pp-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .pp-row{display:grid;grid-template-columns:46px minmax(160px,1.1fr) minmax(140px,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:14px;background:#140d22;border:1px solid var(--hc-line);position:relative}

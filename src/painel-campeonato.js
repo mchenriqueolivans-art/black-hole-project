@@ -644,7 +644,7 @@ function formaPagar(userId,id,form){
   return "Forma de pagar: "+CP().escolherForma(userId,id,form.get("forma"))+".";
 }
 function usarSaldo(userId,id,form){
-  try{return CP().money(CP().usarSaldo(userId,id,String(form.get("valor")||"")))+" do seu saldo entrou no caixa do prêmio.";}
+  try{return CP().money(CP().usarSaldo(userId,id,String(form.get("valor")||""),form.get("senha")))+" do seu saldo entrou no caixa do prêmio.";}
   catch(e){if(e&&e.expose&&!(e instanceof CP().CampPagError))fail(e.message);throw e;}
 }
 function receberSobra(userId,id,form){

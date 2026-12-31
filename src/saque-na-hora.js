@@ -54,7 +54,7 @@ const pagoSozinhoHoje=()=>Number(store.row(`SELECT COALESCE(SUM(amount_cents),0)
  *  1. Depositou há pouco e pediu saque sem jogar nada (o dinheiro só "passou" pelo site).
  *  2. Conta nova no site (menos de 7 dias).
  *  3. Ganhou 3 ou mais partidas valendo do MESMO jogador (sinal de alguém perdendo de propósito).
- *  4. Recebeu dinheiro (partida valendo ou doação) de conta nova.
+ *  4. Recebeu dinheiro (partida valendo, doação, aluguel ou prêmio de campeonato de jogador) de conta nova.
  *  5. Ganhou de alguém que perdeu 3 ou mais partidas valendo em 24 h (sinal de alguém "entregando" dinheiro).
  */
 function avisos(w){
@@ -87,6 +87,15 @@ function avisos(w){
     novos.set(v.x,(novos.get(v.x)||0)+Number(v.pago_cents||0));
   for(const d of store.all(`SELECT d.from_id x,d.amount_cents v FROM wallet_donations d JOIN user_accounts u ON u.discord_id=d.from_id
     WHERE d.to_id=? AND d.status='approved' AND d.created_at>datetime('now','-7 days') AND u.created_at>datetime('now','-7 days')`,id))
+    novos.set(d.x,(novos.get(d.x)||0)+Number(d.v||0));
+  for(const d of store.all(`SELECT g.from_id x,g.amount_cents v FROM guild_rent_payments g JOIN user_accounts u ON u.discord_id=g.from_id
+    WHERE g.to_id=? AND g.status='approved' AND g.created_at>datetime('now','-7 days') AND u.created_at>datetime('now','-7 days')`,id))
+    novos.set(d.x,(novos.get(d.x)||0)+Number(d.v||0));
+  // Prêmio de campeonato de jogador: conta quem pôs dinheiro no caixa (até o valor do prêmio recebido).
+  for(const d of store.all(`SELECT f.from_id x,MIN(SUM(f.amount_cents),p.v) v
+    FROM (SELECT tournament_id t,SUM(amount_cents) v FROM camp_dinheiro WHERE to_id=? AND kind='premio' AND reverted_at IS NULL AND created_at>datetime('now','-7 days') GROUP BY tournament_id) p
+    JOIN camp_dinheiro f ON f.tournament_id=p.t AND f.kind='fundo' AND f.reverted_at IS NULL AND f.from_id!=?
+    JOIN user_accounts u ON u.discord_id=f.from_id AND u.created_at>datetime('now','-7 days') GROUP BY p.t,f.from_id`,id,id))
     novos.set(d.x,(novos.get(d.x)||0)+Number(d.v||0));
   if(novos.size){const [x,v]=[...novos].sort((a,b)=>b[1]-a[1])[0];
     out.push({code:"de-conta-nova",texto:`Recebeu ${money(v)} de conta nova (${nome(x)}${novos.size>1?` e mais ${novos.size-1}`:""})`});}

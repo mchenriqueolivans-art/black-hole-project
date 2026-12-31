@@ -298,6 +298,9 @@ async function retryMercadoPago(actor,password,withdrawalId,{mp=require("./mp-sa
   const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
   const st=mp.payoutState(wid);
   if(!w||w.status!=="requested"||!st||st.state!=="incerto")fail("Só saque com envio incerto pode ser repetido.","invalido");
+  // A conta pode ter ganhado um estorno ou uma partida negada desde o primeiro envio.
+  const risk=payoutRisk(w.discord_id);
+  if(risk){store.audit("cofre.saque.bloqueado",null,actor,JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,por:risk.code,via:"mercadopago-repetir"}));fail(risk.message,risk.code);}
   const out=await mp.sendPayout(w,actor,fetcher?{fetcher}:{});
   store.audit("cofre.saque.mercadopago.repetido",null,actor,JSON.stringify({id:wid,payout:out.pid}));
   return out;

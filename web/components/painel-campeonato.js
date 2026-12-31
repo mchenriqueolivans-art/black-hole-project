@@ -317,11 +317,19 @@ function pagamentos(session,s){
   const barra=c.totalPremios?`<div class="pp-bar"><div class="pp-bar-h"><span>Prêmios em dinheiro <b>${dinheiro(c.totalPremios)}</b></span><span class="${c.falta?"is-bad":"is-ok"}">${c.falta?`Falta ${dinheiro(c.falta)}`:"Caixa cobre tudo"}</span></div>
       <div class="pp-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${cobre}" aria-label="O caixa cobre ${cobre}% dos prêmios"><i class="pp-w${Math.round(cobre/5)*5}"></i></div></div>`
     :`<p class="hc-note">Nenhum prêmio em dinheiro. Para pagar alguém pelo caixa, coloque um valor em R$ no <a href="${link("config")}">Configurar</a>.</p>`;
-  let saldoCart=0;try{saldoCart=Math.max(0,Number(require("../../src/referrals").balance(String(session.userId)).available)||0);}catch{saldoCart=0;}
+  // Só o que pode sair: o recebido de outros jogadores fica na espera, como na doação e no aluguel.
+  let saldoCart=0,trava="";
+  if(saldoOk)try{
+    const R=require("../../src/referrals"),SS=require("../../src/senha-saque"),eu=String(session.userId),e=SS.estado(eu);
+    saldoCart=Math.max(0,(Number(R.balance(eu).available)||0)-R.heldIncoming(eu));
+    trava=require("../../src/situacoes").emSituacao(eu)?"Seu saldo está pausado: uma partida sua está com a staff."
+      :!e.cadastrada?"Primeiro cadastre seu CPF e sua senha de saque na carteira do site."
+      :e.liberaEm?`Por segurança, seu saldo libera em ${SS.quando(e.liberaEm)}.`:"";
+  }catch{saldoCart=0;}
   const sugere=c.falta||comTaxa,sugTxt=sugere?(sugere/100).toFixed(2).replace(".",","):"";
   const acoes=[];
   if(saldoOk)acoes.push(`<div class="pp-src"><span>${ico("wallet",18)} <b>Do seu saldo</b><small>Disponível: ${dinheiro(saldoCart)}</small></span>
-    ${form(session,s,"saldo","pagamentos",`<label class="hc-sr" for="pp-saldo">Valor do saldo</label><input id="pp-saldo" class="hc-input" name="valor" inputmode="decimal" maxlength="10" placeholder="0,00" value="${h(saldoCart?((Math.min(saldoCart,sugere||saldoCart))/100).toFixed(2).replace(".",","):"")}" required>`+btn("Usar saldo","is-gold"),"pp-src-f")}</div>`);
+    ${trava?`<small class="pp-trava">${h(trava)}</small>`:form(session,s,"saldo","pagamentos",`<label class="hc-sr" for="pp-saldo">Valor do saldo</label><input id="pp-saldo" class="hc-input" name="valor" inputmode="decimal" maxlength="10" placeholder="0,00" value="${h(saldoCart?((Math.min(saldoCart,sugere||saldoCart))/100).toFixed(2).replace(".",","):"")}" required><label class="hc-sr" for="pp-senha">Senha de saque</label><input id="pp-senha" class="hc-input" name="senha" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="Senha de saque" required>`+btn("Usar saldo","is-gold"),"pp-src-f")}</div>`);
   if(pixOk)acoes.push(`<div class="pp-src"><span>${ico("pix",18)} <b>Por Pix</b><small>Abre no navegador; entra sozinho quando aprovar.</small></span><a class="hc-btn ${sugere?"is-gold":"is-ghost"}" href="/loja/premio/${Number(t.id)}">Colocar ${sugTxt?"R$ "+sugTxt:"por Pix"}</a></div>`);
   const aviso=!c.forma?"":c.falta&&!pixOk&&!saldoOk?`<div class="pc-warn"><span>As inscrições ainda não cobrem os prêmios: faltam <b>${dinheiro(c.falta)}</b>. Espere mais inscrições ou <a href="#forma-pagar">troque a forma de pagar</a> para incluir Pix.</span></div>`
     :comTaxa>c.falta&&(pixOk||saldoOk)?`<p class="pp-side">${ico("cash",14)} Para ainda ficar com sua taxa de ${Number(c.pct)}%, coloque <b>${dinheiro(comTaxa)}</b>.</p>`:"";

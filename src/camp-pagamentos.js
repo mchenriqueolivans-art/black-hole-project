@@ -298,8 +298,11 @@ function escolherForma(userId,id,forma){
   });
 }
 
-/** Saldo da carteira + Pix: passa parte do saldo do organizador para o caixa do prêmio. */
-function usarSaldo(userId,id,valor){
+/**
+ * Saldo da carteira + Pix: passa parte do saldo do organizador para o caixa do prêmio. O prêmio vai para outras contas,
+ * então vale a mesma trava do saque, da doação e do aluguel (30 Dez 2026): senha, 24 h, saldo pausado e recebido na espera.
+ */
+function usarSaldo(userId,id,valor,senha){
   const t=PC().dono(userId,id);
   if(t.status==="cancelled")fail("Campeonato cancelado.");
   if(t.status==="draft")fail("Publique o campeonato antes de colocar dinheiro no prêmio.");
@@ -310,12 +313,16 @@ function usarSaldo(userId,id,valor){
   const F0=FORMAS[formaDe(campRow(t.id))];
   if(!F0||!F0.saldo)fail("Para usar o saldo, escolha a forma \"Saldo da carteira + Pix\".");
   wallet.requireMove(String(userId));
+  require("./senha-saque").exigir(userId,senha);            // fora da transação: o erro de senha precisa ficar contado
   return store.tx(()=>{
+    require("./situacoes").exigeSaqueLivre(userId);
     const cj=campRow(t.id);
     if(!FORMAS[formaDe(cj)]||!FORMAS[formaDe(cj)].saldo)fail("Para usar o saldo, escolha a forma \"Saldo da carteira + Pix\".");
     if(store.row("SELECT 1 x FROM camp_dinheiro WHERE tournament_id=? AND kind='sobra' AND reverted_at IS NULL",t.id))fail("Os pagamentos deste campeonato já foram fechados.");
     const tem=Math.max(0,Number(referrals.balance(String(userId)).available)||0);
     if(cents>tem)fail(`Seu saldo é ${money(tem)}: não dá para colocar ${money(cents)}.`);
+    const livre=Math.max(0,tem-referrals.heldIncoming(userId));
+    if(cents>livre)fail(`Parte do seu saldo veio de outros jogadores e ainda está na espera de ${referrals.holdDays()} dias. Agora dá para colocar até ${money(livre)}.`);
     store.run("INSERT INTO camp_dinheiro(tournament_id,kind,from_id,amount_cents,actor) VALUES(?,?,?,?,?)",t.id,"fundo",String(userId),cents,"saldo");
     store.audit("camp.fundo.saldo",t.id,String(userId),String(cents));
     return cents;
