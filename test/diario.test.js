@@ -296,3 +296,12 @@ test("mediador: cancelar o dia no meio mantém o resultado e o prêmio já lanç
   assert.equal(bal(t[0]).available,500);assert.equal(ps()[0].status,"finalizada");assert.ok(ps().slice(1).every(x=>x.status==="cancelada"));
   assert.equal(di.diaMostrado(J),null);assert.equal(di.terminou(J),true);assert.ok(!medPag(CHEFE,"?ver=dias").x.includes("di-desliga"));
 });
+test("mediador que joga não tira nem cancela o próprio dia; quem não joga pode",()=>{
+  limpa();conta(CHEFE);const t=time("Alfa"),fora=user();for(const u of [t[1],fora])store.run("INSERT OR IGNORE INTO di_mediadores(discord_id,posto_por) VALUES(?,?)",u,CHEFE);
+  marca(2);di.inscrever(t[0],ps()[2].id);
+  assert.match(medPost("dias",{jogo:J,dia:data(1)},t[1]),/erro=Você joga nesse dia/);
+  assert.match(medPost("cancelar-dia",{jogo:J,dia:data()},t[1]),/erro=/);
+  assert.deepEqual(di.edicaoAtual(J).dias,[data(),data(1)]);assert.equal(di.inscritos(ps()[2].id).length,1);assert.ok(ps().every(p=>p.status==="aberta"),"nada pela metade");
+  assert.match(medPost("dias",{jogo:J,dia:[data(),data(1),data(2)]},t[1]),/ok=/,"marcar mais dias pode");
+  assert.match(medPost("dias",{jogo:J,dia:data(1)},fora),/ok=/);assert.deepEqual(di.edicaoAtual(J).dias,[data(1)]);
+});

@@ -105,7 +105,11 @@ function definirDias(actor,gameId,escolha){
       if(d===hoje&&now>=inicioDe(d,HORAS.length))fail("Hoje não dá mais tempo. Escolha outro dia.",409);
       store.run("INSERT INTO di_dias(game_id,dia,edicao,escolhido_por) VALUES(?,?,?,?)",String(gameId),d,n,String(actor));
     }
-    for(const d of antes)if(!dias.includes(d))soltaDia(gameId,d);
+    for(const d of antes)if(!dias.includes(d)){
+      // Quem joga não media: tirar o dia é cancelar as partidas dele (mesma regra de cancelarDias).
+      if(!chefe(actor)&&partidasDoDia(gameId,d).some(p=>p.status==="aberta"&&minhaInscricao(p.id,actor)))fail("Você joga nesse dia: outro mediador precisa tirar.",403);
+      soltaDia(gameId,d);
+    }
     store.audit("diario.dias",n,String(actor),dias.join(","));
     return dias;
   });
