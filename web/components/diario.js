@@ -190,7 +190,7 @@ function diarioPage(session,v,{ver="",dia="",ok="",erro="",puxar=false}={}){
   const venceu=qual==="resultado"&&v.partida.venceu;
   const [fundo,corpo]=qual==="final"?["w",final(v,f,dia)]:qual==="modos"?["v",modos(v)]:qual==="time"?["t",espera(session,v,{puxar})]:qual==="horarios"?["m",inscricao(session,v,dia)]:qual==="sala"?["s",sala(session,v)]
     :qual==="valendo"?["t",valendo(v)]:[v.partida.venceu?"w":"t",resultado(session,v)];
-  const arte={v:"diario-noite",t:"heroi-el-rush",m:"jogo-el-rush-banner",s:"jogo-el-rush-banner",w:"gloria-trofeu"}[fundo];
+  const arte={v:"diario-tiroteio",t:"heroi-el-rush",m:"jogo-el-rush-banner",s:"jogo-el-rush-banner",w:"gloria-trofeu"}[fundo];
   const derrota=qual==="resultado"&&!v.partida.venceu;
   return c.page({title:"Diário",description:"Diário do El Rush: partidas de squad todo dia",bare:true,motion:false,styles:["diario.css"],scripts:["ui/diario.js"],
     body:`<section class="di di-${qual}${qual==="valendo"||derrota?" di-lobby":""}${derrota?" di-derrota":""}${venceu||qual==="final"?" di-ouro":""}${venceu?" di-vitoria":""}" data-di data-di-estado="/jogo/${h(v.game)}/diario/estado" data-di-v="${di.versao(v)}" data-di-tela="${h(v.tela)}" data-di-agora="${v.agora}">

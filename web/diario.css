@@ -3,7 +3,6 @@
 html:has(.di){font-size:clamp(11.5px,.875vw,19px);scrollbar-gutter:auto}
 @keyframes di-luz{0%,62%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @keyframes di-camera{from{transform:scale(1.01)}to{transform:scale(1.07) translate(-.6%,.8%)}}
-@keyframes di-raio{0%,30%{transform:translateX(-45%)}100%{transform:translateX(45%)}}
 @keyframes di-chega{from{opacity:0}}
 @keyframes di-pis{50%{opacity:.25}}
 @keyframes di-sobe{from{opacity:0;transform:translateY(2.2rem)}}
@@ -26,13 +25,13 @@ h1{margin:0;font-size:3.4rem}header{display:flex;justify-content:space-between;a
 .di-topo{min-height:max(5.4rem,68px)}
 .nx{text-align:right;color:var(--s);font-size:1.05rem}.nx .t{display:block;font-size:2.1rem;color:var(--y)}
 /* entrada: a arte na tela inteira e um painel de vidro (dono, 31 Dez 2026) */
-.b-v img{object-position:50% 42%;animation:di-camera 26s ease-in-out infinite alternate}
-.b-v:before{content:"";position:absolute;z-index:1;inset:-20% -30%;background:linear-gradient(112deg,transparent 38%,#cfe0ff12 44%,#cfe0ff2b 48%,#cfe0ff10 53%,transparent 60%);transform:translateX(-45%);animation:di-raio 13s ease-in-out infinite}
-.b-v:after{z-index:2;background:linear-gradient(#060a16b3,transparent 26%),linear-gradient(transparent 52%,#060a16b3)}
+/* sem filtro de cor por cima: a cena aparece como é, só escurece atrás do título */
+.b-v img{object-position:50% 50%;animation:di-camera 26s ease-in-out infinite alternate}
+.b-v:after{z-index:2;background:linear-gradient(#0b0705a6,transparent 24%),linear-gradient(transparent 70%,#0b070599)}
 /* vidro sem backdrop-filter: o site o desliga em toda página (bh-lite, para não pesar). O fundo é a própria arte já desfocada, presa à tela. */
-.vid{border:1px solid #ffffff33;background:linear-gradient(135deg,#ffffff26,#ffffff0a 46%,#ffffff14),linear-gradient(#080d1c8c,#080d1c8c),url("/images/diario-noite-vidro.webp") 50% 42%/cover fixed;box-shadow:inset 0 1px 0 #ffffff4d,0 1.6rem 4rem #03060f99}
+.vid{border:1px solid #ffffff33;background:linear-gradient(135deg,#ffffff26,#ffffff0a 46%,#ffffff14),linear-gradient(#120b0899,#120b0899),url("/images/diario-tiroteio-vidro.webp") 50% 50%/cover fixed;box-shadow:inset 0 1px 0 #ffffff4d,0 1.6rem 4rem #0a050399}
 &.di-modos .palco{display:flex;flex-direction:column;justify-content:space-between;gap:1.5rem;padding:2rem 2.4rem 2.2rem}
-.ent-topo{align-items:center;justify-content:flex-start;gap:1.8rem;padding-right:190px;h1{font:800 3rem/1 Archivo,sans-serif;letter-spacing:-.03em;text-shadow:0 .15rem 1.4rem #060a16b3}}
+.ent-topo{align-items:center;justify-content:flex-start;gap:1.8rem;padding-right:190px;h1{font:800 3rem/1 Archivo,sans-serif;letter-spacing:-.03em;text-shadow:0 .15rem 1.4rem #0b0705b3}}
 .ent-modos{list-style:none;margin:0;display:flex;padding:.35rem;border-radius:99rem;li{display:flex;align-items:center;gap:.6rem;padding:.6rem 1.25rem;border-radius:99rem;font-weight:700;font-size:1.05rem}li span{display:flex;align-items:center;gap:.35rem;font-size:.92rem;font-weight:600;color:#fff;opacity:.85}svg{width:.95rem;height:.95rem}.on{background:#fff;color:#0b1020}}
 .ent{display:grid;grid-template-columns:minmax(0,1.25fr) auto minmax(13rem,auto);align-items:center;gap:2rem 3.2rem;padding:1.7rem 1.9rem 1.7rem 2.3rem;border-radius:2rem;animation:di-chega .9s var(--e) backwards}
 .ent-q h2{margin:0;font:800 2.5rem/1.05 Archivo,sans-serif;letter-spacing:-.025em}.ent-q p{margin:.4rem 0 0;font-size:1.12rem;color:#fff}.vf{display:inline-block;margin-top:.5rem;font-weight:700;text-decoration:underline;text-underline-offset:.25em}
@@ -41,8 +40,8 @@ h1{margin:0;font-size:3.4rem}header{display:flex;justify-content:space-between;a
 .ent-b,.ent-l{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.9rem;padding:0 2.4rem;border-radius:1.25rem;font-weight:800;font-size:1.35rem}
 a.ent-b{color:#241300}.ent-b{position:relative;overflow:hidden;background:linear-gradient(#ffe57a,#f8c21c);color:#241300;box-shadow:inset 0 1px 0 #fff9,0 .8rem 2rem #f8b31c66;transition:transform .25s var(--e),filter .2s}.ent-b:hover{transform:translateY(-.15rem);filter:brightness(1.06)}.ent-b:active{transform:none}
 .ent-b:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,#ffffffb0 50%,transparent 58%);transform:translateX(-100%);animation:di-luz 4.5s ease-in-out infinite}
-.ent-l{border:1px solid #ffffff40;background:#060a1666;font-size:1.2rem}
-&.para .b-v img,&.para .b-v:before,&.para .ent-b:after{animation-play-state:paused!important}
+.ent-l{border:1px solid #ffffff40;background:#0b070566;font-size:1.2rem}
+&.para .b-v img,&.para .ent-b:after{animation-play-state:paused!important}
 .go{position:relative;overflow:hidden;background:linear-gradient(#ffe15a,var(--y) 45%,#eeb308);color:#140f00;clip-path:var(--cut)}
 .go:not(:disabled):after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,#ffffffb0 50%,transparent 58%);transform:translateX(-100%);animation:di-luz 4.5s ease-in-out infinite}
 /* inscricao */
