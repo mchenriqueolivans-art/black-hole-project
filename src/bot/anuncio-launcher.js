@@ -26,7 +26,7 @@ function mensagem(){
       {name:`${emoji("premio")} Quanto o vencedor recebe no X1`,value:[500,1000,5000].map(c=>`Valendo ${reais(c)}: **${ganha(c)}**`).join("\n")},
       {name:`${emoji("dinheiro")} Como sacar`,value:"A partir de **R$ 5**, por Pix, no seu CPF. No primeiro saque, você cria uma senha e espera 24 horas."})
     .setImage("attachment://launcher.gif").setFooter({text:"BLACK HOLE. Partida Valendo é para maiores de 18 anos. Jogue com responsabilidade."});
-  return {embeds:[embed],components:[new ActionRowBuilder().addComponents(link("Baixar o launcher","/launcher","⬇️"),link("Entrar na fila","/jogo/el-rush/valendo","🎮"))],allowedMentions:{parse:[]}};
+  return {embeds:[embed],components:[new ActionRowBuilder().addComponents(link("Baixar o launcher","/launcher",emoji("galaxia")),link("Entrar na fila","/jogo/el-rush/valendo",emoji("jogo")))],allowedMentions:{parse:[]}};
 }
 /** Nunca lança: o bot não pode cair por causa do anúncio. */
 async function sincronizar(client){
@@ -34,7 +34,7 @@ async function sincronizar(client){
   try{
     const m=mensagem(),banner=fs.readFileSync(BANNER);
     // Os emojis do servidor podem não ter carregado ainda: não entram na conta do "mudou".
-    const ass=crypto.createHash("sha256").update(JSON.stringify([m.embeds,m.components]).replace(/<a?:\w+:\d+>|\p{Extended_Pictographic}\uFE0F?/gu,"")).update(banner).digest("hex").slice(0,16);
+    const ass=crypto.createHash("sha256").update(JSON.stringify([m.embeds,m.components],(k,v)=>k==="emoji"?undefined:v).replace(/<a?:\w+:\d+>|\p{Extended_Pictographic}\uFE0F?/gu,"")).update(banner).digest("hex").slice(0,16);
     let salvo=null;try{salvo=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",KEY)?.value||"null");}catch{/* vazio */}
     if(salvo&&salvo.canal===canal()&&salvo.ass===ass)return false;
     const c=await client.channels.fetch(canal());

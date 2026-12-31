@@ -15,5 +15,11 @@ test("anúncio: outro servidor não recebe; posta uma vez, sem marcar ninguém, 
   assert.match(e,/R\$ 9,30/);assert.match(e,/R\$ 18,60/);assert.match(e,/R\$ 93\*/);assert.match(JSON.stringify(d.l.corpo.components),/\/launcher"/);
   const muda=()=>store.run("UPDATE hidra_settings SET value=json_set(value,'$.ass','velha') WHERE key='anuncio_launcher'");
   muda();assert.equal(await an.sincronizar(d),true);assert.deepEqual([d.l.posts,d.l.edits],[1,1],"mudou: edita a mesma");
+  // Com os emojis do servidor carregados, os botões usam os dele; a troca de emoji sozinha não conta como mudança.
+  const {client}=require("../src/discord"),{Collection}=require("discord.js"),nomes=require("../src/bot/emojis").NOMES,ems=new Collection();
+  [nomes.galaxia[0],nomes.jogo[0]].forEach((name,i)=>ems.set(String(i),{id:"10000000000000000"+i,name,animated:i===1,available:true,roles:{cache:new Collection()}}));
+  client.guilds.cache.set("1543646911444291637",{emojis:{cache:ems}});
+  assert.deepEqual(an.mensagem().components[0].toJSON().components.map(b=>b.emoji.name),[nomes.galaxia[0],nomes.jogo[0]]);
+  assert.equal(await an.sincronizar(d),false);client.guilds.cache.clear();
   muda();d.l.msg=null;assert.equal(await an.sincronizar(d),false);assert.equal(d.l.posts,1,"apagaram: não posta de novo");
 });
