@@ -9,6 +9,9 @@ const {EmbedBuilder,ActionRowBuilder,ButtonBuilder,ButtonStyle,AttachmentBuilder
 const store=require("../store");
 const {config}=require("../config");
 const pv=require("../partida-valendo");
+const di=require("../diario");
+
+const BANCA_DIARIO=40000;      // prêmios que a organização separou para o Diário (dono, 31 Dez 2026)
 
 const KEY="anuncio_launcher",BANNER=path.join(__dirname,"..","..","web","images","anuncio-launcher.gif");
 const canal=()=>String(process.env.ANUNCIO_LAUNCHER_CHANNEL_ID??"1588022333459923004").trim();
@@ -22,7 +25,8 @@ function mensagem(){
   const embed=new EmbedBuilder().setColor(0xfacc15).setTitle("Seu X1 agora vale dinheiro")
     .setDescription("Entre na fila do **El Rush**, ache um adversário e jogue valendo. Ganhou, o prêmio cai na sua carteira e você **saca por Pix**.")
     .addFields(
-      {name:`${emoji("jogo")} Como jogar`,value:"**1.** Baixe o launcher e entre com o seu Discord\n**2.** Escolha X1, Duo, Trio ou Squad, de **R$ 2 a R$ 50** por jogador\n**3.** Aperte **JOGAR**. O valor só sai da carteira quando a fila achar a partida"},
+      {name:`${emoji("premio")} Diário: entrada grátis`,value:`Monte seu squad e jogue sem pagar nada. Cada vitória vale **${reais(di.PREMIO_CENTS)}** para o time, e a banca é de **${reais(BANCA_DIARIO)}** em prêmios. Os dias e horários ficam na aba **Diário** do launcher.`},
+      {name:`${emoji("jogo")} Como jogar valendo`,value:"**1.** Baixe o launcher e entre com o seu Discord\n**2.** Escolha X1, Duo, Trio ou Squad, de **R$ 2 a R$ 50** por jogador\n**3.** Aperte **JOGAR**. O valor só sai da carteira quando a fila achar a partida"},
       {name:`${emoji("premio")} Quanto o vencedor recebe no X1`,value:[500,1000,5000].map(c=>`Valendo ${reais(c)}: **${ganha(c)}**`).join("\n")},
       {name:`${emoji("dinheiro")} Como sacar`,value:"A partir de **R$ 5**, por Pix, no seu CPF. No primeiro saque, você só cria uma senha."})
     .setImage("attachment://launcher.gif").setFooter({text:"BLACK HOLE. Partida Valendo é para maiores de 18 anos. Jogue com responsabilidade."});

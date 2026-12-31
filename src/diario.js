@@ -493,5 +493,5 @@ function terminou(gameId,now=relogio.agora()){
   // Partida com time e sem resultado segura o aviso (o mediador esqueceu ou está corrigindo).
   return acabouODia(ps,now)&&ps.every(p=>p.status!=="aberta"||!p.n)&&ps.some(p=>p.status==="finalizada");
 }
-module.exports={terminou,MAX_DIAS,lista,edicaoAtual,definirDias,diaMostrado,exigeAberto,horariosDe,chefe,dono,podeMediar,mediadores,porMediador,tirarMediador,checaMediador,corrigir,cancelarDias,mediar,placar,resultadoFinal,JOGOS,HORAS,VAGAS,POR_SQUAD,PREMIO_CENTS,ABRE_MS,DiarioError,relogio,diaDe,inicioDe,partidasDoDia,partida,fase,squadDe,inscritos,
+module.exports={PREMIO_CENTS,terminou,MAX_DIAS,lista,edicaoAtual,definirDias,diaMostrado,exigeAberto,horariosDe,chefe,dono,podeMediar,mediadores,porMediador,tirarMediador,checaMediador,corrigir,cancelarDias,mediar,placar,resultadoFinal,JOGOS,HORAS,VAGAS,POR_SQUAD,PREMIO_CENTS,ABRE_MS,DiarioError,relogio,diaDe,inicioDe,partidasDoDia,partida,fase,squadDe,inscritos,
   criarSquad,renomear,daGuilda,puxar,sairSquad,remover,inscrever,desinscrever,entramosNaSala,viu,definirSala,lancarVencedor,cancelar,premiosDe,ver,versao};
