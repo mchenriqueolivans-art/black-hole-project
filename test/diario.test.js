@@ -184,7 +184,7 @@ test("resultado final: só quando acabam as salas do dia, na ordem certa, e soma
   dia++;as(12);marca();joga(Array(6).fill([c,b,a]));v=di.ver(a[0],J);assert.equal(v.final.dias.length,1);assert.equal(v.final.dias[0].times[0].nome,"Corvo");
 });
 test("resultado final: empate divide o 1º, falta não conta como jogo e partida sem resultado segura a tela",()=>{
-  limpa();const [a,b,c]=[time("Alfa"),time("Beta"),time("<i>Gama")],l=ps();assert.match(html(a[0],{ver:"final"}),/class="mods"/,"sem partida, não há resultado final");
+  limpa();const [a,b,c]=[time("Alfa"),time("Beta"),time("<i>Gama")],l=ps();assert.match(html(a[0],{ver:"final"}),/class="vid ent"/,"sem partida, não há resultado final");
   di.inscrever(a[0],[l[0].id,l[1].id]);di.inscrever(b[0],[l[0].id,l[1].id]);di.inscrever(c[0],l[1].id);
   as(16,30);lanca(l[0],a);as(17,30);lanca(l[1],b);for(const u of [a[0],b[0],c[0]])for(const p of l)di.viu(u,p.id);
   assert.equal(di.ver(a[0],J).tela,"");as(22,1);const v=di.ver(a[0],J);assert.equal(v.tela,"final","horário sem time inscrito não segura");
@@ -201,12 +201,12 @@ const conta=id=>{community.syncDiscordProfile({id,username:"chefe",global_name:"
 test("dias: sem dia marcado o Diário não abre; dá para se inscrever em qualquer dia marcado",()=>{
   limpa();store.run("DELETE FROM di_dias");const [a]=time("Espera"),h=q=>view.diarioPage(sess(a),di.ver(a,J),q);
   assert.equal(di.ver(a,J).dia,null);assert.throws(()=>di.inscrever(a,ps()[0].id),/não encontrado/);
-  assert.match(h({ver:"modos"}),/ainda vão ser marcados[\s\S]*Em breve/);assert.match(h({ver:"horarios"}),/class="mods"/);
-  const fechada=h({ver:"time"});assert.match(fechada,/class="mods"/,"montar time também fica fechado");assert.equal(fechada.match(/Bloqueado, em breve/g).length,3,"Solo, Duo e Squad");assert.ok(!fechada.includes('class="mod ok"'));
+  assert.match(h({ver:"modos"}),/ainda vão ser marcados[\s\S]*Em breve/);assert.match(h({ver:"horarios"}),/class="vid ent"/);
+  const fechada=h({ver:"time"});assert.match(fechada,/class="vid ent"/,"montar time também fica fechado");assert.equal(fechada.match(/<\/svg>Em breve/g).length,3,"Solo, Duo e Squad");assert.ok(!fechada.includes('class="ent-b"'));
   {const novo=user();let loc="";const f=new URLSearchParams({jogo:J,nome:"Cedo"});rota.post({},"/diario/squad",f,sess(novo),{redirect:(_,l)=>{loc=l;}});assert.match(decodeURIComponent(loc.replace(/\+/g," ")),/erro=O Diário abre quando o mediador/);assert.equal(di.squadDe(novo),null);}
   const vf=di.versao(di.ver(a,J));
   assert.deepEqual(di.definirDias("m",J,[data(3),data(4)]),[data(3),data(4)]);
-  assert.notEqual(di.versao(di.ver(a,J)),vf,"marcou a data: a tela aberta percebe");assert.match(h({ver:"modos"}),/class="mod ok"[^>]*ver=horarios/);assert.match(h({ver:"horarios"}),/di-insc/);const v=di.ver(a,J);assert.equal(v.dia,data(3));assert.equal(v.proxima,di.inicioDe(data(3),1));
+  assert.notEqual(di.versao(di.ver(a,J)),vf,"marcou a data: a tela aberta percebe");assert.match(h({ver:"modos"}),/class="ent-b"[^>]*ver=horarios/);assert.match(h({ver:"horarios"}),/di-insc/);const v=di.ver(a,J);assert.equal(v.dia,data(3));assert.equal(v.proxima,di.inicioDe(data(3),1));
   const p4=di.partidasDoDia(J,data(4))[0];di.inscrever(a,p4.id);assert.match(h({ver:"horarios",dia:data(4)}),new RegExp('aria-current="page">[^<]*'+data(4).slice(8)+"/"));
   assert.equal(di.ver(a,J).tela,"");assert.ok(!/undefined|NaN|\[object/.test(h({ver:"horarios"})+h({ver:"modos"})));
   di.definirDias("m",J,[data(3)]);assert.equal(di.inscritos(p4.id).length,0,"dia desmarcado solta as inscrições");
@@ -258,4 +258,15 @@ test("mediador: sala, pódio, correção devolve o prêmio e a página não queb
   medPost("resultado",{jogo:J,id:p.id,campeao:i("Tres")},CHEFE);assert.equal(bal(ts[2][0]).available,500);assert.equal(bal(ts[1][0]).available,0);
   store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key,status) VALUES(?,500,'x','paid')",ts[2][0]);
   assert.match(medPost("corrigir",{jogo:J,id:p.id},CHEFE),/erro=.*já usou o prêmio/);assert.equal(di.partida(p.id).status,"finalizada");
+});
+test("mediador: sala continua à vista durante a partida e a Pontuação soma os resultados",()=>{
+  limpa();conta(CHEFE);const ts=[time("Alfa"),time("Beta"),time("Gama"),time("Delta")],p=ps()[0],i=t=>di.inscritos(p.id).find(y=>y.nome===t).id,tela=(q="")=>medPag(CHEFE,q).x;
+  for(const t of ts)di.inscrever(t[0],p.id);
+  for(const q of ["","?ver=dias","?ver=placar"])for(const n of ["Partidas e salas","Pontuação","Escolher dias"])assert.ok(tela(q).includes(n));
+  assert.match(tela("?ver=placar"),/Ainda não tem resultado lançado/);
+  as(16,5);assert.match(tela(),/action="\/mediador\/sala"/);assert.match(tela(),/action="\/mediador\/resultado"/);
+  assert.match(medPost("sala",{jogo:J,id:p.id,sala:"5150",senha:"99"},CHEFE),/ok=Sala salva/);assert.equal(di.partida(p.id).sala_id,"5150");
+  medPost("resultado",{jogo:J,id:p.id,campeao:i("Beta"),segundo:i("Alfa"),terceiro:i("Gama")},CHEFE);
+  assert.deepEqual(di.mediar(CHEFE,J).placar.map(t=>[t.pos,t.nome,t.v,t.s,t.t,t.premio]),[[1,"Beta",1,0,0,2000],[2,"Alfa",0,1,0,0],[3,"Gama",0,0,1,0],[4,"Delta",0,0,0,0]]);
+  const x=tela("?ver=placar");assert.ok(x.indexOf("Beta")<x.indexOf("Alfa")&&!/undefined|NaN/.test(x));
 });

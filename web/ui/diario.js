@@ -74,6 +74,7 @@
     pod.addEventListener("click",function(e){var r=e.target;if(r.type!=="radio")return;if(r.dataset.on==="1"){r.checked=false;}
       if(r.checked)r.closest("li").querySelectorAll("input").forEach(function(x){if(x!==r)x.checked=false;});
       pod.querySelectorAll("input[type=radio]").forEach(function(x){x.dataset.on=x.checked?"1":"";});
+      pod.querySelectorAll("li").forEach(function(li){var s=li.querySelector("input:checked"),p=li.querySelector("[data-pts]");p.textContent=!s?p.getAttribute("data-pts-de"):s.name==="campeao"?p.getAttribute("data-pts-de").replace("-","+"):"0";p.dataset.on=!s?"":s.name==="campeao"?"1":"0";});
       var a=quem("campeao"),b=quem("segundo"),c3=quem("terceiro");la.disabled=!a||(c3&&!b);lt.textContent=!a?"Escolha o campeão":c3&&!b?"Falta o 2º lugar":a+" ganha "+pod.getAttribute("data-di-podio");});
     pod.addEventListener("submit",function(e){var b=quem("segundo"),c3=quem("terceiro"),n=pod.querySelectorAll("li").length;
       if(!confirm("Campeão: "+quem("campeao")+", "+pod.getAttribute("data-di-podio")+" na carteira.\n"+(b?"2º lugar: "+b+"\n":"")+(c3?"3º lugar: "+c3+"\n":"")+(n>1&&!b||n>2&&!c3?"Você não marcou "+(b?"o 3º":"o 2º e o 3º")+": esses times vão perder pontos.\n":"")+"\nLançar?"))e.preventDefault();});}
@@ -84,6 +85,7 @@
 
   // Confete dourado na vitória e no resultado final. Brasas leves no fundo; na partida iniciada, faíscas quadradas douradas. Fora de foco (a pessoa foi para o jogo) tudo para, para não pesar.
   var c=el.querySelector("[data-di-brasas]"),x=c.getContext("2d"),B=[],lobby=el.classList.contains("di-lobby"),ouro=el.classList.contains("di-ouro"),vivo=lobby||ouro,cai=ouro||el.classList.contains("di-derrota");
+  if(el.classList.contains("di-modos")){addEventListener("blur",function(){el.classList.add("para");});addEventListener("focus",function(){el.classList.remove("para");});}
   var calmo=matchMedia("(prefers-reduced-motion:reduce)").matches;if(calmo&&!vivo)return;
   var OURO=["#ffe27a","#facc15","#d99a06","#fff6d0"];
   var tam=function(){c.width=c.clientWidth;c.height=c.clientHeight;};addEventListener("resize",tam);tam();

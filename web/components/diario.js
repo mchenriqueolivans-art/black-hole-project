@@ -30,13 +30,21 @@ const semana=d=>["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][new Date(d+"T00:00Z
 const lista=l=>l.length>1?l.slice(0,-1).join(", ")+" e "+l.at(-1):l.join("");
 const avisos=(ok,erro)=>erro?`<p class="aviso err" role="alert" data-di-aviso>${h(ok?ok+" "+erro:erro)}</p>`:ok?`<p class="aviso" role="status" data-di-aviso>${h(ok)}</p>`:"";
 const proxima=v=>`<div class="nx">${v.proxima?"Próxima partida em"+contagem(v.proxima):`Próxima partida<span class="t">Em breve</span>`}</div>`;
-
+/**
+ * Entrada do Diário (dono, 31 Dez 2026: refeita do zero, vidro e premium). A arte do squad ocupa a tela inteira e um
+ * painel de vidro só diz o que é e quando joga. Sem dia marcado pelo mediador não há como entrar.
+ */
 function modos(v){
-  const fx=a=>`<span class="fx">${a.map(n=>`<span>${img(n)}</span>`).join("")}</span>`;
-  const off=(nome,a)=>`<div class="mod off">${fx(a)}<span class="in"><span class="t n">${nome}</span><span class="lk">${cadeado}Bloqueado, em breve</span></span></div>`;
-  return topo(`<div><h1 class="t">Diário</h1><p>${v.dias.length?`${v.dias.length>1?"Dias":"Dia"} ${lista(v.dias.map(d=>`${semana(d)} ${dataBR(d)}`))}, a partir das 16h.`:"Os próximos dias ainda vão ser marcados."}${v.temFinal?` <a class="vf" href="/jogo/${h(v.game)}/diario?ver=final">Ver o resultado final ›</a>`:""}</p></div>`,proxima(v))+`<div class="mods">
-    ${off("Solo",[2])}${off("Duo",[3,5])}
-    ${!v.dia?off("Squad",[1,4,3,5]):`<a class="mod ok" href="/jogo/${h(v.game)}/diario?ver=horarios">${fx([1,4,3,5])}<span class="in li"><span><span class="t n">Squad</span><small>${di.HORAS.length} partidas por dia. ${PREMIO} por vitória. Inscrição grátis.</small></span><span class="t cta">Entrar</span></span></a>`}</div>`;
+  const jogo=`/jogo/${h(v.game)}/diario`,aberto=Boolean(v.dia);
+  const quando=v.dias.length?`${v.dias.length>1?"Dias":"Dia"} ${lista(v.dias.map(d=>`${semana(d)} ${dataBR(d)}`))}, a partir das 16h.`:"Os próximos dias ainda vão ser marcados.";
+  const fato=(n,t)=>`<div><b>${n}</b><span>${t}</span></div>`;
+  const breve=n=>`<li>${n}<span>${cadeado}Em breve</span></li>`;
+  return `<header class="ent-topo"><h1>Diário</h1><ul class="vid ent-modos" aria-label="Modos"><li class="on" aria-current="true">Squad</li>${breve("Duo")}${breve("Solo")}</ul></header>
+    <section class="vid ent" aria-label="Diário Squad">
+      <div class="ent-q"><h2>Squad</h2><p>${quando}</p>${v.temFinal?`<a class="vf" href="${jogo}?ver=final">Ver o resultado final ›</a>`:""}</div>
+      <div class="ent-f">${fato(PREMIO,"por vitória")}${fato(di.HORAS.length,"partidas por dia")}${fato("Grátis","a inscrição")}</div>
+      <div class="ent-a">${aberto?`${v.proxima?`<p>Próxima partida em <b class="nu" data-di-ate="${Number(v.proxima)}">--:--</b></p>`:""}<a class="ent-b" href="${jogo}?ver=horarios">Entrar</a>`:`<span class="ent-l">${cadeado}Em breve</span>`}</div>
+    </section>`;
 }
 
 /**
@@ -180,9 +188,9 @@ function diarioPage(session,v,{ver="",dia="",ok="",erro="",puxar=false}={}){
   if(!v.dia&&(ver==="time"||ver==="horarios"))ver="modos";
   const qual=f?"final":ver==="final"?v.tela||"modos":ver==="horarios"?(cheio?"horarios":"time"):ver==="modos"||ver==="time"?ver:v.tela||"modos";
   const venceu=qual==="resultado"&&v.partida.venceu;
-  const [fundo,corpo]=qual==="final"?["w",final(v,f,dia)]:qual==="modos"?["m",modos(v)]:qual==="time"?["t",espera(session,v,{puxar})]:qual==="horarios"?["m",inscricao(session,v,dia)]:qual==="sala"?["s",sala(session,v)]
+  const [fundo,corpo]=qual==="final"?["w",final(v,f,dia)]:qual==="modos"?["v",modos(v)]:qual==="time"?["t",espera(session,v,{puxar})]:qual==="horarios"?["m",inscricao(session,v,dia)]:qual==="sala"?["s",sala(session,v)]
     :qual==="valendo"?["t",valendo(v)]:[v.partida.venceu?"w":"t",resultado(session,v)];
-  const arte={t:"heroi-el-rush",m:"jogo-el-rush-banner",s:"jogo-el-rush-banner",w:"gloria-trofeu"}[fundo];
+  const arte={v:"jogo-el-rush-banner",t:"heroi-el-rush",m:"jogo-el-rush-banner",s:"jogo-el-rush-banner",w:"gloria-trofeu"}[fundo];
   const derrota=qual==="resultado"&&!v.partida.venceu;
   return c.page({title:"Diário",description:"Diário do El Rush: partidas de squad todo dia",bare:true,motion:false,styles:["diario.css"],scripts:["ui/diario.js"],
     body:`<section class="di di-${qual}${qual==="valendo"||derrota?" di-lobby":""}${derrota?" di-derrota":""}${venceu||qual==="final"?" di-ouro":""}${venceu?" di-vitoria":""}" data-di data-di-estado="/jogo/${h(v.game)}/diario/estado" data-di-v="${di.versao(v)}" data-di-tela="${h(v.tela)}" data-di-agora="${v.agora}">

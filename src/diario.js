@@ -341,7 +341,7 @@ function mediar(userId,gameId,{dia="",pid=0}={}){
   const seg=soma(hoje,-((new Date(hoje+"T00:00Z").getUTCDay()+6)%7)),usados=new Set(store.all("SELECT dia FROM di_dias WHERE game_id=?",String(gameId)).map(x=>x.dia));
   const calendario=Array.from({length:35},(_,n)=>{const d=soma(seg,n),x=e.ativa&&dias.find(y=>y.dia===d);
     return {dia:d,hoje:d===hoje,marcado:Boolean(x),preso:Boolean(x&&x.preso),n:x?x.n:0,livre:x?!x.preso:d>=hoje&&!usados.has(d)&&(d>hoje||now<inicioDe(d,HORAS.length))};});
-  return {game:String(gameId),agora:now,chefe:chefe(userId),ativa:e.ativa,dias,dia:D&&D.dia,partida:P||null,times,joga:Boolean(P&&!chefe(userId)&&minhaInscricao(P.id,userId)),calendario};
+  return {game:String(gameId),agora:now,chefe:chefe(userId),ativa:e.ativa,dias,dia:D&&D.dia,partida:P||null,times,joga:Boolean(P&&!chefe(userId)&&minhaInscricao(P.id,userId)),calendario,placar:e.dias.length?placar(gameId,e.dias,userId).times:[]};
 }
 /** Prêmios do Diário, para referrals.balance(). */
 const premiosDe=discordId=>sum("SELECT COALESCE(SUM(amount_cents),0) v FROM di_premios WHERE discord_id=?",String(discordId));
