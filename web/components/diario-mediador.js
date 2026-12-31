@@ -22,6 +22,9 @@ function abas(v,qual){
   return `<nav class="abs" aria-label="Painel do mediador">${v.dias.length?a(base(v),"Partidas e salas",qual==="partidas",pede)+a(base(v)+"?ver=placar","Pontuação",qual==="placar"):""}${a(base(v)+"?ver=dias","Escolher dias",qual==="dias")}</nav>`;
 }
 
+const AVISO="As partidas que faltam são canceladas e os times saem da inscrição. Resultado já lançado continua valendo.";
+/** Dias marcados que ainda têm partida para cancelar. */
+const futuros=v=>v.dias.filter(d=>d.dia>=v.hoje&&d.ps.some(p=>p.status==="aberta")).map(d=>d.dia);
 /** Calendário: marca os dias; quem já rodou fica preso. */
 function dias(session,v){
   const m=v.calendario.filter(d=>d.marcado).length,porDia=di.HORAS.length*di.PREMIO_CENTS;
@@ -33,7 +36,8 @@ function dias(session,v){
       <p>Marque os dias no calendário. As inscrições abrem na hora, e os dias marcados juntos somam no Resultado Final.</p>
       <dl><div><dt>Dias</dt><dd class="t nu" data-soma="dias">${m}</dd></div><div><dt>Partidas</dt><dd class="t nu" data-soma="partidas">${m*di.HORAS.length}</dd></div><div><dt>Prêmios</dt><dd class="t nu" data-soma="premio">${reais(m*porDia)}</dd></div></dl>
       <p class="hr">Horários de cada dia: ${di.HORAS.map(x=>x.slice(0,2)+"h").join(", ")}.</p>
-      <button class="go" type="submit" disabled><b class="t">Salvar dias</b><span>${v.ativa?"Mude a marcação para salvar":"Marque pelo menos um dia"}</span></button>${v.dias.length?`<a class="sec" href="${base(v)}"><b class="t">Cuidar das partidas</b></a>`:""}</div></form>`;
+      <button class="go" type="submit" disabled><b class="t">Salvar dias</b><span>${v.ativa?"Mude a marcação para salvar":"Marque pelo menos um dia"}</span></button>${v.dias.length?`<a class="sec" href="${base(v)}"><b class="t">Cuidar das partidas</b></a>`:""}${futuros(v).length?`<button class="dsl" type="submit" form="di-desliga">${futuros(v).length>1?"Desligar o Diário":"Cancelar o dia"}</button>`:""}</div></form>
+    ${futuros(v).length?`<form id="di-desliga" method="post" action="/mediador/cancelar-dia" data-di-confirma="${futuros(v).length>1?`Cancelar os ${futuros(v).length} dias marcados?`:`Cancelar o dia ${dataBR(futuros(v)[0])}?`} ${AVISO}">${campos(session,v)}</form>`:""}`;
 }
 
 /** A partida escolhida, em dois passos sempre à vista: 1 a sala, 2 o resultado com os pontos. Depois, o resumo. */
@@ -65,7 +69,8 @@ function partida(session,v){
 
 function partidas(session,v){
   const D=v.dias.find(d=>d.dia===v.dia);
-  const dias=v.dias.length>1?`<nav class="dsm" aria-label="Dias">${v.dias.map(d=>{const n=d.ps.filter(p=>p.pede).length;return `<a href="${base(v)}?dia=${d.dia}"${d.dia===v.dia?' aria-current="page"':""}>${semana(d.dia)} ${dataBR(d.dia)}${n?`<i>${n}</i>`:""}</a>`;}).join("")}</nav>`:"";
+  const nav=v.dias.length>1?`<nav class="dsm" aria-label="Dias">${v.dias.map(d=>{const n=d.ps.filter(p=>p.pede).length;return `<a href="${base(v)}?dia=${d.dia}"${d.dia===v.dia?' aria-current="page"':""}>${semana(d.dia)} ${dataBR(d.dia)}${n?`<i>${n}</i>`:""}</a>`;}).join("")}</nav>`:"<span></span>";
+  const dias=`<div class="dst">${nav}${futuros(v).includes(v.dia)?`<form method="post" action="/mediador/cancelar-dia" data-di-confirma="Cancelar o dia ${dataBR(v.dia)} inteiro? ${AVISO}">${campos(session,v)}<input type="hidden" name="dia" value="${v.dia}"><button class="dsl" type="submit">Cancelar o dia ${dataBR(v.dia)}</button></form>`:""}</div>`;
   return `<div class="mdw">${dias}<div class="md2"><nav class="mps" aria-label="Partidas de ${semana(v.dia)} ${dataBR(v.dia)}">${D.ps.map(p=>{const [k,t]=ESTADO(p,v.agora);return `<a href="${base(v)}?dia=${v.dia}&p=${p.id}"${p.id===v.partida.id?' aria-current="page"':""}><b class="t nu">${p.hora}</b><span><em class="${k}">${t}</em><small>${p.n} de ${di.VAGAS} times</small></span></a>`;}).join("")}</nav>
     <section class="mpt">${partida(session,v)}</section></div></div>`;
 }

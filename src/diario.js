@@ -59,8 +59,8 @@ const MAX_DIAS=7,DIA_MS=86400000;
 const soma=(dia,n)=>new Date(Date.parse(dia+"T00:00Z")+n*DIA_MS).toISOString().slice(0,10);
 /** Partidas do dia com fase e quantos times. */
 const lista=(gameId,dia,now=relogio.agora())=>partidasDoDia(gameId,dia).map(p=>({...p,hora:HORAS[p.numero-1],inicio:inicioDe(p.dia,p.numero),fase:fase(p,now),n:inscritos(p.id).length}));
-/** Acabou o dia: todas as partidas já começaram e nenhuma que teve time espera resultado. */
-const acabouODia=(ps,now)=>ps.every(p=>now>=p.inicio&&(p.fase==="encerrada"||!p.n));
+/** Acabou o dia: nenhuma partida ainda vai acontecer nem espera resultado. Cancelada conta como acabada, mesmo antes da hora. */
+const acabouODia=(ps,now)=>ps.every(p=>p.status!=="aberta"||(now>=p.inicio&&(p.fase==="encerrada"||!p.n)));
 /** A última edição marcada: {n, dias, ativa}. Sem nenhuma, dias vazio. */
 function edicaoAtual(gameId,now=relogio.agora()){
   const n=sum("SELECT MAX(edicao) v FROM di_dias WHERE game_id=?",String(gameId)),hoje=diaDe(now);
@@ -78,14 +78,23 @@ function diaMostrado(gameId,now=relogio.agora()){
 }
 /** Diário fechado (dono, 30 Dez 2026: "só liberar quando o mediador criar a data"): sem dia marcado ninguém monta time. */
 const exigeAberto=gameId=>{if(!diaMostrado(gameId))fail("O Diário abre quando o mediador marcar o próximo dia.",409);};
-/** Dia que já passou ou já rodou (sala aberta com time dentro, resultado lançado): não sai mais da edição. */
-const travado=(gameId,dia,now=relogio.agora())=>dia<diaDe(now)||(dia===diaDe(now)&&lista(gameId,dia,now).some(p=>p.status!=="aberta"||(p.n&&now>=p.inicio-ABRE_MS)));
+/** Dia que já passou ou já rodou (sala aberta com time dentro, resultado lançado): não sai mais da edição. Partida cancelada não prende o dia. */
+const travado=(gameId,dia,now=relogio.agora())=>dia<diaDe(now)||(dia===diaDe(now)&&lista(gameId,dia,now).some(p=>p.status==="finalizada"||(p.status==="aberta"&&p.n&&now>=p.inicio-ABRE_MS)));
+/** Tira o dia da edição: solta as inscrições e deixa as partidas limpas, para o dia poder ser marcado de novo. */
+function soltaDia(gameId,d){
+  store.run("UPDATE di_inscricoes SET saiu_em=CURRENT_TIMESTAMP WHERE saiu_em IS NULL AND partida_id IN (SELECT id FROM di_partidas WHERE game_id=? AND dia=?)",String(gameId),d);
+  store.run("UPDATE di_partidas SET status='aberta',sala_id=NULL,senha=NULL,decidido_por=NULL,finalizada_em=NULL WHERE game_id=? AND dia=? AND status<>'finalizada'",String(gameId),d);
+  store.run("DELETE FROM di_dias WHERE game_id=? AND dia=?",String(gameId),d);
+}
+/** Dia de hoje em diante com todas as partidas canceladas: é como se não estivesse marcado (dá para marcar de novo). */
+const soCancelado=(gameId,d,now=relogio.agora())=>d>=diaDe(now)&&partidasDoDia(gameId,d).every(p=>p.status==="cancelada");
 /** Marca os dias da edição atual (ou abre outra, se a última acabou). Dia desmarcado perde as inscrições. */
 function definirDias(actor,gameId,escolha){
   checaJogo(gameId);
   const now=relogio.agora(),hoje=diaDe(now),novos=[...new Set((Array.isArray(escolha)?escolha:[escolha]).map(String).filter(Boolean))];
   if(novos.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d+"T00:00Z"))||soma(d,0)!==d))fail("Dia inválido.");
   return store.tx(()=>{
+    for(const x of edicaoAtual(gameId,now).dias)if(soCancelado(gameId,x,now))soltaDia(gameId,x);
     const e=edicaoAtual(gameId,now),antes=e.ativa?e.dias:[],n=e.ativa?e.n:e.n+1,presos=antes.filter(d=>travado(gameId,d,now));
     const dias=[...new Set([...presos,...novos])].sort();
     if(dias.length>MAX_DIAS)fail(`Marque no máximo ${MAX_DIAS} dias.`);
@@ -96,10 +105,7 @@ function definirDias(actor,gameId,escolha){
       if(d===hoje&&now>=inicioDe(d,HORAS.length))fail("Hoje não dá mais tempo. Escolha outro dia.",409);
       store.run("INSERT INTO di_dias(game_id,dia,edicao,escolhido_por) VALUES(?,?,?,?)",String(gameId),d,n,String(actor));
     }
-    for(const d of antes)if(!dias.includes(d)){
-      store.run("UPDATE di_inscricoes SET saiu_em=CURRENT_TIMESTAMP WHERE saiu_em IS NULL AND partida_id IN (SELECT id FROM di_partidas WHERE game_id=? AND dia=?)",String(gameId),d);
-      store.run("DELETE FROM di_dias WHERE game_id=? AND dia=?",String(gameId),d);
-    }
+    for(const d of antes)if(!dias.includes(d))soltaDia(gameId,d);
     store.audit("diario.dias",n,String(actor),dias.join(","));
     return dias;
   });
@@ -301,12 +307,36 @@ function lancarVencedor(actor,partidaId,inscricaoId,{segundo,terceiro}={}){
     return partida(p.id);
   });
 }
-function cancelar(actor,partidaId){
-  const p=partida(partidaId);
-  if(!p)fail("Partida não encontrada.",404);
-  if(p.status!=="aberta")fail("Essa partida já foi encerrada.",409);
+const anula=(actor,p)=>{
   store.run("UPDATE di_partidas SET status='cancelada',decidido_por=?,finalizada_em=CURRENT_TIMESTAMP WHERE id=?",String(actor),p.id);
   store.audit("diario.cancelada",p.id,String(actor),"");
+};
+/** Cancela uma partida. Se era a última do dia e nenhuma teve resultado, o dia desliga sozinho (dono, 31 Dez 2026). Devolve true nesse caso. */
+function cancelar(actor,partidaId){
+  return store.tx(()=>{
+    const p=partida(partidaId);
+    if(!p)fail("Partida não encontrada.",404);
+    if(p.status!=="aberta")fail("Essa partida já foi encerrada.",409);
+    anula(actor,p);
+    if(p.dia<diaDe()||!marcado(p.game_id,p.dia)||partidasDoDia(p.game_id,p.dia).some(x=>x.status!=="cancelada"))return false;
+    soltaDia(p.game_id,p.dia);store.audit("diario.dia.desligado",null,String(actor),p.dia);
+    return true;
+  });
+}
+/** Botão de desligar: um dia, ou todos os marcados de hoje em diante (sem dia). Resultado já lançado fica valendo; o resto é cancelado. */
+function cancelarDias(actor,gameId,dia=""){
+  checaJogo(gameId);
+  return store.tx(()=>{
+    const e=edicaoAtual(gameId),hoje=diaDe(),dias=e.dias.filter(d=>d>=hoje&&(!dia||d===String(dia)));
+    if(!dias.length)fail("Não tem Diário marcado para cancelar.",409);
+    for(const d of dias){
+      const ps=partidasDoDia(gameId,d);
+      for(const p of ps)if(p.status==="aberta"){checaMediador(actor,p.id);anula(actor,p);}
+      if(!ps.some(p=>p.status==="finalizada"))soltaDia(gameId,d);
+      store.audit("diario.dia.desligado",null,String(actor),d);
+    }
+    return dias;
+  });
 }
 /** Lançou errado: a partida volta a esperar resultado. O prêmio sai da carteira, se ninguém já gastou. */
 function corrigir(actor,partidaId){
@@ -332,16 +362,16 @@ function pede(p,now){
 function mediar(userId,gameId,{dia="",pid=0}={}){
   checaJogo(gameId);checaMediador(userId);
   const now=relogio.agora(),hoje=diaDe(now),e=edicaoAtual(gameId,now);
-  const dias=e.dias.map(d=>{const ps=lista(gameId,d,now).map(p=>({...p,pede:pede(p,now)}));return {dia:d,preso:e.ativa&&travado(gameId,d,now),n:ps.reduce((n,p)=>n+p.n,0),ps};});
+  const dias=e.dias.filter(d=>!soCancelado(gameId,d,now)).map(d=>{const ps=lista(gameId,d,now).map(p=>({...p,pede:pede(p,now)}));return {dia:d,preso:e.ativa&&travado(gameId,d,now),n:ps.reduce((n,p)=>n+p.n,0),ps};});
   const D=dias.find(d=>d.dia===dia)||dias.find(d=>d.ps.some(p=>p.id===Number(pid)))||dias.find(d=>d.ps.some(p=>p.pede))||dias.find(d=>d.dia>=hoje)||dias.at(-1)||null;
   const P=D&&(D.ps.find(p=>p.id===Number(pid))||D.ps.find(p=>p.pede)||D.ps.find(p=>p.fase!=="encerrada")||D.ps[0]);
   const times=P?inscritos(P.id).map(i=>{const js=jogadores(i.id);return {id:i.id,nome:i.nome,naSala:Boolean(i.na_sala_em),lugar:i.id===P.vencedor_id?1:i.id===P.segundo_id?2:i.id===P.terceiro_id?3:0,
     guilda:guildaDoTime(js.map(j=>j.discord_id),(js.find(j=>j.capitao)||{}).discord_id||"",gameId),jogadores:js.map(j=>pessoa(j.discord_id,gameId).name)};}):[];
   // Calendário: cinco semanas, a partir da segunda-feira desta.
-  const seg=soma(hoje,-((new Date(hoje+"T00:00Z").getUTCDay()+6)%7)),usados=new Set(store.all("SELECT dia FROM di_dias WHERE game_id=?",String(gameId)).map(x=>x.dia));
+  const seg=soma(hoje,-((new Date(hoje+"T00:00Z").getUTCDay()+6)%7)),usados=new Set(store.all("SELECT dia FROM di_dias WHERE game_id=?",String(gameId)).map(x=>x.dia).filter(d=>!soCancelado(gameId,d,now)));
   const calendario=Array.from({length:35},(_,n)=>{const d=soma(seg,n),x=e.ativa&&dias.find(y=>y.dia===d);
     return {dia:d,hoje:d===hoje,marcado:Boolean(x),preso:Boolean(x&&x.preso),n:x?x.n:0,livre:x?!x.preso:d>=hoje&&!usados.has(d)&&(d>hoje||now<inicioDe(d,HORAS.length))};});
-  return {game:String(gameId),agora:now,chefe:chefe(userId),ativa:e.ativa,dias,dia:D&&D.dia,partida:P||null,times,joga:Boolean(P&&!chefe(userId)&&minhaInscricao(P.id,userId)),calendario,placar:e.dias.length?placar(gameId,e.dias,userId).times:[]};
+  return {game:String(gameId),agora:now,hoje,chefe:chefe(userId),ativa:e.ativa,dias,dia:D&&D.dia,partida:P||null,times,joga:Boolean(P&&!chefe(userId)&&minhaInscricao(P.id,userId)),calendario,placar:e.dias.length?placar(gameId,e.dias,userId).times:[]};
 }
 /** Prêmios do Diário, para referrals.balance(). */
 const premiosDe=discordId=>sum("SELECT COALESCE(SUM(amount_cents),0) v FROM di_premios WHERE discord_id=?",String(discordId));
@@ -459,5 +489,5 @@ function terminou(gameId,now=relogio.agora()){
   // Partida com time e sem resultado segura o aviso (o mediador esqueceu ou está corrigindo).
   return acabouODia(ps,now)&&ps.every(p=>p.status!=="aberta"||!p.n)&&ps.some(p=>p.status==="finalizada");
 }
-module.exports={terminou,MAX_DIAS,lista,edicaoAtual,definirDias,diaMostrado,exigeAberto,horariosDe,chefe,dono,podeMediar,mediadores,porMediador,tirarMediador,checaMediador,corrigir,mediar,placar,resultadoFinal,JOGOS,HORAS,VAGAS,POR_SQUAD,PREMIO_CENTS,ABRE_MS,DiarioError,relogio,diaDe,inicioDe,partidasDoDia,partida,fase,squadDe,inscritos,
+module.exports={terminou,MAX_DIAS,lista,edicaoAtual,definirDias,diaMostrado,exigeAberto,horariosDe,chefe,dono,podeMediar,mediadores,porMediador,tirarMediador,checaMediador,corrigir,cancelarDias,mediar,placar,resultadoFinal,JOGOS,HORAS,VAGAS,POR_SQUAD,PREMIO_CENTS,ABRE_MS,DiarioError,relogio,diaDe,inicioDe,partidasDoDia,partida,fase,squadDe,inscritos,
   criarSquad,renomear,daGuilda,puxar,sairSquad,remover,inscrever,desinscrever,entramosNaSala,viu,definirSala,lancarVencedor,cancelar,premiosDe,ver,versao};

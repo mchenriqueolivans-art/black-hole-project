@@ -5,14 +5,14 @@
  *   GET  /jogo/:jogo/diario/estado     versão da tela, para ela se atualizar sozinha
  *   POST /diario/squad (cria ou troca o nome) | squad/puxar | squad/sair | squad/remover | inscrever | sair |  na-sala | visto
  *   GET  /jogo/:jogo/mediador          painel do mediador, no site e fora do launcher (?ver=dias | placar, ?dia, ?p)
- *   POST /mediador/ dias | sala | resultado | cancelar | corrigir (quem é mediador: só o dono, em /admin/mediadores)
+ *   POST /mediador/ dias | sala | resultado | cancelar | cancelar-dia (dia, ou todos sem dia) | corrigir (quem é mediador: só o dono, em /admin/mediadores)
  */
 const di=require("../diario");
 const view=require("../../web/components/diario");
 const med=require("../../web/components/diario-mediador");
 
 const GET_RE=/^\/jogo\/([a-z0-9-]{2,30})\/diario(\/estado)?$/,MED_RE=/^\/jogo\/([a-z0-9-]{2,30})\/mediador(\/estado)?$/;
-const POSTS=new Set(["squad","squad/puxar","squad/sair","squad/remover","inscrever","sair","na-sala","visto"].map(x=>"/diario/"+x).concat(["dias","sala","resultado","cancelar","corrigir"].map(x=>"/mediador/"+x)));
+const POSTS=new Set(["squad","squad/puxar","squad/sair","squad/remover","inscrever","sair","na-sala","visto"].map(x=>"/diario/"+x).concat(["dias","sala","resultado","cancelar","cancelar-dia","corrigir"].map(x=>"/mediador/"+x)));
 const isPath=path=>GET_RE.test(path)||MED_RE.test(path)||POSTS.has(path);
 const msg=error=>{
   if(error&&error.expose)return String(error.message);
@@ -44,14 +44,15 @@ function get(res,path,u,session,{send,json,errorPage,redirect}){
 function postMediador(res,path,form,session,redirect){
   const me=session.userId,id=Number(form.get("id")),jogo=di.JOGOS.has(String(form.get("jogo")))?String(form.get("jogo")):"el-rush",rota=path.slice("/mediador/".length);
   const vai=o=>{const q=new URLSearchParams(Object.entries(o).filter(([,x])=>x));redirect(res,`/jogo/${jogo}/mediador${String(q)?"?"+q:""}`);return true;};
-  const ver=rota==="dias"?"dias":"",onde=ver?{ver}:{p:id||""};
+  const ver=rota==="dias"||rota==="cancelar-dia"?"dias":"",onde=ver?{ver}:{p:id||""};
   if(semPainel(session)){redirect(res,"/admin/login?next="+encodeURIComponent(`/jogo/${jogo}/mediador`));return true;}
   try{
     di.checaMediador(me,ver?null:id);
     if(rota==="dias"){const d=di.definirDias(me,jogo,form.getAll("dia"));return vai(d.length?{ok:"Dias salvos e inscrições abertas. Aqui você cuida das partidas."}:{ver,ok:"Nenhum dia marcado. O Diário fica fechado."});}
     if(rota==="sala"){di.definirSala(me,id,form.get("sala"),form.get("senha"));return vai({...onde,ok:"Sala salva. Os times veem 10 minutos antes."});}
     if(rota==="resultado"){di.lancarVencedor(me,id,form.get("campeao"),{segundo:form.get("segundo"),terceiro:form.get("terceiro")});return vai({...onde,ok:"Resultado lançado e prêmio pago."});}
-    if(rota==="cancelar"){di.cancelar(me,id);return vai({...onde,ok:"Partida cancelada."});}
+    if(rota==="cancelar")return vai(di.cancelar(me,id)?{ver:"dias",ok:"Era a última partida: o dia foi desligado."}:{...onde,ok:"Partida cancelada."});
+    if(rota==="cancelar-dia"){const dia=String(form.get("dia")||""),d=di.cancelarDias(me,jogo,dia);return vai({ver,ok:dia||d.length===1?"Dia cancelado.":"Diário desligado. Todos os dias foram cancelados."});}
     if(rota==="corrigir"){di.corrigir(me,id);return vai({...onde,ok:"Pode lançar de novo."});}
   }catch(error){return vai({...onde,erro:msg(error)});}
   return false;

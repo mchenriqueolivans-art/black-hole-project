@@ -270,3 +270,29 @@ test("mediador: sala continua à vista durante a partida e a Pontuação soma os
   assert.deepEqual(di.mediar(CHEFE,J).placar.map(t=>[t.pos,t.nome,t.v,t.s,t.t,t.premio]),[[1,"Beta",1,0,0,2000],[2,"Alfa",0,1,0,0],[3,"Gama",0,0,1,0],[4,"Delta",0,0,0,0]]);
   const x=tela("?ver=placar");assert.ok(x.indexOf("Beta")<x.indexOf("Alfa")&&!/undefined|NaN/.test(x));
 });
+test("mediador: cancelar todos os horários desliga o dia, e o botão cancela o dia ou tudo",()=>{
+  limpa();conta(CHEFE);const t=time("Alfa"),tela=(q="")=>medPag(CHEFE,q).x;
+  di.inscrever(t[0],ps().map(p=>p.id));
+  assert.match(tela("?ver=dias"),/form="di-desliga">Cancelar o dia</);assert.match(tela(),/Cancelar o dia \d/);
+  // Uma cancelada não prende o dia: dá para desmarcar.
+  medPost("cancelar",{jogo:J,id:ps()[0].id},CHEFE);assert.equal(di.mediar(CHEFE,J).calendario.find(d=>d.hoje).livre,true);
+  for(const p of ps().slice(1,5))assert.match(medPost("cancelar",{jogo:J,id:p.id},CHEFE),/ok=Partida cancelada/);
+  assert.match(medPost("cancelar",{jogo:J,id:ps()[5].id},CHEFE),/ver=dias.*o dia foi desligado/);
+  assert.equal(di.diaMostrado(J),null);assert.equal(di.mediar(CHEFE,J).dias.some(d=>d.dia===data()),false);
+  // Marcado de novo, o dia volta limpo.
+  marca(3);assert.ok(ps().every(p=>p.status==="aberta"&&!p.sala_id&&!di.inscritos(p.id).length));
+  // Estado antigo do site: as seis canceladas e o dia ainda marcado. Aparece livre no calendário.
+  store.run("UPDATE di_partidas SET status='cancelada' WHERE dia=?",data());assert.match(tela("?ver=dias"),/Desligar o Diário/);
+  {const c=di.mediar(CHEFE,J).calendario.find(d=>d.hoje);assert.deepEqual([c.marcado,c.livre],[false,true]);}
+  marca(3);assert.ok(ps().every(p=>p.status==="aberta"),"marcou de novo");
+  assert.match(medPost("cancelar-dia",{jogo:J,dia:data(1)},CHEFE),/ok=Dia cancelado/);assert.deepEqual(di.edicaoAtual(J).dias,[data(),data(2)]);
+  assert.match(medPost("cancelar-dia",{jogo:J},CHEFE),/ok=Diário desligado/);assert.equal(di.diaMostrado(J),null);
+  assert.match(medPost("cancelar-dia",{jogo:J},CHEFE),/erro=Não tem Diário marcado/);assert.match(medPost("cancelar-dia",{jogo:J},user()),/erro=Só o mediador/);
+});
+test("mediador: cancelar o dia no meio mantém o resultado e o prêmio já lançados",()=>{
+  limpa();conta(CHEFE);const t=time("Alfa"),p=ps()[0];di.inscrever(t[0],ps().slice(0,3).map(x=>x.id));
+  as(16,20);di.lancarVencedor(CHEFE,p.id,di.inscritos(p.id)[0].id);
+  medPost("cancelar-dia",{jogo:J,dia:data()},CHEFE);
+  assert.equal(bal(t[0]).available,500);assert.equal(ps()[0].status,"finalizada");assert.ok(ps().slice(1).every(x=>x.status==="cancelada"));
+  assert.equal(di.diaMostrado(J),null);assert.equal(di.terminou(J),true);assert.ok(!medPag(CHEFE,"?ver=dias").x.includes("di-desliga"));
+});
