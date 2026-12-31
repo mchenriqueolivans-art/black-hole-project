@@ -2,6 +2,9 @@
 (function(){
   "use strict";
   var root=document.querySelector(".lg[data-guild]");var meta=document.querySelector('meta[name="bh-csrf"]');
+  // Mesma escolha de animações da Partida Valendo; sem escolha, segue o aparelho.
+  var quer=null;try{quer=localStorage.getItem("bh-pv-mov");}catch(e){}
+  document.documentElement.setAttribute("data-mov",(quer==null?!(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches):quer==="1")?"on":"off");
   if(!root||!meta||!window.fetch)return;
   var csrf=meta.getAttribute("content"),url="/api/social/conversa/g"+root.getAttribute("data-guild");
   var list=root.querySelector("[data-msgs]"),form=root.querySelector("[data-form]"),input=root.querySelector("[data-input]"),send=root.querySelector("[data-send]");
@@ -29,9 +32,9 @@
         row.appendChild(b);list.appendChild(row);
       });
       if(hint&&list.querySelector(".lg-msg"))hint.remove();
-      else if(hint)hint.textContent="Nenhuma mensagem ainda. Mande a primeira!";
+      else if(hint)hint.querySelector("[data-hint]").textContent="Nenhuma mensagem ainda. Mande a primeira!";
       if(near||(r.messages||[]).length)list.scrollTop=list.scrollHeight;
-    }).catch(function(e){var hint=list.querySelector(".lg-hint");if(hint)hint.textContent=e.message;})
+    }).catch(function(e){var hint=list.querySelector(".lg-hint");if(hint)hint.querySelector("[data-hint]").textContent=e.message;})
       .then(function(){busy=false;if(again){again=false;load();}});
   }
   form.addEventListener("submit",function(ev){

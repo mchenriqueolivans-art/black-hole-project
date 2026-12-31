@@ -1,66 +1,90 @@
-/* Aba GUILDA do launcher (dono, 15 Dez 2026): tela cheia, só guilda + chat. */
-html:has(.lg-full),html:has(.lg-full) body.bh{height:100%;overflow:hidden;background:#06030b}
-html:has(.lg-full) body.bh>main{height:100%}
+/* Aba GUILDA do launcher: tela cheia, só guilda + chat. Vidro, animado e limpo (dono, 31 Dez 2026).
+   O launcher põe 40px de respiro no body (botões GUILDAS / MINHA GUILDA): a tela ocupa o que sobra, sem cortar embaixo. */
+html:has(.lg-full),html:has(.lg-full) body.bh{height:100%;overflow:hidden;background:#0b0618}
+html:has(.lg-full) body.bh{box-sizing:border-box;display:flex;flex-direction:column}
+html:has(.lg-full) body.bh>main{flex:1;min-height:0;width:100%}
 html:has(.lg-full) .bh-skip{display:none}
-.lg-full{height:100vh;display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;box-sizing:border-box;color:#e9e3f7}
-.lg-side{display:flex;flex-direction:column;gap:14px;min-height:0;border:1px solid #22163a;border-radius:16px;padding:18px;background:linear-gradient(180deg,#140b25,#0b0714)}
-.lg-id{display:flex;gap:14px;align-items:center}
-.lg-logo{width:64px;height:64px;flex:none;border-radius:16px;overflow:hidden;display:grid;place-items:center;background:#22163a;border:1px solid #6b2cf566;box-shadow:0 0 24px #8b4dff44}
-.lg-logo img{width:100%;height:100%;object-fit:cover}
-.lg-logo b{color:#c9a8ff;font-weight:900}
-.lg-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;color:#c9a8ff;border:1px solid #6b2cf566;border-radius:6px;padding:1px 6px}
-body.bh .lg .lg-id h1{font-family:inherit;margin:4px 0 2px;font-size:22px;line-height:1.1;font-weight:900;color:#fff}
-.lg-game{font-size:13px;color:#9d92b6}
-.lg-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
-.lg-stats div{background:#0d0817;border:1px solid #20162f;border-radius:10px;padding:8px 10px}
-.lg-stats dt{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d7298}
-.lg-stats dd{margin:2px 0 0;font-weight:800;color:#fff}
-.lg-stats .lg-on{color:#2be07f}
-.lg-tabs{display:flex;flex-direction:column;gap:6px}
-.lg-tab{display:grid;grid-template-columns:28px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:7px 10px;border-radius:10px;border:1px solid #20162f;color:#d8cdee;text-decoration:none}
-.lg-tab img{grid-row:span 2;width:28px;height:28px;border-radius:8px;object-fit:cover}
-.lg-tab small{color:#7d7298;font-size:11px}
-.lg-tab.is-on{border-color:#8b4dff;background:#8b4dff22}
-body.bh .lg h2.lg-h{margin:4px 0 0;font-family:inherit;line-height:1.2;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7d7298}
-.lg-members{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:4px}
-.lg-members li{position:relative;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px}
-.lg-members li:hover{background:#ffffff08}
-.lg-members span b{display:block;font-size:13.5px;color:#fff}
-.lg-members span small{font-size:11.5px;color:#8c80a8}
-.lg-dot{position:absolute;left:34px;top:32px;width:10px;height:10px;border-radius:50%;background:#4a4160;border:2px solid #0b0714}
+.lg-full{position:relative;height:100%;display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:16px;box-sizing:border-box;color:#e9e3f7}
+/* luz que passeia atrás do vidro */
+.lg-luz{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.lg-luz i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;background:radial-gradient(closest-side,rgba(124,58,237,.5),transparent);left:-22vmax;top:-26vmax;animation:lg-passeia 24s ease-in-out infinite alternate}
+.lg-luz i+i{left:auto;top:auto;right:-20vmax;bottom:-30vmax;background:radial-gradient(closest-side,rgba(192,80,255,.3),transparent);animation-duration:31s;animation-direction:alternate-reverse}
+@keyframes lg-passeia{to{transform:translate(16vmax,12vmax) scale(1.15)}}
+@keyframes lg-entra{from{opacity:0;transform:translateY(12px)}}
+@keyframes lg-pulsa{70%,to{box-shadow:0 0 0 7px rgba(43,224,127,0)}}
+.lg-side,.lg-chat{position:relative;z-index:1;min-height:0;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.12);border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.035) 45%);-webkit-backdrop-filter:blur(26px) saturate(1.3);backdrop-filter:blur(26px) saturate(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 60px rgba(0,0,0,.4);animation:lg-entra .5s cubic-bezier(.2,.8,.2,1) both}
+.lg-chat{overflow:hidden;animation-delay:.08s}
+.lg-side{gap:12px;padding:20px 16px 16px}
+.lg-id{display:flex;gap:14px;align-items:center;padding:0 4px 8px}
+.lg-id-t{min-width:0}
+.lg-logo,.lg-tab-logo{flex:none;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16)}
+.lg-logo{width:60px;height:60px;border-radius:18px;box-shadow:0 8px 28px rgba(139,77,255,.35)}
+.lg-logo img,.lg-tab-logo img{width:100%;height:100%;object-fit:cover}
+.lg-logo b,.lg-tab-logo b{color:#e2d2ff;font-weight:900}
+.lg-tab-logo b{font-size:10px}
+/* o launcher aumenta todo h1 com !important: aqui o nome da guilda fica do tamanho certo, em até 2 linhas */
+html body.bh .lg .lg-id h1{font-family:inherit;margin:0 0 3px;font-size:18px!important;line-height:1.2;font-weight:800;font-stretch:normal;font-variation-settings:normal;letter-spacing:0;text-wrap:balance;color:#fff;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.lg-game{display:block;font-size:12.5px;line-height:1.45;color:#b9aed0}
+body.bh .lg h2.lg-h{display:flex;justify-content:space-between;margin:4px 4px 0;font-family:inherit;line-height:1.2;font-size:12.5px;font-weight:700;font-stretch:normal;font-variation-settings:normal;letter-spacing:0;text-transform:none;color:#b9aed0}
+.lg-members{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:2px}
+.lg-members,.lg-msgs,.lg-tabs{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+.lg-members li{display:flex;align-items:center;gap:11px;padding:7px 8px;border-radius:12px;transition:background .2s;animation:lg-entra .45s .16s cubic-bezier(.2,.8,.2,1) both}
+.lg-members li:nth-child(2){animation-delay:.21s}.lg-members li:nth-child(3){animation-delay:.26s}.lg-members li:nth-child(4){animation-delay:.31s}.lg-members li:nth-child(n+5){animation-delay:.36s}
+.lg-members li:hover{background:rgba(255,255,255,.07)}
+.lg-members li[data-on="0"] .lg-av{opacity:.5}
+.lg-foto{position:relative;flex:none}
+.lg-quem{min-width:0}
+.lg-quem b,.lg-quem small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-quem b{font-size:13.5px;color:#fff}
+.lg-quem small{font-size:11.5px;color:#a89cc2}
+.lg-dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#5b5270;border:2px solid #1a1129}
 .lg-dot[data-on="1"]{background:#2be07f}
-.lg-av{width:34px;height:34px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#2a1748;color:#c9a8ff;font-weight:800}
+.lg-av{width:36px;height:36px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:rgba(167,139,250,.22);color:#e2d2ff;font-weight:800}
 .lg-av img{width:100%;height:100%;object-fit:cover}
-.lg-manage{font-size:13px;color:#c9a8ff;text-decoration:none}
-.lg-manage:hover{color:#fff}
-.lg-chat{display:flex;flex-direction:column;min-height:0;border:1px solid #22163a;border-radius:16px;background:#0b0714;overflow:hidden}
-.lg-chat-head{display:flex;align-items:baseline;gap:12px;padding:16px 20px;border-bottom:1px solid #1b1229;background:linear-gradient(90deg,#1a0e30,#0b0714)}
-.lg-chat-head b{font-size:18px;color:#fff}
-.lg-chat-head span{font-size:13px;color:#9d92b6}
-.lg-msgs{flex:1;min-height:0;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
-.lg-hint{margin:auto;text-align:center;color:#7d7298}
-.lg-msg{display:flex;gap:10px;align-items:flex-end;max-width:78%}
+.lg-tabs{display:flex;flex-direction:column;gap:2px;max-height:168px;overflow:auto;flex:none}
+.lg-tab{display:flex;align-items:center;gap:11px;padding:7px 8px;border-radius:12px;color:#fff;text-decoration:none;transition:background .2s}
+.lg-tab:hover{background:rgba(255,255,255,.08)}
+.lg-tab-logo{width:36px;height:36px;border-radius:11px}
+.lg-tab-t{min-width:0}
+.lg-tab-t b,.lg-tab-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-tab-t b{font-size:13.5px}
+.lg-tab-t small{font-size:11.5px;color:#a89cc2}
+.lg-manage{flex:none;display:block;padding:11px;border-radius:13px;text-align:center;font-size:13.5px;font-weight:700;color:#fff;text-decoration:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);transition:background .2s}
+.lg-manage:hover{background:rgba(255,255,255,.15)}
+.lg-tab:focus-visible,.lg-manage:focus-visible,.lg-form button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lg-chat-head{flex:none;display:flex;align-items:center;gap:14px;padding:18px 22px;border-bottom:1px solid rgba(255,255,255,.08)}
+.lg-chat-head b{font-size:17px;color:#fff}
+.lg-chat-head small{margin-left:auto;font-size:12px;color:#a89cc2}
+.lg-on{display:flex;align-items:center;gap:8px;font-size:13px;color:#cfc5e2}
+.lg-on i{width:8px;height:8px;border-radius:50%;background:#2be07f;box-shadow:0 0 0 0 rgba(43,224,127,.6);animation:lg-pulsa 2.4s ease-out infinite}
+.lg-msgs{flex:1;min-height:0;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:10px}
+.lg-hint{margin:auto;display:grid;justify-items:center;gap:12px;text-align:center;color:#cbbfe2}
+.lg-hint svg{box-sizing:content-box;padding:18px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.lg-hint p{margin:0;font-size:14.5px}
+.lg-msg{display:flex;gap:10px;align-items:flex-end;max-width:min(78%,640px);animation:lg-entra .3s ease-out both}
+.lg-msg:first-child{margin-top:auto}
 .lg-msg.is-mine{align-self:flex-end;flex-direction:row-reverse}
-.lg-bub{background:#1a1030;border:1px solid #2a1c45;border-radius:14px 14px 14px 4px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
-.lg-msg.is-mine .lg-bub{background:#6b2cf5;border-color:#8b4dff;border-radius:14px 14px 4px 14px}
-.lg-bub b{font-size:12px;color:#c9a8ff}
+.lg-bub{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.1);border-radius:16px 16px 16px 5px;padding:9px 13px;display:flex;flex-direction:column;gap:2px}
+.lg-msg.is-mine .lg-bub{background:rgba(124,58,237,.72);border-color:rgba(196,165,255,.4);border-radius:16px 16px 5px 16px}
+.lg-bub b{font-size:12px;color:#d9c6ff}
 .lg-bub span{font-size:14px;line-height:1.45;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
-.lg-bub small{align-self:flex-end;font-size:10.5px;color:#ffffff88}
-.lg-removed{font-style:italic;color:#9d92b6!important}
-.lg-form{display:flex;gap:10px;padding:14px 20px;border-top:1px solid #1b1229}
-.lg-form input{flex:1;background:#120a20;border:1px solid #2a1c45;border-radius:12px;padding:12px 14px;color:#fff;font:inherit;font-size:14px;outline:none}
-.lg-form input:focus{border-color:#8b4dff;box-shadow:0 0 0 3px #8b4dff33}
-.lg-form button{border:0;border-radius:12px;padding:0 22px;background:#8b4dff;color:#fff;font-weight:800;cursor:pointer}
-.lg-form button:hover{background:#a070ff}
+.lg-bub small{align-self:flex-end;font-size:10.5px;color:rgba(255,255,255,.65)}
+.lg-removed{font-style:italic;color:#b9aed0!important}
+.lg-form{flex:none;position:relative;margin:0 18px 18px}
+.lg-form input{width:100%;box-sizing:border-box;height:54px;padding:0 66px 0 20px;border-radius:17px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);color:#fff;font:inherit;font-size:14.5px;outline:none;transition:border-color .2s,background .2s}
+.lg-form input::placeholder{color:#a89cc2}
+.lg-form input:focus{border-color:rgba(190,155,255,.75);background:rgba(255,255,255,.1)}
+.lg-form button{position:absolute;right:7px;top:7px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;border-radius:12px;background:#7c3aed;color:#fff;cursor:pointer;transition:background .2s,transform .2s}
+.lg-form button:hover{background:#9457ff;transform:scale(1.05)}
 .lg-form button:disabled{opacity:.6}
-.lg-ttl{margin:0;padding:0 20px 10px;font-size:11px;color:#6c6285}
+:root[data-mov="off"] .lg *{animation:none!important}
 .lg-empty{display:grid;place-items:center;grid-template-columns:1fr}
 .lg-empty-card{max-width:460px;text-align:center;border:1px solid #22163a;border-radius:18px;padding:32px;background:linear-gradient(180deg,#140b25,#0b0714)}
 .lg-eyebrow{font-size:11px;letter-spacing:.14em;color:#c9a8ff}
 .lg-empty-card h1{margin:10px 0;color:#fff;font-size:24px}
 .lg-empty-card p{color:#9d92b6;margin:0 0 18px}
 .lg-btn{display:inline-block;background:#8b4dff;color:#fff;font-weight:800;border-radius:12px;padding:12px 20px;text-decoration:none}
-@media(max-width:760px){.lg{grid-template-columns:1fr;grid-template-rows:auto 1fr}.lg-members{max-height:140px}}
+@media(max-width:760px){.lg-full{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.lg-members{max-height:140px}.lg-chat-head small{display:none}}
 /* Entrada da aba: CRIAR GUILDA / MINHA GUILDA + Entrar com convite */
 .lgh{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 40%,#2a1450 0%,#0b0714 55%,#06030b 100%)}
 .lgh-in{width:min(860px,100%);display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
@@ -82,7 +106,6 @@ body.bh .lgh .lgh-title{margin:0 0 6px;font-size:40px;line-height:1;color:#fff}
 .lgh-list small{color:#8c80a8;font-weight:400}
 .lgh-join{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:18px;border-radius:16px;background:#facc15;color:#1a1200;font-weight:900;font-size:17px;transition:filter .15s,transform .15s}
 .lgh-join:hover{filter:brightness(1.08);transform:translateY(-2px)}
-.lg-side .lg-manage+.lg-manage{margin-top:-6px}
 @media(max-width:700px){.lgh-grid{grid-template-columns:1fr}}
 
 /* Chat como aba da página da guilda */
