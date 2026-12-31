@@ -25,7 +25,7 @@
       root.setAttribute("data-state", "live");
       if (label) label.textContent = "Começou";
       // Estava contando e zerou agora: recarrega para mostrar o campeonato em andamento.
-      if (ticking) window.setTimeout(function () { window.location.reload(); }, 1200);
+      if (ticking) window.setTimeout(function () { document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax"; window.location.reload(); }, 1200);
       return true;
     }
     var total = Math.floor(diff / 1000);

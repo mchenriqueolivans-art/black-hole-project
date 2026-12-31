@@ -56,6 +56,9 @@ function navLinks({compact=false}={}){
   // olhinho "Ver como público" dentro da própria página) e "Minhas guildas", que abre os
   // cards dos jogos em que a pessoa tem guilda. Sem uma linha por guilda no menu.
   const guildsOn=path==="/minhas-guildas",affOn=path==="/afiliados";
+  // Mediador do Diário (dono, 30 Dez 2026): painel no site, fora do launcher. Só aparece para quem pode mediar.
+  let medLink="";
+  try{if(require("../../src/diario").podeMediar(session.userId))medLink=link("Mediador do Diário","/jogo/el-rush/mediador",path==="/jogo/el-rush/mediador","bh-mi i-trophy");}catch{}
   const affLink=link("Afiliados","/afiliados",affOn,"bh-mi i-aff");
   // Anti-cheat dos campeonatos (dono, 2026-12-01): "Hidra AC" no menu é SÓ da organização e abre o
   // painel. O jogador chega em /hidra pelo endereço que o próprio app mostra.
@@ -77,21 +80,21 @@ function navLinks({compact=false}={}){
   // Layout 3 "Carteira com rótulo" (dono, 2026-12-06): ícone de carteira, "Carteira" pequeno em cima do saldo e o olho.
   const WALLET_ICO='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></svg>';
   const wallet=`<button type="button" class="bh-wallet-pill bh-wallet-top" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span class="bh-wt-ic">${WALLET_ICO}</span><span class="bh-wt-txt"><small>Carteira</small><span data-wallet-pill>R$ •••••</span></span><span class="bh-wallet-pill-eye" aria-hidden="true"></span></button>`;
-  // Elo do jogador no topo do menu (dono, 2026-12-04, layout 1): foto, nome, elo e a barrinha em %.
+  // Rank do jogador no topo do menu (dono, 2026-12-04, layout 1; regra nova em 30 Dez 2026, src/rank.js): foto, nome, rank e a barrinha.
   let eloCard="";
   try{
-    const e=require("../../src/referrals").playerElo(session.userId);
+    const e=require("../../src/rank").de(session.userId);
     eloCard=`<div class="bh-elo bh-elo--${e.key}">
       <div class="bh-elo-top">${session.avatar?`<img src="${h(session.avatar)}" alt="" width="40" height="40" referrerpolicy="no-referrer">`:""}
-        <span class="bh-elo-who"><span class="bh-elo-line"><b>${h(session.username||"Jogador")}</b>${lv?`<span class="bh-elo-nv">Nv ${lv.nivel}</span>`:""}</span><span class="bh-elo-name"><svg viewBox="0 0 100 116" width="12" height="14" aria-hidden="true" focusable="false"><path d="M50 4 L92 22 V60 C92 86 72 104 50 112 C28 104 8 86 8 60 V22 Z"/></svg>${h(e.name)}</span>${lv?`<span class="bh-elo-xp">${lv.proximo?`Faltam ${Number(lv.falta).toLocaleString("pt-BR")} XP para o Nv ${lv.proximo}`:`${Number(lv.xp).toLocaleString("pt-BR")} XP · passe completo`}</span>`:""}</span></div>
-      <progress class="bh-elo-bar" max="100" value="${e.pct}" aria-label="Progresso do elo ${h(e.name)}">${e.pct}%</progress>
-      <span class="bh-elo-foot"><span>${e.next?`${e.pct}%`:"Elo máximo"}</span>${e.next?`<b>${h(e.next)}</b>`:""}</span></div>`;
+        <span class="bh-elo-who"><span class="bh-elo-line"><b>${h(session.username||"Jogador")}</b>${lv?`<span class="bh-elo-nv">Nv ${lv.nivel}</span>`:""}</span><span class="bh-elo-name"><img src="${assetUrl(e.icone)}" alt="" width="26" height="26">${h(e.name)}</span>${lv?`<span class="bh-elo-xp">${lv.proximo?`Faltam ${Number(lv.falta).toLocaleString("pt-BR")} XP para o Nv ${lv.proximo}`:`${Number(lv.xp).toLocaleString("pt-BR")} XP · passe completo`}</span>`:""}</span></div>
+      <progress class="bh-elo-bar" max="100" value="${e.pct}" aria-label="Progresso do rank ${h(e.name)}">${e.pct}%</progress>
+      <span class="bh-elo-foot"><span>${h(e.next?e.texto:`Rank máximo · ${e.texto}`)}</span>${e.next?`<b>${h(e.next)}</b>`:""}</span></div>`;
   }catch(error){eloCard="";}
   // Celular (dono, 30 Dez 2026): a carteira já está no topo; as abas só entram no menu das telas que não têm a barra de baixo.
-  if(compact)return (temBarra()?"":items)+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+missoesLink+guildLink+affLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  if(compact)return (temBarra()?"":items)+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+missoesLink+guildLink+affLink+medLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
   // Dono (2026-12-03): carteira visível no menu do topo, à direita de "Meu perfil".
   return items+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${missoesLink}${guildLink}${affLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
+    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${missoesLink}${guildLink}${affLink}${medLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
 }
 // Celular (dono, 30 Dez 2026: "o menu está muito escondido"): a carteira fica à vista no topo, ao lado do botão do menu.
 function topoCarteira(){
@@ -129,7 +132,7 @@ function footer(cls=""){
   // Sem botão de reduzir animações: decisão do dono (2026-11-19), o site anima sempre.
   return `<footer class="bh-footer${cls}"><div class="bh-wrap">
     <span>© ${new Date().getFullYear()} ${h(config.subtitle||config.brand)}</span>
-    <span>VOID CUP</span></div></footer>`;
+    <span>VOID CUP</span><button type="button" class="bh-som" data-bh-som hidden>Desligar sons</button></div></footer>`;
 }
 const script=file=>`<script defer src="${assetUrl(file)}"></script>`;
 const moduleScript=file=>`<script type="module" src="${assetUrl(file)}"></script>`;
@@ -166,6 +169,8 @@ function seoHead(description,seo){
     +(img?meta("og:image",img)+meta("og:image:width",String(seo.image.w||""))+meta("og:image:height",String(seo.image.h||""))+meta("og:image:alt",seo.image.alt||""):"")
     +meta("twitter:card",img?"summary_large_image":"summary","name")+ld;
 }
+/** Rank de quem está vendo: o ui/elo.js compara com o último visto e comemora a subida. */
+function eloMeta(viewer){try{return `<meta name="bh-elo" content="${require("../../src/rank").de(viewer.userId).level}">`;}catch{return "";}}
 function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={},brand=null,bare=false,rodape=true}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
@@ -175,7 +180,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   // primeira pintura). carteira.css fica no <head> porque a pílula da carteira já vem no cabeçalho.
   const lateStyles=viewer&&viewer.csrf?["social.css"]:[];
   if(viewer&&viewer.csrf){styles=[...styles,"carteira.css"];scripts=[...scripts.filter(x=>x!=="ui/chat.js"),"ui/convites.js","ui/carteira.js",...(semBalao?[]:["ui/chat.js"])];}
-  const csrfMeta=viewer&&viewer.csrf?`<meta name="bh-csrf" content="${h(viewer.csrf)}"><meta name="bh-me" content="${h(viewer.userId)}">`:"";
+  const csrfMeta=viewer&&viewer.csrf?`<meta name="bh-csrf" content="${h(viewer.csrf)}"><meta name="bh-me" content="${h(viewer.userId)}">${eloMeta(viewer)}`:"";
   // GSAP + ScrollTrigger só servem às revelações [data-reveal]/[data-reveal-group]; o Lenis (rolagem suave) vai sempre.
   const needsReveal=reveal===undefined?/\bdata-reveal/.test(String(body)):Boolean(reveal);
   const libs=motion?[...(needsReveal?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js"]:[]),"vendor/lenis.min.js","motion/core.js"]:[];
@@ -187,7 +192,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
 ${bare?"":top==null?header(brand):top}<main id="conteudo">${body}</main>${bare?"":(rodape?footer(top==null&&temBarra()?" so-pc":""):"")+(top==null?barra():"")}
-${lateStyles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${[...libs,"ui/interactions.js","ui/adianta.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
+${lateStyles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${[...libs,"ui/interactions.js","ui/adianta.js","ui/sons.js",...(viewer&&viewer.csrf?["ui/elo.js"]:[]),...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
 }
 /**
  * Hero com o buraco negro 3D ao fundo. Sem WebGL vira o fundo estático do CSS.

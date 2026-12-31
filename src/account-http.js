@@ -199,7 +199,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     queueMicrotask(()=>Promise.resolve().then(()=>refreshAnnouncement(tournamentId))
       .catch(error=>console.warn("[site registration announcement]",String(error?.message||"Erro").slice(0,160))));
   };
-  const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE]);
+  // Só ação da pessoa segura a sessão de painel aberta (dono, 30 Dez 2026): envio ou abrir página. Busca em segundo plano
+  // (chat, convites, salas, avisos) não conta; recarga automática também não: a tela marca com o cookie bh_auto antes de recarregar.
+  const usoDaPessoa=req=>{
+    if(req.method!=="GET"&&req.method!=="HEAD")return true;
+    if(cookies(req).bh_auto)return false;
+    const q=req.headers||{},modo=q["sec-fetch-mode"],alvo=q["sec-fetch-dest"];
+    return modo?modo==="navigate"&&(!alvo||alvo==="document"):/text\/html/i.test(String(q.accept||""));
+  };
+  const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE],{uso:usoDaPessoa(req)});
   const invalid=(res,message)=>errorPage(res,403,message);
   // Para onde ir depois do login. returnTo já chega validado como caminho interno.
   // Quem não é da organização nunca é devolvido para dentro de /admin.
@@ -486,7 +494,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||require("./routes/valendo").isPath(path)||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||require("./routes/valendo").isPath(path)||require("./routes/diario").isPath(path)||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo-padrao","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -558,6 +566,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(await require("./routes/criar").get(res,path,u,session,{send,errorPage}))return true;
       // Partida Valendo do El Rush (dono, 20 Dez 2026).
       if(await require("./routes/valendo").get(res,path,u,session,{send,errorPage}))return true;
+      // Diário do El Rush (dono, 30 Dez 2026).
+      if(require("./routes/diario").get(res,path,u,session,{send,json:require("./http-kit").json,errorPage,redirect}))return true;
       // Taxa do CRIAR com Pix (dono, 19 Dez 2026): o launcher abre esta página no navegador; o POST sai daqui.
       if(path==="/loja/pix-criar") {
         const C=require("./criar-campeonato");
@@ -630,6 +640,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     try {
       if(require("./routes/criar").isCriarPath(path)){await require("./routes/criar").post(res,path,form,session,{send,redirect,payHandoff:(url,where)=>payHandoff(send,res,url,where)});return true;}
       if(require("./routes/valendo").isPath(path)){if(await require("./routes/valendo").post(res,path,form,session,{redirect,payHandoff:(url,where)=>payHandoff(send,res,url,where)}))return true;}
+      if(require("./routes/diario").isPath(path)){if(require("./routes/diario").post(res,path,form,session,{redirect}))return true;}
       const guildId=Number(form.get("guild_id")||form.get("id"));
       if(path==="/inscricao/confirmar") {
         const result=await siteRegistration.enroll(session,form);

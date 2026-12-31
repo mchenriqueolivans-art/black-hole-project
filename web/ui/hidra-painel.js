@@ -44,6 +44,7 @@
   if(!wall){
     setInterval(function(){
       if(busy||document.hidden||holding())return;
+      document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax"; // recarga automática não conta como uso do painel
       window.location.reload();
     },10000);
     return;

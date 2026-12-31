@@ -82,7 +82,6 @@ async function post(res,path,form,session,{redirect,payHandoff}){
       if(out.simulated){const now=pv.partida(p.id);redirect(res,(now&&now.status==="pagando"?"/jogo/"+now.game_id+"/valendo":back(p.id))+q("Pix confirmado (teste)."));return true;}
       payHandoff(out.url,"pagamento com Pix");return true;
     }
-    if(path==="/valendo/sair"&&form.get("depois")==="criar"){pv.sair(me,id);redirect(res,hub+"?modo=sala&abrir=criar&ok="+encodeURIComponent("Você saiu da partida. O que você pagou voltou para a carteira. Agora é só criar a sala."));return true;}
     if(path==="/valendo/sair"){const p=pv.sair(me,id);redirect(res,(p.origem==="sala"?hub+"?modo=sala&":p.status==="cancelada"?back(p.id)+"?":hub+"?")+"ok="+encodeURIComponent("Você saiu da partida. O que você pagou voltou para a carteira."));return true;}
     if(path==="/valendo/resultado"){const p=pv.reportar(me,id,form.get("vencedor"),form.get("prova"));
       redirect(res,back(p.id)+q(p.status==="finalizada"?"Resultado confirmado. O prêmio já caiu na carteira de quem ganhou.":p.status==="disputa"?"Os capitães discordaram. A staff vai decidir.":"Resultado enviado. Esperando o outro capitão."));return true;}

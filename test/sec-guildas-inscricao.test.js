@@ -183,6 +183,29 @@ test("painel: 30 minutos desde o último uso, renovando enquanto mexe (2026-12-0
   assert.equal(late.isAdmin,false);assert.equal(late.adminExpired,true);
 });
 
+test("painel: só envio ou abrir página conta como uso; o que a página faz sozinha não (30 Dez 2026)",()=>{
+  const org=user(),s=community.newSession(org,true);
+  const {createAccountRoutes}=require("../src/account-http");
+  const rotas=createAccountRoutes({send(){},redirect(){},errorPage(){},readBody(){},cookie(){},cookies:r=>({winnerscup_session:s.token,...(r.auto?{bh_auto:"1"}:{})})});
+  const exp=()=>store.row("SELECT admin_expires_at e FROM account_sessions WHERE discord_id=?",org).e;
+  const renova=req=>{store.run("UPDATE account_sessions SET admin_expires_at=? WHERE discord_id=?",Date.now()+10*60000,org);
+    assert.equal(rotas.getSession({headers:{},...req}).isAdmin,true);return exp()>Date.now()+29*60000;};
+  const abre={"sec-fetch-mode":"navigate","sec-fetch-dest":"document"},busca={"sec-fetch-mode":"cors","sec-fetch-dest":"empty"};
+  for(const url of ["/api/social/resumo","/api/convites","/api/salas/1","/jogo/el-rush/mediador/estado","/conta/avisos.json","/admin/hidra"])
+    assert.equal(renova({method:"GET",url,headers:busca}),false,"busca sozinha: "+url);
+  assert.equal(renova({method:"GET",url:"/conta/avisos.json"}),false,"launcher, sem cabeçalho de navegador");
+  assert.equal(renova({method:"GET",url:"/admin",headers:abre,auto:true}),false,"recarga automática");
+  assert.equal(renova({method:"GET",url:"/x",headers:{"sec-fetch-mode":"navigate","sec-fetch-dest":"iframe"}}),false,"quadro dentro da página");
+  assert.equal(renova({method:"GET",url:"/admin",headers:abre}),true,"abrir página");
+  assert.equal(renova({method:"GET",url:"/admin",headers:{accept:"text/html,*/*"}}),true,"navegador antigo");
+  assert.equal(renova({method:"POST",url:"/api/social/mensagens/1",headers:busca,auto:true}),true,"envio");
+});
+test("painel: toda recarga por tempo avisa que é automática",()=>{
+  const fs=require("node:fs"),path=require("node:path"),web=path.join(__dirname,"..","web");
+  for(const f of ["ui/diario.js","ui/sala-org.js","ui/hidra-controle-vivo.js","ui/hidra-painel.js","ui/valendo.js","tournament-countdown.js"])
+    assert.match(fs.readFileSync(path.join(web,f),"utf8"),/bh_auto=1;path=\/;max-age=2/,f);
+});
+
 test("(h) vínculo aprovado não põe a mesma conta em duas equipes do campeonato; guilda não vai para jogo legado",()=>{
   const capA=user(),capB=user(),x=user();
   const t=openTournament("valorant",3);

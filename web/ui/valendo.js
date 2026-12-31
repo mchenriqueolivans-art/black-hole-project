@@ -313,6 +313,7 @@
   var esperando=function(){return /^(procurando|pagando|aberta):/.test(estadoDe(document));};
   function atualiza(){
     if(enviando||(document.hidden&&!esperando())||!document.querySelector("[data-pv-auto]")){agenda();return;}
+    document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax"; // atualização automática não conta como uso do painel
     busca(location.href).then(function(r){
       if(!r.ultima||enviando||!r.ok)return;
       var u=new URL(r.url);

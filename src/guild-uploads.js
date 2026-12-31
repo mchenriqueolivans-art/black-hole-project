@@ -303,4 +303,4 @@ function serveGuildLogo(req,res,pathname,options={}){
   return serveImageFile(req,res,file,MAX_IMAGE_BYTES,baseHeaders,missing);
 }
 const _uploadInFlight=()=>inFlight;
-module.exports={MAX_IMAGE_BYTES,readImageForm,readGuildForm,imageInfo,saveGuildLogo,removeGuildLogo,serveGuildLogo,serveImageFile,forgetValidated,_uploadInFlight};
+module.exports={localPath,MAX_IMAGE_BYTES,readImageForm,readGuildForm,imageInfo,saveGuildLogo,removeGuildLogo,serveGuildLogo,serveImageFile,forgetValidated,_uploadInFlight};

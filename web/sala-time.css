@@ -21,7 +21,7 @@ body:has(.bh-sala.is-tl){background:#050403}
 .bh-sala.is-tl .bh-sala-main,.bh-sala.is-tl.has-side .bh-sala-main,.bh-sala.is-tl.has-rail .bh-sala-main{flex:1;display:flex;flex-direction:column;min-height:0;padding:0}
 
 /* ---------- topo ---------- */
-.bh-tl-top{position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:14px}
+.bh-tl-top{position:relative;z-index:6;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:start;gap:14px}
 .bh-tl-left{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
 .bh-tl-right{display:flex;justify-content:flex-end;align-items:center;gap:10px}
 .bh-tl-me{display:flex;align-items:center;gap:9px;max-width:100%;padding:5px 12px 5px 5px;background:rgba(10,8,6,.8);border:1px solid rgba(255,255,255,.22);color:#fff;font:inherit;text-align:left;cursor:pointer}

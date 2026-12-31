@@ -1,0 +1,28 @@
+/* Subida de elo (web/ui/elo.js). O movimento vem do JavaScript; aqui fica só o lugar de cada peça. */
+@font-face{font-family:"BH Elo";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:block}
+.bh-subiu{position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:clamp(44px,8vh,84px);overflow:hidden;cursor:pointer;color:#fff;font-family:Archivo,sans-serif;background:radial-gradient(circle at 50% 42%,rgba(var(--elo),.2),transparent 46%),rgba(6,4,10,.94)}
+.bh-subiu .sb-c{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.bh-subiu .sb-p{position:relative;z-index:1;width:clamp(150px,24vh,210px);aspect-ratio:1}
+.bh-subiu .sb-i{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain}
+.bh-subiu .sb-i:last-child{filter:drop-shadow(0 0 30px rgba(var(--elo),.6))}
+.bh-subiu .sb-o{position:absolute;inset:0;border:5px solid rgb(var(--elo));border-radius:50%;opacity:0}
+.bh-subiu .sb-t{position:relative;z-index:1;text-align:center}
+.bh-subiu p{max-width:none;margin:0 auto 6px;text-align:center;font-size:20px;font-weight:700;color:#fff}
+.bh-subiu h2{margin:0;font:italic 900 clamp(64px,13vh,132px)/.95 "BH Elo",sans-serif;letter-spacing:normal;text-transform:uppercase;white-space:nowrap;color:rgb(var(--elo));text-shadow:0 0 46px rgba(var(--elo),.55)}
+.bh-subiu h2 span{display:inline-block}
+.bh-subiu .sb-l{position:absolute;inset:0;z-index:2;background:#fff;opacity:0;pointer-events:none}
+.bh-subiu .sb-x{position:absolute;z-index:3;left:50%;bottom:4vh;translate:-50% 0;padding:10px 18px;border:0;background:none;color:#ffffffc7;font:700 16px Archivo,sans-serif;cursor:pointer}
+.bh-subiu .sb-x:hover{color:#fff}.bh-subiu .sb-x:focus-visible{outline:2px solid #fff}
+@media(max-width:600px){.bh-subiu h2{font-size:clamp(44px,17vw,80px)}}
+/* Rank com filme próprio: o filme cobre a tela sem cortar o emblema; o que sobra some no preto. O nome anda junto com ele. */
+.bh-subiu.sb-filme{background:#000}
+.sb-filme .sb-v{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(178vh,min(100vw,190vh));aspect-ratio:16/9;z-index:1}
+.sb-filme video{display:block;width:100%;height:100%;object-fit:cover}
+.sb-filme .sb-c{z-index:2}
+.sb-filme .sb-t{position:absolute;z-index:3;left:0;right:0;top:75.5%}
+.bh-subiu .sb-ver{translate:-50% -110%;text-decoration:underline;text-underline-offset:4px}
+.sb-filme p{margin:0 auto;font-size:clamp(15px,2.4vh,22px)}
+.sb-filme h2{font-size:clamp(48px,14vh,150px);line-height:.92}
+.sb-filme .sb-x{bottom:1.6vh}
+@media(min-aspect-ratio:17/9){.sb-filme video{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}}
+@media(max-aspect-ratio:4/5){.sb-filme .sb-v{width:225vw;top:44%}.sb-filme video{-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 84%,transparent)}.sb-filme .sb-t{top:79%}.sb-filme h2{font-size:clamp(48px,19vw,110px)}.sb-filme .sb-x{bottom:5vh}}

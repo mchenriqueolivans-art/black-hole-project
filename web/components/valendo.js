@@ -187,7 +187,6 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
       ?`<form method="post" action="/valendo/pagar">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button class="bh-lob-play" type="submit"${saldo<vw.valor?" disabled":""}><span>Pagar ${h(reais(vw.valor))}</span><small>Tempo para pagar <b data-pv-clock="${Number(vw.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b></small></button></form>
         <form method="post" action="/valendo/pix">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button class="bh-lob-box is-btn" type="submit"><small>Ou pague com</small><b>Pix</b></button></form>`
       :`<div class="bh-lob-play is-wait is-paid"><span>Pago ✓</span><small>Esperando os outros · <b data-pv-clock="${Number(vw.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b></small></div>`;
-    bar+=`<form method="post" action="/valendo/sair" class="bh-lob-quit">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button type="submit">Desistir (cancela para todos)</button></form>`;
   }else{
     const N=Number(n),nome=pv.NOME_FILA[N];
     const podeChamar=!sq||capMonta;
@@ -339,10 +338,8 @@ function salasTela(session,gameId,{saldo,filtro,v,sq=null,ativa=null}){
       <div class="bh-cs-pay"><button class="bh-salas-criar is-in" type="button" data-pv-confirma-ok="pv-fila"><b>Sair da fila e criar sala</b></button>
         <form method="dialog"><button class="bh-sala-act">Continuar na fila</button></form></div>`,{lock:false,cls:" is-mini"}):""}
     ${ativa?dlgSala("pv-ativa","Você já está numa partida",`<p class="bh-lob-dlg-sub">${ativa.eu&&ativa.eu.pago?`Você já pagou ${h(reais(ativa.valor))} na partida que a fila achou.`:"A fila achou uma partida para você e ela está esperando o pagamento."}
-        Para criar uma sala, saia dela: a partida é cancelada e todos recebem de volta.</p>
-      <div class="bh-cs-pay"><form method="post" action="/valendo/sair">${csrf(session)}<input type="hidden" name="id" value="${ativa.id}"><input type="hidden" name="jogo" value="${h(gameId)}"><input type="hidden" name="depois" value="criar">
-          <button class="bh-salas-criar is-in" type="submit"><b>Sair da partida e criar sala</b><small>Devolve para todos</small></button></form>
-        <a class="bh-sala-act is-link" href="/jogo/${h(gameId)}/valendo">Voltar para a partida</a></div>`,{lock:false,cls:" is-mini"}):""}`;
+        Termine essa partida antes de criar uma sala.</p>
+      <div class="bh-cs-pay"><a class="bh-sala-act is-link" href="/jogo/${h(gameId)}/valendo">Voltar para a partida</a></div>`,{lock:false,cls:" is-mini"}):""}`;
 }
 
 /* ---------------- a sala (dono, 20 Dez 2026: no jeito da sala personalizada do jogo) ----------------
@@ -407,7 +404,7 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
     <div class="bh-sala-actions">
       ${aberta&&eu&&(!pat||eu.capitao)?`<button type="button" class="bh-sala-act" data-pv-open="pv-amigos" aria-haspopup="dialog">Convidar amigos</button>`:""}
       ${aberta&&v.dono?`<button type="button" class="bh-sala-act" data-pv-open="pv-editar" aria-haspopup="dialog">Editar sala</button>`:""}
-      ${eu&&(aberta||v.status==="pagando")?`<form method="post" action="/valendo/sair">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><button class="bh-sala-act is-danger" type="submit">${v.status==="pagando"?"Desistir (cancela para todos)":pat&&eu.capitao&&v.lados[eu.lado-1].jogadores.length>1?"Sair com o time":"Sair da sala"}</button></form>`:""}
+      ${eu&&aberta?`<form method="post" action="/valendo/sair">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><button class="bh-sala-act is-danger" type="submit">${pat&&eu.capitao&&v.lados[eu.lado-1].jogadores.length>1?"Sair com o time":"Sair da sala"}</button></form>`:""}
       ${v.souEspectador?`<form method="post" action="/valendo/assistir/sair">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><button class="bh-sala-act is-danger" type="submit">Deixar de assistir</button></form>`:""}
     </div></aside>`;
   // Botão grande da direita: JOGAR do dono, pagar (fila), informar resultado, ou o estado da partida.

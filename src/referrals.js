@@ -6,8 +6,8 @@
  * Como funciona:
  * - Cada conta tem um código de convite (link /c/CODIGO). Quem cria a conta NOVA por esse
  *   link fica ligada a quem convidou (user_accounts.referred_by).
- * - Dois níveis, os dois Bronze → Ferro → Ouro → Diamante:
- *   · JOGADOR: sobe pelos campeonatos homologados que jogou (PLAYER_STEPS).
+ * - Dois níveis, os dois em degraus (Início, 1º, 2º e 3º). Não é o rank do jogador (src/rank.js), que é de graça:
+ *   · JOGADOR: sobe pelo gasto em inscrições pagas (PLAYER_STEPS).
  *   · AFILIADO: sobe pelos convidados ATIVOS, quem já jogou ao menos 1 campeonato
  *     homologado (AFFILIATE_STEPS). Conta criada só para inflar o número não vale.
  * - Quando um CONVIDADO sobe de nível como jogador:
@@ -25,21 +25,21 @@ const crypto=require("node:crypto");
 const store=require("./store");
 
 const LEVELS=[
-  {key:"bronze",name:"Bronze"},
-  {key:"ferro",name:"Ferro"},
-  {key:"ouro",name:"Ouro"},
-  {key:"diamante",name:"Diamante"},
+  {key:"bronze",name:"Início"},
+  {key:"ferro",name:"1º degrau"},
+  {key:"ouro",name:"2º degrau"},
+  {key:"diamante",name:"3º degrau"},
 ];
-// Elo do JOGADOR pelo gasto em inscrições pagas, em centavos (dono, 2026-12-04): todo mundo começa
-// no Bronze; Ferro com R$ 100, Ouro com R$ 300 e Diamante com R$ 5.000 gastos em inscrições.
+// Degrau do bônus de convite pelo gasto em inscrições pagas, em centavos (dono, 2026-12-04): R$ 100, R$ 300 e
+// R$ 5.000. Até 30 Dez 2026 era também o elo do jogador (Bronze, Ferro, Ouro e Diamante).
 const PLAYER_STEPS=[0,10000,30000,500000];
 // Convidados ativos para o AFILIADO chegar em cada nível (a aba não mostra mais; fica para relatório).
 const AFFILIATE_STEPS=[0,5,15,40];
 // O que o AFILIADO ganha por convidado (dono, 2026-12-04), igual para todo afiliado:
-// [0] convidado GASTOU R$ 20 no site (auditoria 21 Dez 2026; antes era só depositar) · [1] Ferro · [2] Ouro · [3] Diamante.
+// [0] convidado GASTOU R$ 20 no site (auditoria 21 Dez 2026; antes era só depositar) · [1], [2] e [3] degraus de inscrições.
 const AFFILIATE_REWARD=[400,1000,2000,10000];
 const DEPOSIT_TRIGGER_CENTS=2000; // o nome ficou; hoje é o gasto no site (siteSpent), não o depósito
-// O que o JOGADOR convidado ganha ao chegar em Ferro, Ouro e Diamante.
+// O que o JOGADOR convidado ganha em cada degrau.
 const PLAYER_REWARD=[100,100,200];
 const MIN_WITHDRAWAL_CENTS=500;    // saque mínimo: R$ 5 (dono, 29 Dez 2026; antes R$ 10)
 const PAYOUT_DAYS="3 dias úteis";
@@ -119,13 +119,6 @@ function siteSpent(discordId){
     +entrySpent(id);
 }
 const playerLevel=discordId=>levelFor(entrySpent(discordId),PLAYER_STEPS);
-/** Elo do jogador para a barrinha do menu: nível, % até o próximo e o próximo nome. */
-function playerElo(discordId){
-  const spent=entrySpent(discordId),level=levelFor(spent,PLAYER_STEPS);
-  const next=PLAYER_STEPS[level+1];
-  const pct=next==null?100:Math.max(0,Math.min(99,Math.floor((spent-PLAYER_STEPS[level])/(next-PLAYER_STEPS[level])*100)));
-  return {level,name:LEVELS[level].name,key:LEVELS[level].key,pct,next:next==null?null:LEVELS[level+1].name};
-}
 const approvedDeposits=discordId=>Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'",String(discordId))?.v||0);
 const affiliateLevel=discordId=>levelFor(activeInvitees(discordId),AFFILIATE_STEPS);
 
@@ -216,7 +209,8 @@ function balance(discordId){
   const hhMod=require("./afiliados-hh");hhMod.settle();
   const hh=hhMod.totals(discordId);
   // Pr\u00eamios de campeonato pagos pela carteira (dono, 2026-12-12): dinheiro da organiza\u00e7\u00e3o, sem car\u00eancia.
-  const prizes=require("./premios").totalFor(discordId);
+  // Junto, os prêmios do Diário (dono, 30 Dez 2026).
+  const prizes=require("./premios").totalFor(discordId)+require("./diario").premiosDe(discordId);
   // Doa\u00e7\u00f5es (dono, 13 Dez 2026): enviadas saem do saldo; recebidas entram e ficam na car\u00eancia para sacar.
   const donatedOut=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE from_id=? AND status='approved'",discordId).v);
   const donatedIn=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE to_id=? AND status='approved'",discordId).v);
@@ -407,6 +401,6 @@ function decideWithdrawal(id,status,actor){
   store.audit("referral.withdrawal."+status,null,actor,JSON.stringify({id:Number(id)}));
 }
 
-module.exports={siteSpent,entrySpent,heldIncoming,withdrawalFeePct,withdrawalFee,payoutCents,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
+module.exports={siteSpent,heldIncoming,withdrawalFeePct,withdrawalFee,payoutCents,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,approvedDeposits,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
   syncPlayer,syncTournament,syncInvitees,balance,holdDays,dashboard,requestWithdrawal,cancelWithdrawal,pedirCancelamento,pixSaindo,startPayout,rejectOpenWithdrawals,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

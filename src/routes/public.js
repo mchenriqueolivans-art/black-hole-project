@@ -34,10 +34,13 @@ function createPublicRoutes({send,json,errorPage,redirect}){
       if(requestedGame&&!games.findGame(requestedGame,{includeLegacy:true})){json(res,400,{error:"invalid_game"});return true;}
       const records=requestedGame?store.tournamentsByGame(requestedGame):store.tournaments();
       const viewer=requestContext.current()?.session||null;
+      const salaDe=(v,tid)=>{try{return v?Number(require("../squads").activeRoomFor(v.userId,tid)?.id)||null:null;}catch{return null;}};
       const data=records.filter(t=>t.status!=="draft").map(t=>({
         id:t.id,title:t.title,game_id:t.game_id||"legacy",
         starts_at:t.starts_at,status:t.status,mode:t.mode,capacity:t.capacity,
         confirmed:store.counts(t.id).confirmed,pending:store.counts(t.id).pending,fee_cents:t.fee_cents,
+        // Tela de Campeonatos do launcher: "closed" pode ser em andamento ou terminado; e a sala de quem já está inscrito.
+        encerrado:Boolean(store.officialState(t.id).published),sala:salaDe(viewer,t.id),
         // Classificação só para quem pode ver o campeonato por dentro (inscritos e organização).
         standings:canWatch(t,viewer)?store.standings(t.id).slice(0,20).map((r,i)=>({rank:i+1,team:r.team_name,points:r.points,wins:r.wins,kills:r.kills,deaths:r.deaths,games:r.rounds_played})):[]
       }));

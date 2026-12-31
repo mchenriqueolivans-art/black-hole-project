@@ -133,9 +133,9 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   const P=referrals.PLAYER_REWARD;
   const steps=[
     {key:"dep",name:"Primeiro gasto",need:`Gastou ${money(referrals.DEPOSIT_TRIGGER_CENTS)} no site`,you:R[0],him:0},
-    {key:"ferro",name:"Ferro",need:"Chegou no elo Ferro",you:R[1],him:P[0]},
-    {key:"ouro",name:"Ouro",need:"Chegou no elo Ouro",you:R[2],him:P[1]},
-    {key:"diamante",name:"Diamante",need:"Chegou no elo Diamante",you:R[3],him:P[2]}];
+    {key:"ferro",name:"1º degrau",need:"Pagou inscrições até o 1º degrau",you:R[1],him:P[0]},
+    {key:"ouro",name:"2º degrau",need:"Pagou inscrições até o 2º degrau",you:R[2],him:P[1]},
+    {key:"diamante",name:"3º degrau",need:"Pagou inscrições até o 3º degrau",you:R[3],him:P[2]}];
   const stepIcon=(i,size)=>i===0?`<span class="bh-aff-depico" aria-hidden="true">R$</span>`:badge(i,size);
   const legend=`<ul class="bh-aff-legend" role="list">${steps.map((st,i)=>`<li class="bh-aff-leg bh-aff-leg--${st.key}">${stepIcon(i,26)}
       <span><b>${h(st.name)}</b><small>${h(st.need)}</small><em>você + ${h(money(st.you))}${st.him?` <i>· ele + ${h(money(st.him))}</i>`:""}</em></span></li>`).join("")}</ul>`;
@@ -162,8 +162,8 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   // Movimentações (uma lista só): quem entrou pelo link, o que você ganhou e os saques. Sem o elo de cada um.
     // Regra nova (21 Dez 2026): o bônus de R$ 4 sai quando o convidado gasta R$ 20 no site; os antigos dizem "depositou".
   const rewardText=r=>r.kind==="deposit"?`${who(r.source_name)} ${Number(r.regra_gasto)?"gastou":"depositou"} ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} ${Number(r.regra_gasto)?"no site":"na carteira"}`
-    :r.kind==="player"?`Prêmio de jogador: você chegou em ${h(LEVELS[r.level].name)}`
-    :`${who(r.source_name)} chegou em ${h(LEVELS[r.level].name)}`;
+    :r.kind==="player"?`Prêmio de jogador: você chegou no ${h(LEVELS[r.level].name)}`
+    :`${who(r.source_name)} chegou no ${h(LEVELS[r.level].name)}`;
   const icon=(k,txt)=>`<span class="bh-aff-ic bh-aff-ic--${k}" aria-hidden="true">${txt}</span>`;
   const events=[
     ...hh.rows.map(x=>({at:x.created_at,kind:"hh",html:`${icon("hh","HH")}

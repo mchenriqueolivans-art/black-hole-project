@@ -159,6 +159,22 @@ test("vídeo e GIF saem do disco, com os mesmos cabeçalhos, e continuam no ar",
   }
 });
 
+test("vídeo sai em pedaços quando o navegador pede (Safari do iPhone)",async()=>{
+  const file="media/subida-radiante.mp4",disk=fs.readFileSync(path.join(WEB,file)),url=assetUrl(file),n=disk.length;
+  for(const [range,a,z] of [["bytes=0-1",0,1],["bytes=100-",100,n-1],["bytes=-50",n-50,n-1],["bytes=10-"+(n*2),10,n-1]]){
+    const res=await get(url,{Range:range});
+    assert.equal(res.status,206,range);
+    assert.equal(res.headers.get("content-range"),`bytes ${a}-${z}/${n}`);
+    assert.equal(res.headers.get("content-length"),String(z-a+1));
+    assert.ok(res.headers.get("content-security-policy"));
+    assert.ok(Buffer.from(await res.arrayBuffer()).equals(disk.subarray(a,z+1)),range);
+  }
+  for(const h of [{},{Range:"bytes=5-2"},{Range:"bytes=0-1,4-5"},{Range:"bytes="+n+"-"},{Range:"bytes=0-1","If-Range":'"velho"'}]){
+    const res=await get(url,h);assert.equal(res.status,200);assert.equal(res.headers.get("accept-ranges"),"bytes");
+    assert.equal(Buffer.from(await res.arrayBuffer()).length,n);
+  }
+});
+
 test("logado: social.css no fim do <body> (antes dos scripts); carteira.css continua no <head>",async()=>{
   const id="8888888888888888888";
   community.syncDiscordProfile({id,username:"Css Teste",global_name:"Css Teste",avatar:null});

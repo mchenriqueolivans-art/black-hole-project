@@ -15,7 +15,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const zlib=require("node:zlib");
-const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8",HTML="text/html; charset=utf-8";
+const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8",HTML="text/html; charset=utf-8",WAV="audio/wav";
 const PUBLIC_FILES=Object.freeze({
   // dragão 3D do /otimizador (quadros pré-renderizados, 13 Dez 2026)
   ...Object.fromEntries([["a",90],["b",45],["c",60]].flatMap(([l,n])=>Array.from({length:n},(_,i)=>["images/dragao2/"+l+String(i).padStart(3,"0")+".webp","image/webp"]))),
@@ -182,7 +182,7 @@ const PUBLIC_FILES=Object.freeze({
   // Hidra AC (anti-cheat dos campeonatos, 2026-12-01): página do jogador e painel.
   "hidra.css":CSS,
   // Hermes Optimizer: login do app e licenças (2026-12-03).
-  "hermes.css":CSS,
+  "hermes.css":CSS,"launcher-login.css":CSS,"diario.css":CSS,
   "launcher.css":CSS,
   "launcher-guilda.css":CSS,
   // Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026).
@@ -200,7 +200,10 @@ const PUBLIC_FILES=Object.freeze({
   "sons/pv-clique.mp3":"audio/mpeg","sons/pv-achou.mp3":"audio/mpeg","sons/pv-comeca.mp3":"audio/mpeg","sons/pv-fundo.mp3":"audio/mpeg",
   "ui/valendo-cena.js":JS, // botão das animações e troca de modo em cubo (30 Dez 2026)
   "ui/valendo-vivo.js":JS, // personagem com vento no lobby (30 Dez 2026)
-  "ui/valendo.js":JS,
+  "ui/valendo.js":JS,"ui/diario.js":JS,
+  // Sons da interface e subida de elo (dono, 30 Dez 2026).
+  "ui/sons.js":JS,"ui/elo.js":JS,"elo.css":CSS,
+  "sons/passa.wav":WAV,"sons/clica.wav":WAV,"sons/aba.wav":WAV,"sons/elo.wav":WAV,"sons/elo-ferro.wav":WAV,"sons/elo-bronze.wav":WAV,"sons/elo-prata.wav":WAV,"sons/elo-esmeralda.wav":WAV,"sons/elo-diamante.wav":WAV,"sons/elo-imortal.wav":WAV,"sons/elo-radiante.wav":WAV,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -303,6 +306,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/sala-superhero-2.webp":"image/webp",
   "images/sala-superhero-3.webp":"image/webp",
   "images/sala-superhero-4.webp":"image/webp",
+  "images/rank-sem.webp":"image/webp","images/rank-ferro.webp":"image/webp","images/rank-bronze.webp":"image/webp","images/rank-prata.webp":"image/webp","images/rank-esmeralda.webp":"image/webp","images/rank-diamante.webp":"image/webp","images/rank-imortal.webp":"image/webp","images/rank-radiante.webp":"image/webp",
+  "images/diario-p1.webp":"image/webp","images/diario-p2.webp":"image/webp","images/diario-p3.webp":"image/webp","images/diario-p4.webp":"image/webp","images/diario-p5.webp":"image/webp",
   "images/valendo-p1.webp":"image/webp",
   "images/valendo-p2.webp":"image/webp",
   "images/valendo-p3.webp":"image/webp",
@@ -475,6 +480,8 @@ const PUBLIC_FILES=Object.freeze({
   "media/blackhole-login.mp4":"video/mp4",
   "media/buraco-negro-roxo.webm":"video/webm",
   "media/buraco-negro-roxo.mp4":"video/mp4",
+  // Subida de rank com filme próprio. Ver web/ui/elo.js.
+  "media/subida-ferro.mp4":"video/mp4","media/subida-bronze.mp4":"video/mp4","media/subida-prata.mp4":"video/mp4","media/subida-esmeralda.mp4":"video/mp4","media/subida-diamante.mp4":"video/mp4","media/subida-imortal.mp4":"video/mp4","media/subida-radiante.mp4":"video/mp4",
   "media/blackhole-campeonato.gif":"image/gif",
   // Troféu oficial (arte do dono), usado no painel de campeonato da página do jogo.
   "media/trofeu-blackhole.webp":"image/webp",
@@ -703,6 +710,13 @@ function diskHeaders(entry,headers,stat){
   delete changed.ETag;
   return changed;
 }
+/** Um pedaço do arquivo ("bytes=a-b"): o Safari do iPhone só toca vídeo se o site souber mandar em pedaços. */
+function pedaco(req,entry,stat){
+  if(!stat||stat.size!==entry.size||stat.mtimeMs!==entry.mtimeMs||req.headers["if-range"]&&req.headers["if-range"]!=='"'+entry.revision+'"')return null;
+  const m=/^bytes=(\d{0,15})-(\d{0,15})$/.exec(String(req.headers.range||""));if(!m||(!m[1]&&!m[2]))return null;
+  const fim=entry.size-1,a=m[1]?Number(m[1]):Math.max(0,entry.size-Number(m[2])),z=m[1]&&m[2]?Math.min(Number(m[2]),fim):fim;
+  return a<=z?{start:a,end:z}:null; // pedido sem sentido: manda o arquivo inteiro
+}
 /** Vídeo/GIF: mesmos cabeçalhos de sempre (send), corpo lido do disco aos pedaços. */
 function streamFromDisk(req,res,entry,headers,send){
   if(req.method==="HEAD"){
@@ -712,7 +726,9 @@ function streamFromDisk(req,res,entry,headers,send){
     });
     return true;
   }
-  const stream=fs.createReadStream(entry.file);
+  let stat0=null;try{stat0=fs.statSync(entry.file);}catch{}
+  const parte=pedaco(req,entry,stat0);
+  const stream=fs.createReadStream(entry.file,parte||{});
   const fail=()=>{
     if(res.headersSent)return res.destroy();
     send(res,500,"",entry.type,{"Cache-Control":"no-store"});
@@ -725,7 +741,9 @@ function streamFromDisk(req,res,entry,headers,send){
       // send() escreve os cabeçalhos (segurança inclusa) e chama end(""); esse end vira o envio do arquivo.
       const end=res.end;
       res.end=function(){res.end=end;stream.pipe(res);return res;};
-      send(res,200,"",entry.type,diskHeaders(entry,headers,stat));
+      const h={...diskHeaders(entry,headers,stat),"Accept-Ranges":"bytes"};
+      if(parte)Object.assign(h,{"Content-Length":String(parte.end-parte.start+1),"Content-Range":`bytes ${parte.start}-${parte.end}/${entry.size}`});
+      send(res,parte?206:200,"",entry.type,h);
     });
   });
   res.once("close",()=>stream.destroy());

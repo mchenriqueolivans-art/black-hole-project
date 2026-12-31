@@ -239,7 +239,7 @@ async function handle(req,res,u){
     const h=headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="BLACK-HOLE-Setup.exe"',
       "Content-Length":String(s.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"});
     if(req.method==="HEAD"){res.writeHead(200,h);res.end();return true;}
-    const ip=ipKey(clientIp(req,require("./config").trustProxy))||"x";
+    const ip=ipKey(clientIp(req,require("./config").config.trustProxy))||"x";
     if(!setupLimiter.hit("launcher-setup:"+ip).ok){errorPage(res,429,"Muitos downloads seguidos. Espere um minuto.");return true;}
     res.writeHead(200,h);
     await streamFiles(res,s.files,"[LAUNCHER] download:");
@@ -265,4 +265,4 @@ async function handle(req,res,u){
 
 /** Pedido feito de dentro do launcher (cookie bh_app válido). Só muda o visual; não dá acesso a nada. */
 function doApp(req){try{return marcaValida(cookies(req)[APP_COOKIE]);}catch{return false;}}
-module.exports={handle,INSTALADORES,versoes,soNoLauncher,doApp,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};
+module.exports={handle,INSTALADORES,versoes,soNoLauncher,doApp,motivoRecusa,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};
