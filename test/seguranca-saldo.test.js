@@ -85,6 +85,18 @@ test("4: aluguel e prêmio de campeonato pagos por conta nova seguram o saque pa
     store.run("INSERT INTO camp_dinheiro(tournament_id,kind,to_id,amount_cents) VALUES(?,'premio',?,8000)",t,para);};
   premio(velha,y,880001);assert.deepEqual(cod(y),[]);premio(nova,z,880002);assert.deepEqual(cod(z),["de-conta-nova"]);
 });
+test("4: inscrição paga por conta nova também segura o prêmio e a sobra",()=>{
+  const av=id=>snh.avisos({discord_id:id,created_at:new Date().toISOString().slice(0,19).replace("T"," ")}).filter(a=>a.code==="de-conta-nova").map(a=>a.texto);
+  const nova=conta(false),velha=conta(),org=conta(),org2=conta(),g1=conta(),g2=conta();let t=881000;
+  const insc=(t,de,st="approved")=>store.run("INSERT INTO squad_payments(room_id,tournament_id,discord_id,amount_cents,status) VALUES(?,?,?,3000,?)",++n+9000,t,de,st);
+  const cai=(t,para,kind,c)=>store.run("INSERT INTO camp_dinheiro(tournament_id,kind,to_id,amount_cents) VALUES(?,?,?,?)",t,kind,para,c);
+  insc(++t,velha);insc(t,nova,"refunded");insc(t,org);cai(t,org,"sobra",2000);assert.deepEqual(av(org),[],"conta antiga, devolvida e a própria não contam");
+  insc(++t,nova);cai(t,org,"sobra",2000);assert.match(av(org)[0],/20,00/,"no máximo o que recebeu");
+  insc(++t,nova);cai(t,g1,"premio",5000);assert.match(av(g1)[0],/30,00/);
+  // Forma Pix: a inscrição não pagou o prêmio de g2, só a sobra do organizador.
+  dep(org2,100);const c2=camp(org2);store.run("UPDATE campeonato_jogador SET pagar_com='pix' WHERE tournament_id=?",c2);
+  insc(c2,nova);cai(c2,g2,"premio",5000);cai(c2,org2,"sobra",3000);assert.deepEqual(av(g2),[]);assert.equal(av(org2).length,1);
+});
 test("5: repetir um Pix incerto confere o risco de novo antes de mandar",async()=>{
   const DONO="1005627760485597236",SC="Cofre-Teste-2026!";
   community.syncDiscordProfile({id:DONO,username:"dono",global_name:"Dono"});cofre.setPassword(DONO,SC,SC);
