@@ -79,6 +79,12 @@ const FLASH_ERRORS={
     ["saldo","O valor é maior que o seu saldo disponível."],
     // Texto fixo (os dias e o valor sacável aparecem na própria página, calculados no servidor).
     ["carencia","Dinheiro depositado só pode ser sacado alguns dias depois do depósito. Até lá você pode usar esse valor no site."],
+    ["pausado",require("./situacoes").PAUSADO],
+    ["senha","Senha de saque errada. Depois de 5 erros seguidos ela trava por 1 hora."],
+    ["senha-vazia","Digite sua senha de saque."],
+    ["senha-travada","Muitas senhas erradas. Espere 1 hora e tente de novo."],
+    ["sem-senha","Primeiro cadastre seu CPF e sua senha de saque na carteira."],
+    ["espera","Por segurança, o saldo só pode sair 24 horas depois de cadastrar o CPF e a senha."],
     ["falha","Não foi possível pedir o saque. Tente de novo."]
   ]),
   links:new Map([
@@ -99,7 +105,8 @@ const FLASH_MATCH={
   saque:[[/^Valor inválido/,"valor"],[/^O saque mínimo/,"minimo"],[/^Informe um CPF válido/,"cpf"],
     [/^Sua conta já está ligada ao CPF/,"cpf-ligado"],[/^Esse CPF já está ligado a outra conta/,"cpf-outra-conta"],
     [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],
-    [/^Dinheiro depositado só pode ser sacado/,"carencia"]],
+    [/^Dinheiro depositado só pode ser sacado/,"carencia"],[/^Seu saque está pausado/,"pausado"],
+    [/^Senha errada/,"senha"],[/^Digite sua senha/,"senha-vazia"],[/^Muitas senhas erradas/,"senha-travada"],[/^Primeiro cadastre/,"sem-senha"],[/^Por segurança, o saldo/,"espera"]],
   links:[[/^Conta não encontrada/,"conta"],[/^Escolha um endereço/,"handle-vazio"],[/^Use de 3 a 20/,"handle-formato"],
     [/reservado/,"handle-reservado"],[/já está em uso/,"handle-em-uso"],[/^Esse @ foi usado por outra conta/,"handle-recente"],[/precisa começar com https/,"link-https"],[/^Dê um nome/,"link-nome"]]
 };
@@ -202,12 +209,14 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const p=String(returnTo||"").split(/[?#]/)[0];
     return Boolean(p)&&(p==="/admin"||p.startsWith("/admin/")||require("./cofre").isCofrePath(p));
   };
-  function afterLogin(destination,isAdmin,returnTo) {
+  // Jogo padrão (dono, 29 Dez 2026): quem escolheu um jogo cai nele; os outros, no próprio perfil.
+  const paginaInicial=userId=>require("./player-hub").paginaPadrao(userId)||"/minha-conta";
+  function afterLogin(destination,isAdmin,returnTo,userId) {
     const wantsAdmin=panelTarget(returnTo);
     if(isAdmin&&(destination==="admin"||wantsAdmin)) return wantsAdmin?returnTo:"/admin";
     // Regra do dono (2026-11-20): quem cria a conta ou entra cai direto no próprio perfil.
     // Só segue para outro lugar quando o login foi pedido no meio de uma ação (inscrição, guilda...).
-    return returnTo&&!wantsAdmin?returnTo:"/minha-conta";
+    return returnTo&&!wantsAdmin?returnTo:paginaInicial(userId);
   }
   const loginUrl=u=>"/entrar?next="+encodeURIComponent(u.pathname+u.search);
   async function begin(res,destination,returnTo=null) {
@@ -291,10 +300,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const navMark=links.validBrowserId(cookies(req)[links.BROWSER_COOKIE])?cookies(req)[links.BROWSER_COOKIE]:links.newBrowserId();
     try{const kit=require("./http-kit");links.record(user.id,{browserId:navMark,ip:kit.ipKey(kit.clientIp(req,config.trustProxy))});}
     catch(error){console.error("[CONTAS] marca do login:",error.message);}
+    // Banido da plataforma (dono, 29 Dez 2026): não entra. O ADM desfaz em Resolver situação.
+    if(require("./situacoes").banido(user.id)){errorPage(res,403,"Esta conta foi banida da Black Hole. Para contestar, fale com a staff no Discord.");return true;}
     const authSession=community.newSession(user.id,isAdmin);
     // Endereço secreto do painel no Location só para quem acabou de entrar como organização.
     req.__painel=isAdmin;
-    return redirect(res,afterLogin(destination,isAdmin,returnTo),{
+    return redirect(res,afterLogin(destination,isAdmin,returnTo,user.id),{
       "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0),cookie(links.BROWSER_COOKIE,navMark,links.BROWSER_MAX_AGE),...(refCode?[cookie(REF_COOKIE,"",0)]:[])]
     });
   }
@@ -336,7 +347,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // callback e afterLogin continuam verificando a identidade no Discord.
       const destination=path==="/admin/login"||
         (path==="/entrar/discord"&&u.searchParams.get("destination")==="admin")?"admin":"account";
-      if(destination!=="admin"&&getSession(req))return redirect(res,returnTo||"/minha-conta"),true;
+      if(destination!=="admin"&&getSession(req))return redirect(res,returnTo||paginaInicial(getSession(req).userId)),true;
       if(path==="/entrar/discord")await begin(res,destination,returnTo);
       else send(res,200,loginScreen({next:returnTo,destination}));
       return true;
@@ -476,7 +487,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
     const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||require("./routes/valendo").isPath(path)||
-      ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
+      ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo-padrao","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
@@ -714,6 +725,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }
         return true;
       }
+      // Jogo padrão: um clique no cartão do jogo já salva (Configurações › Jogo padrão).
+      if(path==="/perfil/jogo-padrao") {
+        try{require("./player-hub").salvarJogoPadrao(session.userId,form.get("jogo"));redirect(res,SETTINGS+"?salvo=padrao#padrao");}
+        catch(error){if(error&&error.expose){errorPage(res,400,String(error.message));return true;}throw error;}
+        return true;
+      }
       // Perfil v2: @nick, links, funções e horários (src/player-hub.js).
       // Volta para a aba certa com um aviso curto; erro de validação também volta (sem tela de erro).
       if(path==="/perfil/handle"||path==="/perfil/links"||path==="/perfil/hub") {
@@ -787,7 +804,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         redirect(res,sec?"/afiliados#sec":"/afiliados?hermes=ok#hh");return true;
       }
       if(path==="/afiliados/saque") {
-        try{require("./wallet").requireMove(session.userId);referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
+        try{require("./wallet").requireMove(session.userId);referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key"),senha:form.get("senha")});redirect(res,"/afiliados?saque=pedido");}
         catch(error){redirect(res,"/afiliados?erro="+flashKey("saque",error));}
         return true;
       }
@@ -1000,7 +1017,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/guildas/emprestimo") {
         require("./guild-loans").request(session.userId,guildId,form.get("player_id"),{teamId:form.get("team_id"),
-          duration:form.get("duration"),unit:form.get("unit"),message:form.get("message"),kind:form.get("kind"),price:form.get("price")});
+          duration:form.get("duration"),unit:form.get("unit"),message:form.get("message"),kind:form.get("kind"),price:form.get("price"),senha:form.get("senha")});
         guildDone(req,res,"/guilda/"+guildId+"?emprestimo=enviado");return true;
       }
       if(path==="/guildas/emprestimo/cancelar") {

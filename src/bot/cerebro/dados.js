@@ -13,6 +13,14 @@ const semAcento=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLower
 // Nome vem do jogador: tira markdown, link mascarado [x](url), endereco (://, www., discord.gg) e mencao.
 const limpo=s=>String(s||"").replace(/[*_~`|>\\@#<[\]()]/g," ").replace(/[a-z]+:\/\/\S*|www\.\S*|discord\.gg\S*|\S+\.(?:com|net|gg|xyz|br|io|ly)\b\S*/gi,"")
   .replace(/\s+/g," ").trim().slice(0,40);
+/**
+ * Nome só com letras e números, para comparar. Letra enfeitada vira letra comum (𝕭𝖑𝖆𝖈𝖐 = black) e "A N T I" vira "anti".
+ * Nome que é só enfeite fica vazio, e vazio nunca pode valer como "citou a guilda" (30 Dez 2026: "quem era ?" achava duas).
+ */
+const nomeLimpo=s=>String(s||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()
+  .replace(/\b[a-z0-9](?: [a-z0-9]\b){2,}/g,m=>m.replace(/ /g,""));
+// Guilda com nome dos nossos apps ou de palavra do dia a dia: só com "guilda X" / "time X" (senão "como baixo o anti cheat" vira ficha).
+const NOME_COMUM=/^(anti ?cheats?|hidra( .*)?|optimizer|otimizador|core|launcher|security|black ?hole|suporte|pix|saque|carteira|campeonato|partida|fila|sala|site|loja|bot)$/;
 const CACHE_MS=60_000;
 const RESERVADOS=/(dabura|defeat|^l4|l4x|hidra|blackhole|suporte|admin|staff|moderador|organizacao|oficial)/;
 const chave=s=>" "+semAcento(s).replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()+" ";
@@ -27,7 +35,7 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
     const lista=store.all(`SELECT g.id,g.name,g.tag,g.game_id,u.display_name lider,
         (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) membros
       FROM esports_guilds g LEFT JOIN user_accounts u ON u.discord_id=g.owner_discord_id
-      WHERE g.game_id!='legacy'`).map(g=>({...g,_nome:semAcento(g.name),_tag:semAcento(g.tag)}));
+      WHERE g.game_id!='legacy'`).map(g=>({...g,_nome:nomeLimpo(g.name),_tag:semAcento(g.tag)}));
     cacheG={em:agora(),lista};return lista;
   }
   const cartaoGuilda=g=>({tipo:"guilda",id:g.id,nome:limpo(g.name),tag:limpo(g.tag),jogo:nomeJogo(g.game_id),
@@ -35,7 +43,7 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
 
   /** Guildas citadas no texto: [TAG], "guilda X", "tag X" ou o nome inteiro da guilda. */
   function guildas(texto,{maiusculas=false,minNome=3}={}){
-    const bruto=String(texto||""),norm=" "+semAcento(bruto).replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ")+" ";
+    const bruto=String(texto||""),norm=" "+nomeLimpo(bruto)+" ";
     const tagsCitadas=new Set();
     for(const m of bruto.matchAll(/\[([^\]\s]{2,8})\]/g))tagsCitadas.add(semAcento(m[1]));
     for(const m of semAcento(bruto).matchAll(/\b(?:tag|cla|clan)\s+([a-z0-9]{2,8})\b/g))tagsCitadas.add(m[1]);
@@ -43,7 +51,8 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
     if(maiusculas)for(const m of bruto.matchAll(/\b([A-Z0-9]{2,6})\b/g))if(/[A-Z]/.test(m[1]))tagsCitadas.add(semAcento(m[1]));
     const achadas=[];
     for(const g of todasGuildas()){
-      const porNome=g._nome.length>=minNome&&norm.includes(" "+g._nome.replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()+" ");
+      const porNome=g._nome.length>=minNome&&norm.includes(" "+g._nome+" ")
+        &&(!NOME_COMUM.test(g._nome)||new RegExp("\\b(guildas?|time|equipe|cla|clan|tag) (da |do |a |o |chamad[ao] )?"+g._nome+" ").test(norm));
       const porTag=tagsCitadas.has(g._tag);
       if(porNome||porTag)achadas.push({g,peso:porNome?2:1});
     }
@@ -87,10 +96,11 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
     const NAO=/^(voce|vc|tu|o|a|lider|dono|donos|lideres|responsavel|bot|hidra|black|suporte|equipe|staff)$/;
     for(const m of sa.matchAll(/\bquem (?:e|eh|seria|sao) (?:o |a |os |as )?([a-z0-9_.]{3,24})/g))if(!NAO.test(m[1]))nomes.add(m[1]);
     for(const n of nomes){if(fortes.size>=3)break;const id=idPorNome(n);if(id)fortes.add(id);}
+    const CONVERSA=/^(quem|era|foi|que|qual|quais|como|onde|quando|porque|esse|essa|isso|esta|aqui|ali|sim|nao|nada|tudo|bem|bom|boa|beleza|valeu|obrigado|entendi|certo|show|top|mano|cara|vou|ver|agora|depois|hoje|ontem|ola|opa|salve|tchau|falou)$/; // palavra de conversa nao e nome
     const fracos=new Set();
     const palavras=sa.replace(/[^a-z0-9_. ]+/g," ").trim().split(/\s+/).filter(Boolean);
     if(!fortes.size&&palavras.length&&palavras.length<=2&&palavras.join(" ").length<=24){
-      for(const n of [palavras.join(" "),...palavras])if(n.length>=3&&!NAO.test(n)){const id=idPorNome(n);if(id){fracos.add(id);break;}}
+      for(const n of [palavras.join(" "),...palavras])if(n.length>=3&&!NAO.test(n)&&!CONVERSA.test(n)){const id=idPorNome(n);if(id){fracos.add(id);break;}}
     }
     return [...[...fortes].map(id=>({id,fraco:false})),...[...fracos].map(id=>({id,fraco:true}))].slice(0,3)
       .map(x=>{const c=cartaoJogador(x.id);return c&&{...c,fraco:x.fraco};}).filter(Boolean);
@@ -127,7 +137,14 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
       link:`${SITE}/torneio/${Number(t.id)}`}));
   }
 
-  return {guildas,jogadores,campeonatos,campeonatosPorNome};
+  /** Preços da loja, iguais aos do checkout (tabela products): nunca escritos à mão no cérebro. */
+  function precos(qual=""){
+    const filtro=qual==="security"?"slug LIKE 'hidra-controle-%'":qual==="optimizer"?"slug LIKE 'hermes-%'":"(slug LIKE 'hermes-%' OR slug LIKE 'hidra-controle-%')";
+    return store.all(`SELECT slug,name,price_cents FROM products WHERE active=1 AND price_cents>0 AND ${filtro} ORDER BY slug LIKE 'hidra-controle-%',price_cents LIMIT 12`)
+      .map(p=>({nome:limpo(String(p.name).replace(/hermes/gi,"HIDRA").replace(/hidra controle/gi,"HIDRA Security")),centavos:Number(p.price_cents)}));
+  }
+
+  return {guildas,jogadores,campeonatos,campeonatosPorNome,precos};
 }
 
 // -- Texto das respostas ------------------------------------------------------------------------------
@@ -157,4 +174,6 @@ function textoCampeonato(t){
     `${t.situacao==="encerrado"?"":` · vagas ${t.vagas}`}\n${t.link}`;
 }
 
-module.exports={criarConsulta,textoGuilda,textoJogador,textoCampeonatos,textoCampeonato};
+const textoPrecos=lista=>lista.map(p=>`• ${p.nome}: **${(p.centavos/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}).replace(/\u00a0/g," ")}**`).join("\n");
+
+module.exports={textoPrecos,criarConsulta,textoGuilda,textoJogador,textoCampeonatos,textoCampeonato};

@@ -1,0 +1,15 @@
+/* Página do Pix da carteira (29 Dez 2026). */
+.bh-pix{max-width:420px;margin:0 auto;padding:clamp(5.5rem,12vh,8rem) 1.25rem 4rem;display:grid;justify-items:center;gap:.6rem;text-align:center;color:#e9e3ff}
+.bh-pix h1{margin:0;font-size:1.6rem;line-height:1.2;color:#fff}
+.bh-pix-valor{margin:0;font-size:2.2rem;font-weight:800;color:#c4b5fd;font-variant-numeric:tabular-nums}
+.bh-pix-sub{margin:0;color:#bdb4d6;line-height:1.5}
+.bh-pix-pagar{display:grid;justify-items:center;gap:.9rem;width:100%;margin-top:.8rem}
+.bh-pix-pagar:empty{display:none}
+.bh-pix-qr{width:min(240px,70vw);height:auto;aspect-ratio:1;padding:12px;background:#fff;border-radius:14px;box-sizing:content-box;image-rendering:pixelated}
+.bh-pix-code{display:grid;gap:.35rem;width:100%;text-align:left;font-size:.85rem;color:#bdb4d6}
+.bh-pix-code textarea{width:100%;box-sizing:border-box;resize:none;padding:.75rem;border-radius:10px;border:1px solid rgba(167,139,250,.35);background:#0d0918;color:#e9e3ff;font:500 .82rem/1.45 ui-monospace,Consolas,monospace;word-break:break-all}
+.bh-pix-copy{width:100%;min-height:48px}
+.bh-pix-wait,.bh-pix-time{margin:0;font-size:.92rem;color:#bdb4d6}
+.bh-pix-time b{color:#fff;font-variant-numeric:tabular-nums}
+.bh-pix-volta{margin-top:.8rem;padding:.6rem 1rem;color:#c4b5fd;font-weight:600}
+.bh-pix[data-pix-estado="pago"] h1{color:#6ee7b7}

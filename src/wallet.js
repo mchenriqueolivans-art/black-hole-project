@@ -55,7 +55,7 @@ function cents(amount){
 }
 
 /** Cria o pedido de depósito. Devolve {url} do checkout, ou {simulated:true} no teste local. */
-async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,planGuildId=null,campId=null,valendoId=null,valendoLado=null,minCents=MIN_DEPOSIT_CENTS}={}){
+async function startDeposit(discordId,amount,{mp=null,roomId=null,donateTo=null,planGuildId=null,campId=null,valendoId=null,valendoLado=null,minCents=MIN_DEPOSIT_CENTS}={}){
   const value=typeof amount==="number"?amount:cents(amount);
   if(!Number.isSafeInteger(value)||value<minCents)fail(`O depósito mínimo é ${referrals.money(minCents)}.`);
   if(value>MAX_DEPOSIT_CENTS)fail(`O depósito máximo é ${referrals.money(MAX_DEPOSIT_CENTS)} por vez.`);
@@ -74,9 +74,14 @@ async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId
     return {simulated:true,id};
   }
   const dep={id,amount_cents:value,room_id:roomId?Number(roomId):null,donate_to:donateTo?String(donateTo):null};
-  const checkout=await mp.checkoutDeposit(dep);
+  // Todo depósito entra pelo Asaas quando ligado (dono, 29 Dez 2026). Se o Asaas não gerar o Pix, vai pelo Mercado Pago.
+  const asaas=require("./asaas-carteira");
+  let checkout=null;
+  if(!mp&&asaas.ligado())try{checkout=await asaas.checkoutDeposit(dep);}
+    catch(error){console.error("[Asaas] Pix do depósito",id,String(error&&error.message||error).slice(0,120));}
+  if(!checkout)checkout=await (mp||require("./mp-pix")).checkoutDeposit(dep);
   store.run("UPDATE wallet_deposits SET preference_id=? WHERE id=?",checkout.preferenceId,id);
-  return {url:checkout.url,id};
+  return {url:checkout.url,id,...(checkout.pix?{pix:checkout.pix,cents:value}:{})};
 }
 
 /*
@@ -138,6 +143,10 @@ function revokeSpentDeposit(dep){
       try{pv.sair(dep.discord_id,x.partida_id);revoked.push("valendo-"+x.partida_id);}catch(error){store.audit("valendo.chargeback_kept",x.partida_id,dep.discord_id,String(error&&error.message||"").slice(0,120));}
     }
   }
+  // Ainda negativo: partida valendo JÁ PAGA que ele perdeu com esse dinheiro: a parte dele volta de quem ganhou (22 Dez 2026).
+  if(referrals.balance(dep.discord_id).available<0)
+    for(const e of require("./partida-valendo").estornarPremios(dep,()=>referrals.balance(dep.discord_id).available>=0))
+      revoked.push(`valendo-premio-${e.partida}-${e.quem}`);
   // Ainda negativo: aluguel de membro (15 Dez 2026). Pedido esperando resposta \u00e9 cancelado; aceito volta (sai de
   // quem recebeu, como na doa\u00e7\u00e3o) e o saque aberto de quem ficou sem saldo \u00e9 recusado.
   if(referrals.balance(dep.discord_id).available<0)
@@ -156,14 +165,14 @@ function revokeSpentDeposit(dep){
   return revoked;
 }
 
-/** Webhook do Mercado Pago para referências wc-dep-N (já buscado na API oficial). */
-function applyVerifiedDeposit(payment){
+/** Pagamento de referência wc-dep-N já buscado na API oficial (Mercado Pago; asaas:true vem de src/asaas-carteira.js). */
+function applyVerifiedDeposit(payment,{asaas=false}={}){
   const match=DEP_REF.exec(String(payment&&payment.external_reference||""));
   if(!match)return {kind:"ignored",reason:"unknown-reference"};
   const dep=store.row("SELECT * FROM wallet_deposits WHERE id=?",Number(match[1]));
   if(!dep)return {kind:"review",reason:"unknown-deposit"};
   const paymentId=String(payment.id||"").trim();
-  if(!/^\d{1,32}$/.test(paymentId)){store.audit("wallet.deposit.review",dep.id,paymentId,"bad-payment-id");return {kind:"review",reason:"bad-payment-id"};}
+  if(!(asaas?/^asaas-pay_[A-Za-z0-9_-]{4,64}$/:/^\d{1,32}$/).test(paymentId)){store.audit("wallet.deposit.review",dep.id,paymentId,"bad-payment-id");return {kind:"review",reason:"bad-payment-id"};}
   const paid=typeof payment.transaction_amount==="number"&&Number.isFinite(payment.transaction_amount)?Math.round(payment.transaction_amount*100):null;
   const receiverId=String(payment.collector_id??(payment.collector&&payment.collector.id)??payment.user_id??"");
   // Estorno/contestação do pagamento que creditou este depósito: tira o valor sempre, mesmo que o
@@ -176,20 +185,24 @@ function applyVerifiedDeposit(payment){
       store.audit("wallet.deposit.reversed",dep.id,dep.discord_id,payment.status);
       const rejected=referrals.rejectOpenWithdrawals(dep.discord_id,"sistema:estorno",`estorno do depósito #${dep.id}`);
       // Auditoria 2026-12-12: o bônus de convite que esse depósito gerou sai junto, se o total caiu abaixo do gatilho.
+      // Só os bônus da regra antiga (depositar R$ 20); os da regra nova (gastar R$ 20, 21 Dez 2026) saem no syncPlayer abaixo.
       if(referrals.approvedDeposits(dep.discord_id)<referrals.DEPOSIT_TRIGGER_CENTS){
-        const gone=store.run("DELETE FROM referral_rewards WHERE kind='deposit' AND source_discord_id=?",String(dep.discord_id));
+        const gone=store.run("DELETE FROM referral_rewards WHERE kind='deposit' AND source_discord_id=? AND regra_gasto=0",String(dep.discord_id));
         if(gone.changes)store.audit("referral.deposit-reward.reverted",dep.id,dep.discord_id,"estorno do depósito");
       }
       // Pix do prêmio do campeonato estornado: sai do caixa se nenhum prêmio foi pago ainda (senão vira dívida).
       if(dep.camp_id)try{require("./camp-pagamentos").estornoFundo(dep);}catch(error){store.audit("camp.fundo.estorno-falhou",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
-      return {rejected,revoked:revokeSpentDeposit(dep)};
+      const revoked=revokeSpentDeposit(dep);
+      // Compra desfeita pelo estorno: se o gasto no site caiu abaixo de R$ 20, o bônus de quem convidou sai.
+      referrals.syncPlayer(dep.discord_id);
+      return {rejected,revoked};
     });
     if(out===null)return {kind:"unchanged"};
     return {kind:"deposit-reversed",deposit:dep.id,discordId:dep.discord_id,amountCents:dep.amount_cents,
       rejectedWithdrawals:out.rejected,revokedOrders:out.revoked};
   }
-  const receiverMismatch=Boolean(config.mpCollectorId)&&receiverId!==config.mpCollectorId;
-  const financialMismatch=paid!==dep.amount_cents||payment.currency_id!=="BRL"||payment.live_mode!==(config.mpCredentialMode==="production");
+  const receiverMismatch=!asaas&&Boolean(config.mpCollectorId)&&receiverId!==config.mpCollectorId;
+  const financialMismatch=paid!==dep.amount_cents||payment.currency_id!=="BRL"||(!asaas&&payment.live_mode!==(config.mpCredentialMode==="production"));
   if(receiverMismatch||financialMismatch){
     const reason=receiverMismatch?"receiver-mismatch":"amount-currency-or-mode";
     store.audit("wallet.deposit.review",dep.id,paymentId,JSON.stringify({receiverMismatch,financialMismatch,paid,status:String(payment.status||"").slice(0,20)}));
@@ -208,6 +221,8 @@ function applyVerifiedDeposit(payment){
   if(payment.status==="approved"){
     if(dep.payment_id&&dep.payment_id!==paymentId){store.audit("wallet.deposit.review",dep.id,paymentId,"second-payment");return {kind:"review",reason:"second-payment"};}
     const done=store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",paymentId,dep.id);
+    // Taxa REAL que o Mercado Pago cobrou nesse Pix (Financeiro, 22 Dez 2026): o lucro do dashboard desconta ela.
+    if(done.changes){const taxa=require("./fin-taxas").taxaReal(payment);if(taxa!=null)store.run("UPDATE wallet_deposits SET taxa_cents=? WHERE id=?",taxa,dep.id);}
     if(done.changes){store.audit("wallet.deposit.approved",dep.id,dep.discord_id,JSON.stringify({payment_id:paymentId,amount_cents:dep.amount_cents}));
       try{referrals.syncPlayer(dep.discord_id);}catch(error){console.error("[afiliados] depósito",error?.message);}
       if(dep.room_id)payRoomAfterDeposit(dep);
@@ -312,20 +327,27 @@ function matches(discordId,limit=40){
 /** Tudo o que a janela da carteira mostra. */
 function summary(discordId){
   const b=referrals.balance(discordId);
-  const open=store.row("SELECT amount_cents,fee_cents,created_at,paying_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
-  const pending=open&&{amount_cents:open.amount_cents,fee_cents:Number(open.fee_cents||0),created_at:open.created_at,paying:Boolean(open.paying_at)};
-  return {canMove:canMove(discordId),available:b.available,withdrawable:b.withdrawable,holdDays:referrals.holdDays(),pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),
+  const open=store.row("SELECT id,amount_cents,fee_cents,created_at,paying_at,cancelar_em FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
+  const pending=open&&{amount_cents:open.amount_cents,fee_cents:Number(open.fee_cents||0),created_at:open.created_at,paying:Boolean(open.paying_at),
+    // Cancelar (27 Dez 2026): na hora se o Cofre não travou; travado vira pedido; Pix automático saindo, não dá.
+    id:Number(open.id),cancelar:Boolean(open.cancelar_em),saindo:Boolean(open.paying_at)&&referrals.pixSaindo(open.id)};
+  // Saque na hora (22 Dez 2026): o jogador pode pedir o que não é comissão/bônus; até o limite do dia cai na hora.
+  // Saque sem espera (dono, 27 Dez 2026): automatico = o Pix sai sozinho até o limite do dia (Mercado Pago pronto).
+  const naHora=(()=>{try{const s=require("./saque-na-hora");return s.ligado()?{limiteDia:s.limiteDia(),automatico:s.automatico()}:null;}catch{return null;}})();
+  return {canMove:canMove(discordId),available:b.available,withdrawable:naHora?b.requestable:b.withdrawable,naHora,holdDays:referrals.holdDays(),pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),senhaSaque:require("./senha-saque").estado(discordId),
     minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,withdrawalFeePct:referrals.withdrawalFeePct(),payoutDays:referrals.PAYOUT_DAYS,
     matches:matches(discordId),
-    withdrawals:store.all("SELECT id,amount_cents,fee_cents,pix_key,status,created_at,decided_at,paying_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
-      .map(({paying_at,...w})=>({...w,paying:Boolean(paying_at),pix_key:maskPix(w.pix_key)}))};
+    withdrawals:store.all("SELECT id,amount_cents,fee_cents,pix_key,status,created_at,decided_at,paying_at,cancelar_em FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
+      .map(({paying_at,cancelar_em,...w})=>({...w,paying:Boolean(paying_at),cancelar:Boolean(cancelar_em),pix_key:maskPix(w.pix_key)}))};
 }
 
 /** Chave Pix mostrada no histórico: só o começo e o fim. */
 function maskPix(key){const d=String(key||"").replace(/\D/g,"");return d.length===11?referrals.maskCpf(d):String(key||"").slice(0,3)+"•••";}
 function cancelWithdrawal(discordId,id){referrals.cancelWithdrawal(discordId,id);return {cancelled:true};}
-function withdraw(discordId,{amount,pixKey}){
-  const id=referrals.requestWithdrawal(discordId,{amount,pixKey});
+/** Botão "Cancelar saque" da carteira: cancela na hora ou, se o Cofre já travou, vira um pedido de cancelamento. */
+const pedirCancelamento=(discordId,id)=>referrals.pedirCancelamento(discordId,id);
+function withdraw(discordId,{amount,pixKey,senha}){
+  const id=referrals.requestWithdrawal(discordId,{amount,pixKey,senha});
   store.audit("wallet.withdrawal.requested",id,discordId,"");
   return {id};
 }
@@ -360,4 +382,4 @@ function buyWithWallet(discordId,slug,{allowed=()=>true,code=""}={}){
   });
 }
 
-module.exports={buyWithWallet,canMove,requireMove,MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw,cancelWithdrawal,maskPix};
+module.exports={buyWithWallet,canMove,requireMove,MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw,cancelWithdrawal,pedirCancelamento,maskPix};

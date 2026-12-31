@@ -67,8 +67,8 @@
 .bh-wallet-sub{font-size:.72rem;color:#8b80a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bh-wallet-val{font-size:.88rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bh-wallet-val.is-plus{color:#86efac}.bh-wallet-val.is-minus{color:#fca5a5}.bh-wallet-val.is-zero{color:#8b80a8}
-.bh-wallet-right{display:flex;align-items:center;gap:8px}
-.bh-wallet-cancel{padding:5px 10px;border-radius:8px;border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.08);color:#fca5a5;font:inherit;font-size:.72rem;font-weight:800;cursor:pointer}
+.bh-wallet-right{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.bh-wallet-cancel{align-self:flex-start;min-height:38px;margin-top:6px;padding:0 16px;border-radius:10px;border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.08);color:#fca5a5;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
 .bh-wallet-cancel:hover,.bh-wallet-cancel.is-confirm{background:#ef4444;border-color:#ef4444;color:#fff}
 .bh-wallet-cancel:focus-visible{outline:2px solid #fca5a5;outline-offset:2px}
 .bh-wallet-row.is-w-live .bh-wallet-ic{background:rgba(250,204,21,.14);color:#fde68a}
@@ -82,20 +82,6 @@
 @media (prefers-reduced-motion:reduce){.bh-wallet{animation:none}}
 /* Dentro do menu "Meu perfil" (dono, 2026-12-03): primeira linha do menu, largura toda. */
 .bh-account-menu .bh-wallet-pill{margin:.2rem .2rem .45rem;justify-content:flex-start;align-self:stretch}
-/* Cartão da carteira dentro dos menus (dono, 2026-12-03). */
-.bh-nav .bh-wallet-card,.bh-wallet-card{display:flex;align-items:center;gap:10px;width:auto;align-self:stretch;margin:.15rem .15rem .5rem;padding:9px 12px 9px 9px;border-radius:14px;
-  border:1px solid rgba(167,139,250,.35);background:linear-gradient(135deg,rgba(124,58,237,.28),rgba(29,24,48,.9) 55%,rgba(74,222,128,.12));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 22px -12px rgba(124,58,237,.7);text-align:left;font-weight:800}
-.bh-nav .bh-wallet-card:hover,.bh-wallet-card:hover{border-color:#a78bfa;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 26px -10px rgba(124,58,237,.85);transform:translateY(-1px)}
-.bh-wc-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;font-size:1.05rem;background:rgba(74,222,128,.14);border:1px solid rgba(74,222,128,.35)}
-.bh-wc-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0;flex:1}
-.bh-wc-txt small{font-size:.62rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#a78bfa}
-.bh-wc-txt [data-wallet-pill]{font-size:.98rem;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
-.bh-wallet-card.is-shown .bh-wc-txt [data-wallet-pill]{color:#86efac}
-.bh-wallet-card .bh-wallet-pill-eye{flex:none;opacity:.6}
-.bh-wc-go{flex:none;font-size:1.3rem;line-height:1;color:#a78bfa;transition:transform .15s}
-.bh-wallet-card:hover .bh-wc-go{transform:translateX(2px)}
-.bh-menu .bh-nav .bh-wallet-card{align-self:stretch;margin:6px 0;padding:9px 12px 9px 9px}
 
 /* Janela da carteira em vidro premium e mais compacta (dono, 2026-12-03: "tá grande demais?"). */
 .bh-wallet{width:min(360px,calc(100vw - 24px));gap:10px;padding:16px;border-radius:22px;isolation:isolate;
@@ -167,6 +153,96 @@ html.bh-lite .bh-wallet{background:linear-gradient(160deg,#1e1236,#0c0818 45%,#0
 .bh-wallet-top .bh-wt-txt [data-wallet-pill]{font-size:.78rem}
 .bh-wallet-top .bh-wallet-pill-eye{width:14px;height:14px}
 
+/* QR do Pix dentro da carteira (29 Dez 2026) */
+.bh-wallet-pix{display:grid;justify-items:center;gap:9px}
+.bh-wallet-pix>b{font-size:1.05rem}
+.bh-wallet-pix img{width:200px;height:200px;padding:10px;background:#fff;border-radius:12px;box-sizing:content-box;image-rendering:pixelated}
+.bh-wallet-pix .bh-wallet-go{width:100%}
+.bh-wallet-pix textarea{width:100%;resize:none;padding:7px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.28);color:#cfc6e6;font:500 .66rem/1.4 ui-monospace,Consolas,monospace;word-break:break-all}
+.bh-wallet-pix .bh-wallet-hint{margin:0}
+.bh-wallet-pix-x{min-height:34px}
+
 /* Taxa de saque (15 Dez) */
 .bh-wallet-feeline{margin:2px 0 8px;color:#2be07f;font-size:.8rem;font-weight:700;line-height:1.35}
 .bh-wallet-fee{display:block;color:#a79cc0;font-size:.7rem;font-weight:600}
+/* Sacar (dono, 29 Dez 2026): o aviso fica embaixo do campo e o que foi digitado não some. */
+.bh-wallet-st{font-size:.74rem;font-weight:600;line-height:1.35;color:#a59cc0}
+.bh-wallet-st.is-ok{color:#86efac}.bh-wallet-st.is-err{color:#fca5a5}
+.bh-wallet-field input[aria-invalid="true"]{border-color:#f87171}
+.bh-wallet-field input[aria-invalid="true"]:focus{outline-color:#f87171}
+.bh-wallet-chips.is-saq button{padding:7px 2px;font-size:.76rem}
+.bh-wallet-chips.is-saq button.is-on{background:rgba(167,139,250,.2);border-color:#a78bfa;color:#ddd6fe}
+/* CPF ligado: uma linha fina, só com os 2 últimos números (dono, 29 Dez 2026) */
+.bh-wallet .bh-wallet-cpf{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;margin:0;padding:0 2px;border:0;background:none;font-size:.74rem;color:#a59cc0;white-space:nowrap}
+.bh-wallet-cpf i{font-style:normal;font-weight:900;color:#4ade80}
+.bh-wallet .bh-wallet-cpf b{font-size:.78rem;color:#e9e4f5;font-variant-numeric:tabular-nums}
+/* CPF escondido, com olhinho */
+.bh-wallet-cpfin{position:relative;display:block}
+.bh-wallet-cpfin input{padding-right:42px}
+.bh-wallet-cpfin input.is-oculto:not(:placeholder-shown){-webkit-text-security:disc;letter-spacing:.06em}
+.bh-wallet-olho{display:grid;place-items:center;width:32px;height:28px;padding:0;border:0;background:none;color:#a59cc0;cursor:pointer}
+.bh-wallet-olho::before{content:"";width:17px;height:17px;background:currentColor;-webkit-mask:var(--olho) center/contain no-repeat;mask:var(--olho) center/contain no-repeat;
+  --olho:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z'/%3E%3C/svg%3E")}
+.bh-wallet-olho:hover,.bh-wallet-olho.is-on{color:#86efac}
+.bh-wallet-olho:focus-visible{outline:2px solid #c4b5fd;outline-offset:1px;border-radius:6px}
+.bh-wallet-cpfin .bh-wallet-olho{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
+.bh-wallet.is-firme{animation:bh-wallet-firme .32s ease}
+@keyframes bh-wallet-firme{25%{transform:translateX(-5px)}60%{transform:translateX(4px)}}
+@media (max-width:760px){.bh-wallet-field input{font-size:16px;padding:11px 12px}.bh-wallet-chips.is-saq button{min-height:42px;font-size:.86rem}.bh-wallet-go{min-height:46px;font-size:.95rem}}
+@media (prefers-reduced-motion:reduce){.bh-wallet.is-firme{animation:none;border-color:#a78bfa}}
+/* Janelas da senha de saque (dono, 29 Dez 2026): no meio da tela, fundo escurecido. */
+.bh-wallet-convite{display:flex;flex-direction:column;gap:3px;padding:11px 12px;border-radius:12px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);font-size:.76rem;line-height:1.4;color:#d6cfe9}
+.bh-wallet-convite b{color:#fff;font-size:.86rem}
+.bh-senha{position:fixed;inset:0;margin:auto;width:min(400px,calc(100vw - 28px));height:fit-content;max-height:calc(100dvh - 28px);padding:0;overflow:auto;overscroll-behavior:contain;
+  border:1px solid rgba(196,181,253,.32);border-radius:24px;color:#fff;background:#0c0818;
+  box-shadow:0 40px 110px rgba(0,0,0,.8),0 0 70px -18px rgba(139,92,246,.7);animation:bh-senha-in .2s cubic-bezier(.2,.9,.3,1) both}
+.bh-senha::backdrop{background:rgba(4,2,10,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.bh-senha.is-antigo{z-index:9999;box-shadow:0 0 0 200vmax rgba(4,2,10,.82)}
+.bh-senha *{box-sizing:border-box}
+@keyframes bh-senha-in{from{opacity:0;transform:translateY(12px) scale(.97)}}
+.bh-senha-in{position:relative;display:flex;flex-direction:column;align-items:center;margin:0;padding:28px 26px 22px;text-align:center;background:radial-gradient(90% 46% at 50% 0%,rgba(139,92,246,.3),transparent 72%)}
+.bh-senha-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:12px;background:none;color:#a59cc0;font:400 1.5rem/1 system-ui,sans-serif;cursor:pointer}
+.bh-senha-x:hover{color:#fff;background:rgba(255,255,255,.07)}
+.bh-senha-ic{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#05030a;border:2px solid #d8c9ff;box-shadow:0 0 26px rgba(168,85,247,.75),inset 0 0 14px rgba(139,92,246,.45)}
+.bh-senha-ic::before{content:"";width:26px;height:26px;background:#fff;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.2'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.2'/%3E%3C/svg%3E") center/contain no-repeat}
+.bh-senha.is-ok .bh-senha-ic{border-color:#86efac;box-shadow:0 0 26px rgba(74,222,128,.55),inset 0 0 14px rgba(74,222,128,.3)}
+.bh-senha.is-ok .bh-senha-ic::before{background:#86efac;
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.bh-senha h2{margin:16px 0 0;color:#fff;font-size:1.28rem;font-weight:900;line-height:1.2;letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
+.bh-senha .bh-senha-d{margin:7px 0 0;color:#b9aed4;font-size:.88rem;line-height:1.45;text-wrap:balance}
+.bh-senha-corpo{display:flex;flex-direction:column;gap:15px;width:100%;margin-top:20px}
+.bh-senha-resumo{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:14px;background:rgba(167,139,250,.09);border:1px solid rgba(167,139,250,.24)}
+.bh-senha-resumo b{font-size:1.55rem;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+.bh-senha-resumo span{color:#b9aed4;font-size:.8rem}
+.bh-senha-campo{display:flex;flex-direction:column;gap:7px;color:#cfc6e6;font-size:.8rem;font-weight:700;text-align:left}
+.bh-senha-campo small{color:#a196bd;font-size:.74rem;font-weight:500;line-height:1.35}
+.bh-senha-casas{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;border-radius:13px}
+.bh-senha-casas i{display:grid;place-items:center;height:52px;border-radius:13px;background:#130d22;border:1.5px solid rgba(196,181,253,.24);transition:border-color .12s,box-shadow .12s}
+.bh-senha-casas i.is-cheia{border-color:rgba(196,181,253,.6)}
+.bh-senha-casas i.is-cheia::before{content:"";width:12px;height:12px;border-radius:50%;background:#e9ddff}
+.bh-senha-casas i.is-aqui{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(139,92,246,.3)}
+.bh-senha .bh-senha-casas input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;padding:0;border:0;outline:0;box-shadow:none;border-radius:13px;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:transparent;font-size:16px;cursor:text}
+.bh-senha-casas input::selection{background:transparent}
+.bh-senha-casas.is-erro{animation:bh-senha-treme .3s}
+.bh-senha-casas.is-erro i{border-color:#f87171}
+@keyframes bh-senha-treme{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+.bh-senha .bh-senha-cpf{width:100%;height:50px;margin:0;padding:0 14px;border-radius:13px;border:1.5px solid rgba(196,181,253,.24);background:#130d22;color:#fff;font:700 1.05rem/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.bh-senha .bh-senha-cpf::placeholder{color:#8a7fa8;font-weight:500}
+.bh-senha .bh-senha-cpf:focus{outline:0;border-color:#a78bfa;box-shadow:0 0 0 3px rgba(139,92,246,.3)}
+.bh-senha .bh-senha-cpf.is-erro{border-color:#f87171}
+.bh-senha .bh-senha-msg{margin:12px 0 0;color:#fca5a5;font-size:.84rem;font-weight:700;line-height:1.4}
+.bh-senha .bh-senha-msg:empty{margin:0}
+.bh-senha .bh-senha-fim{margin:0;color:#cfc6e6;font-size:.86rem;line-height:1.55}
+.bh-senha .bh-senha-go{width:100%;min-height:50px;margin-top:18px;padding:0 16px;border:0;border-radius:14px;background:linear-gradient(135deg,#7c3aed,#8b5cf6);color:#fff;font:inherit;font-size:.98rem;font-weight:900;cursor:pointer;box-shadow:0 12px 30px -8px rgba(124,58,237,.75)}
+.bh-senha .bh-senha-go:hover:not(:disabled){background:linear-gradient(135deg,#6d28d9,#7c3aed)}
+.bh-senha .bh-senha-go:disabled{background:#2a2140;color:#a196bd;box-shadow:none;cursor:not-allowed}
+.bh-senha-in[aria-busy=true] .bh-senha-go{cursor:wait}
+.bh-senha .bh-senha-ajuda{margin:14px 0 0;color:#a196bd;font-size:.78rem}
+.bh-senha-ajuda a{color:#c4b5fd;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.bh-senha.is-ok .bh-senha-in .bh-senha-ajuda{display:none}
+.bh-senha-x:focus-visible,.bh-senha-go:focus-visible,.bh-senha-ajuda a:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+@media (max-width:420px),(max-height:640px){.bh-senha-in{padding:20px 18px 16px}.bh-senha-ic{width:50px;height:50px}.bh-senha-ic::before{width:21px;height:21px}.bh-senha h2{margin-top:11px;font-size:1.12rem}.bh-senha-corpo{gap:12px;margin-top:14px}.bh-senha-casas{gap:6px}.bh-senha-casas i{height:46px}.bh-senha .bh-senha-go{margin-top:14px}}
+@media (prefers-reduced-motion:reduce){.bh-senha,.bh-senha-casas.is-erro{animation:none}}

@@ -13,7 +13,7 @@ const licensing=require("./licensing");
 const playerCard=require("./player-card");
 // GuildMessages + MessageContent: so para o atendimento automatico dos tickets do servidor de suporte (dono, 2026-12-12).
 // Cache de mensagens pequeno: o bot nao precisa guardar historico em memoria.
-const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],
+const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildVoiceStates],
   makeCache:Options.cacheWithLimits({...Options.DefaultMakeCacheSettings,MessageManager:20})});
 // Nenhuma resposta do bot menciona alguém: o texto pode trazer nomes vindos de usuários.
 const noMentions={allowedMentions:{parse:[]}};
@@ -353,13 +353,39 @@ async function logToStaff(message) {
   catch(error) { console.warn("[Staff log]",error.message); }
 }
 async function notifyPayment(result) {
+  // Saque na hora (dono, 22 Dez 2026): avisa a equipe do que saiu sozinho e do que espera a confirmação do dono.
+  // Nunca põe o endereço do Cofre na mensagem.
+  if(["saque-confirmar","saque-na-hora","saque-mp-falhou","saque-pedido","saque-cancelar"].includes(result.kind)) {
+    const brl=c=>(Number(c||0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+    const quem=discordText(String(result.nome||"jogador")).slice(0,60);
+    const dias=(()=>{try{return require("./referrals").holdDays();}catch{return 80;}})();
+    const espera=Number(result.espera||0)>0?` Inclui ${brl(result.espera)} que entrou por Pix há menos de ${dias} dias (o banco ainda pode devolver).`:"";
+    if(result.kind==="saque-na-hora")
+      await logToStaff(`⚡ Saque #${Number(result.id)} de ${brl(result.valor)} (${quem}) enviado na hora.${espera}`);
+    else if(result.kind==="saque-cancelar")
+      await logToStaff(`🛑 Saque #${Number(result.id)} de ${brl(result.valor)} (${quem}): o jogador pediu para CANCELAR. Se ainda não fez o Pix, não faça. Responda no Cofre.`);
+    else if(result.kind==="saque-pedido")
+      await logToStaff(`💸 Saque #${Number(result.id)} de ${brl(result.valor)} (${quem}) pedido. Pague no Cofre: o Pix automático ainda não está ligado.${espera}`);
+    else if(result.kind==="saque-mp-falhou")
+      await logToStaff(`⚠️ Saque #${Number(result.id)} (${quem}): o Pix automático falhou (${discordText(String(result.motivo||"")).slice(0,120)}). Decida no Cofre.`);
+    else
+      await logToStaff(`💸 Saque #${Number(result.id)} de ${brl(result.valor)} (${quem}) esperando a sua confirmação no Cofre. `+
+        `Motivo: ${(result.motivos||[]).map(m=>discordText(String(m)).slice(0,140)).join("; ")}.${espera}`);
+    return;
+  }
   // Carteira: depósito estornado (MED/devolução). Avisa a staff com o que o sistema já desfez.
   if(result.kind==="deposit-reversed") {
-    const orders=(result.revokedOrders||[]).map(n=>"#"+Number(n)).join(", ");
+    // Só os pedidos da loja são números; o resto (inscrição, doação, prêmio de partida...) aparece contado à parte.
+    const desfeitos=result.revokedOrders||[];
+    const orders=desfeitos.filter(n=>/^\d+$/.test(String(n))).map(n=>"#"+Number(n)).join(", ");
+    const premios=desfeitos.filter(n=>String(n).startsWith("valendo-premio-")).length;
+    const outros=desfeitos.filter(n=>!/^\d+$/.test(String(n))&&!String(n).startsWith("valendo-premio-")).length;
     const saques=(result.rejectedWithdrawals||[]).length;
-    await logToStaff(`⚠️ Carteira: depósito #${Number(result.deposit)} estornado no Mercado Pago.`+
+    await logToStaff(`⚠️ Carteira: depósito #${Number(result.deposit)} estornado.`+
       (saques?` ${saques} saque(s) aberto(s) recusado(s).`:"")+
-      (orders?` Pedidos pagos com esse saldo revogados: ${orders}.`:"")+" Ver o histórico no Cofre.");
+      (orders?` Pedidos pagos com esse saldo revogados: ${orders}.`:"")+
+      (premios?` Prêmio de Partida Valendo tirado de ${premios} vencedor(es).`:"")+
+      (outros?` Mais ${outros} item(ns) desfeito(s) (inscrição, doação, aluguel, plano ou passe).`:"")+" Ver o histórico no Cofre.");
     return;
   }
   // Otimizador (Fase 11): avisa o comprador e manda o código na DM UMA vez.
@@ -587,6 +613,8 @@ client.on(Events.InteractionCreate,async i=>{
       await require("./bot/tickets").handle(i,config,store);
       return;
     }
+    // Carteira do servidor oficial (dono, 29 Dez 2026): botões e formulários "carteira:*".
+    if(i.inGuild()&&String(i.customId||"").startsWith("carteira:")){await require("./bot/carteira").handle(i);return;}
     // Só o /perfil funciona fora do servidor (privado, grupos, app instalado na conta); o resto continua preso ao servidor.
     const anywhere=i.isChatInputCommand()&&i.commandName==="perfil";
     if(!anywhere&&(!i.inGuild()||i.guildId!==config.guildId)) return;
@@ -614,7 +642,7 @@ async function registerCommands(rest){
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await registerCommands(rest);
-  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void syncHidraCorePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);});
+  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void syncHidraCorePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);require("./bot/carteira").iniciar(bot);require("./bot/fila-discord").iniciar(bot);require("./bot/mediador").iniciar(bot);require("./bot/call-partida").iniciar(bot);});
   require("./bot/atendimento").iniciar(client,config,store);
   await client.login(config.botToken);
   return client;

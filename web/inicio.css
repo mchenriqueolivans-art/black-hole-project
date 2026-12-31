@@ -1,66 +1,75 @@
-/* Tela de início estática (dono, 21 Dez 2026: layout 3 "Vitrine" do quadro). Uma tela só, leve em qualquer
-   computador: imagem fixa do buraco negro atrás, texto à esquerda e a vitrine inclinada dos jogos à direita;
-   atalhos com ícone embaixo. Só a capa que você passa o mouse se mexe. */
-.bh-ini{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:calc(100svh - 61px);overflow:hidden;background:#05030a}
-.bh-ini-bg{position:absolute;inset:0;z-index:-1}
-.bh-ini-bg img{width:100%;height:100%;object-fit:cover;object-position:70% 50%;opacity:.6}
-.bh-ini-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#05030a 0,rgba(5,3,10,.85) 30%,rgba(5,3,10,0) 62%),linear-gradient(0deg,rgba(5,3,10,.85) 0,rgba(5,3,10,0) 26%)}
-.bh-ini-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,3vw,3rem);padding-block:clamp(1.5rem,5vh,3.5rem)}
-.bh-ini-copy{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(.8rem,2.2vh,1.4rem);min-width:0}
-.bh-ini-eye{display:inline-flex;align-items:center;gap:.5rem;padding:.42rem .9rem;border-radius:999px;border:1px solid rgba(167,139,250,.45);background:rgba(124,58,237,.14);font-weight:800;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:#ddd6fe}
-.bh-ini-eye i{width:7px;height:7px;border-radius:50%;background:#a78bfa;box-shadow:0 0 10px #a78bfa}
-.bh-ini-copy h1{margin:0;font-size:clamp(2.4rem,min(4.6vw,9vh),4.5rem);line-height:.98;letter-spacing:-.015em;white-space:nowrap}
-.bh-ini-void{background:linear-gradient(90deg,#fff 0%,#c4b5fd 35%,#8b5cf6 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.bh-ini-lead{margin:0;max-width:34rem;font-size:clamp(1rem,2.2vh,1.25rem);line-height:1.5;color:#d6cdf0}
-.bh-ini-copy .bh-row{flex-wrap:wrap;gap:.8rem;margin-top:.3rem}
-.bh-ini-copy .bh-btn:not([data-variant]){box-shadow:0 14px 40px -12px rgba(167,139,250,.9)}
-.bh-ini-hint{color:#9c93b8;font-size:.82rem}
+/* Tela de início (dono, 30 Dez 2026: layout 6 "Baralho" do quadro). A frase do site à esquerda e os jogos como cartas na mão à
+   direita; no celular, uma coluna só, com o "Conhecer o site" por último. A carta da frente manda na cor do Jogar, no fundo e
+   nos links. O tamanho das cartas vem da altura da janela, para o Jogar caber na primeira tela. Só transform e opacity se mexem. */
+@font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
+.bh-car{--c:#a78bfa;--t:#12082b;--dur:.4s;--ch:clamp(210px,min(calc(100svh - 400px),36vw),540px);--cw:calc(var(--ch)*.75);
+  position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1fr);align-items:center;gap:clamp(16px,2vw,32px);min-height:calc(100svh - 61px);padding:clamp(24px,4vh,44px) max(24px,calc(50% - 680px)) clamp(20px,3vh,36px) max(24px,calc(50% - 600px));overflow:hidden;background:#05030a;color:#fff}
+.bh-car[data-jogo="el-rush"]{--c:#facc15;--t:#1a1300}.bh-car[data-jogo="free-fire"]{--c:#ff9a3d;--t:#1f0d00}.bh-car[data-jogo="valorant"]{--c:#ff6b75;--t:#23040a}.bh-car[data-jogo="gta-vi"]{--c:#ff9bd0;--t:#2a0418}
+.bh-car[data-jogo="fortnite"]{--c:#7cc7ff;--t:#03182b}.bh-car[data-jogo="fate-trigger"]{--c:#ff9f8a;--t:#2b0a03}.bh-car[data-jogo="superhero"]{--c:#ffd23d;--t:#1f1600}
+/* fundo: imagens de menos de 1 KB, já desfocadas, esticadas (sem filter: blur, que pesa) */
+.bh-car-fundo{position:absolute;inset:0;z-index:-1}
+.bh-car-fundo i{position:absolute;inset:0;background:center/cover no-repeat;opacity:0}
+.bh-car-fundo:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,3,10,.5),rgba(5,3,10,0) 40%)}
+.f-el-rush{background-image:url(/images/inicio-f-el-rush.webp)!important}.f-free-fire{background-image:url(/images/inicio-f-free-fire.webp)!important}.f-valorant{background-image:url(/images/inicio-f-valorant.webp)!important}.f-gta-vi{background-image:url(/images/inicio-f-gta-vi.webp)!important}
+.f-fortnite{background-image:url(/images/inicio-f-fortnite.webp)!important}.f-fate-trigger{background-image:url(/images/inicio-f-fate-trigger.webp)!important}.f-superhero{background-image:url(/images/inicio-f-superhero.webp)!important}
+[data-jogo="el-rush"] .f-el-rush,[data-jogo="free-fire"] .f-free-fire,[data-jogo="valorant"] .f-valorant,[data-jogo="gta-vi"] .f-gta-vi,[data-jogo="fortnite"] .f-fortnite,[data-jogo="fate-trigger"] .f-fate-trigger,[data-jogo="superhero"] .f-superhero{opacity:.62}
+.bh-car-fundo{-webkit-mask-image:linear-gradient(90deg,transparent 38%,#000 78%);mask-image:linear-gradient(90deg,transparent 38%,#000 78%)}
 
-/* Vitrine: 4 colunas inclinadas; as colunas 2 e 4 descem um pouco. */
-.bh-ini-vit{min-width:0;perspective:1400px}
-.bh-ini-vit-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.1vw,16px);padding-bottom:30px;transform:rotateY(-20deg) rotateX(8deg) rotateZ(2deg);transform-origin:0 50%}
-.bh-ini-jogo{position:relative;display:block;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#120c22;
-  box-shadow:0 24px 60px -16px rgba(0,0,0,.95),0 0 40px -18px rgba(167,139,250,.8);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
-.bh-ini-jogo:nth-child(even){transform:translateY(30px)}
-.bh-ini-jogo img{display:block;width:100%;height:100%;object-fit:cover}
-.bh-ini-jogo:hover{transform:translateY(-8px);border-color:#a78bfa;box-shadow:0 30px 70px -14px rgba(0,0,0,.95),0 0 60px -8px rgba(167,139,250,.9)}
-.bh-ini-jogo:nth-child(even):hover{transform:translateY(22px)}
-.bh-ini-jogo:focus-visible{outline:2px solid #a78bfa;outline-offset:3px}
-.bh .bh-ini-jogo.is-todos{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.3rem;text-align:center;text-decoration:none;color:#fff;
-  background:radial-gradient(80% 70% at 50% 30%,rgba(139,92,246,.45),transparent 70%),#120c22;border-color:rgba(167,139,250,.4)}
-.bh-ini-jogo.is-todos b{font-size:clamp(1rem,1.4vw,1.3rem)}
-.bh-ini-jogo.is-todos span{font-size:.85rem;color:#c4b5fd;font-weight:700}
+/* a frase */
+.bh-car-site{min-width:0}
+.bh .bh-car-site h1{margin:0;font-size:clamp(2.1rem,min(4.1vw,10.5svh),4.25rem);font-weight:900;font-stretch:122%;letter-spacing:-.025em;line-height:1.02}.bh-car-site h1 span{display:block;white-space:nowrap}.bh-car-site h1 i{font-style:normal}
+.bh .bh-car-frase{max-width:27em;margin:clamp(14px,2.6vh,24px) 0 clamp(24px,4.4vh,40px);color:#d9d2ea;font-size:1.2rem;line-height:1.45}
 
-/* Atalhos com ícone */
-.bh-ini-find{padding-bottom:clamp(1rem,3.5vh,2.2rem)}
-.bh-ini-find ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.6rem 2rem}
-.bh .bh-ini-find a{display:inline-flex;align-items:center;gap:.5rem;padding:.3rem 0;font-weight:700;color:#d6cdf0;text-decoration:none;transition:color .2s ease}
-.bh .bh-ini-find a:hover{color:#fff}
-.bh-ini-find a:focus-visible{outline:2px solid #a78bfa;outline-offset:3px;border-radius:6px}
-.bh-ini-find svg{width:18px;height:18px;fill:#a78bfa;flex:none}
-.bh-ini-find a span{color:#a78bfa}
+/* placas: Conhecer o site branca com sombra roxa; Jogar com a cor do jogo; Campeonatos com a taça */
+.bh .bh-placa{--k:30px;position:relative;isolation:isolate;display:flex;align-items:center;height:clamp(88px,12.4vh,112px);color:#fff;text-decoration:none;transition:transform .15s ease}
+.bh-placa:before,.is-conhecer:after,.is-conhecer i,.is-camp i{clip-path:polygon(var(--k) 0,100% 0,calc(100% - var(--k)) 100%,0 100%)}.bh-placa:before{content:"";position:absolute;inset:0;z-index:-1}
+.bh-placa b{display:block;font:italic 900 2rem/1 "BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.01em;white-space:nowrap}.bh-placa small{display:block;margin-top:4px;font-size:1rem;line-height:1.25;color:#ffe3a1}
+.bh-placa:hover{transform:translateY(-4px)}.bh-placa:active{transform:translateY(2px)}.bh-placa:focus-visible{outline:4px solid #fff;outline-offset:6px}
+.bh .bh-placa.is-conhecer{width:min(416px,calc(100% - 10px));height:92px;padding-left:46px;color:#0c0818}.is-conhecer:before{background:#fff}
+.is-conhecer:after{content:"";position:absolute;inset:0;z-index:-2;background:#7c3aed;transform:translate(10px,10px);transition:transform .18s ease}.is-conhecer:hover:after{transform:translate(15px,15px)}
+.bh .is-conhecer b{font-size:2.35rem;color:#0c0818}.is-conhecer i{position:absolute;right:6px;top:6px;bottom:6px;width:92px;display:grid;place-items:center;--k:26px;background:#0c0818;color:#fff}.is-conhecer svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease}.is-conhecer:hover svg{transform:translateX(5px)}
+.bh .bh-placa.is-jogar{justify-content:center;gap:12px;color:var(--t);filter:drop-shadow(0 16px 30px rgba(0,0,0,.45))}
+.is-jogar:before{background:var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 72%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 84%,#000))}
+.bh .is-jogar b{font-size:clamp(3.5rem,8.2vh,4.7rem);color:var(--t)}.is-jogar svg{width:40px;height:40px;fill:currentColor}
+.is-camp{padding-left:44px}.is-camp:before{background:#f5b82e}
+.is-camp i{position:absolute;inset:3px;z-index:-1;background:#0a0502 url(/images/inicio-campeonatos.webp) no-repeat calc(100% + 26px) 50%/auto 116%}.is-camp i:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a0502 34%,rgba(10,5,2,0) 62%)}
+.is-camp b{font-size:1.75rem}
 
-/* Telas médias: a vitrine desce para baixo do texto e fica menos inclinada. */
-@media (max-width:1100px){
-  .bh-ini-main{grid-template-columns:1fr}
-  .bh-ini-vit{width:100%;max-width:560px}
-  .bh-ini-vit-in{transform:rotateY(-10deg) rotateX(6deg);transform-origin:0 50%}
+/* o baralho */
+.bh-car-jogos{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);min-width:0}.bh-car-jogos>*{grid-column:1/-1}
+.bh-car-pista{position:relative;height:var(--ch);touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.bh-car-capa{position:absolute;left:50%;top:0;width:var(--cw);height:var(--ch);margin-left:calc(var(--cw)*-.63);border-radius:24px;overflow:hidden;background:#140d26;transform-origin:50% 130%;box-shadow:0 0 0 3px rgba(255,255,255,.35),0 20px 50px -20px #000}
+.bh-car-capa img{display:block;width:100%;height:100%;object-fit:cover}
+.bh-car-capa.is-c0{z-index:9;transform:rotate(-5deg);box-shadow:0 0 0 5px #fff,0 30px 70px -20px #000}.bh-car-capa.is-c1{z-index:8;transform:translateX(5.5%) rotate(5deg)}.bh-car-capa.is-c2{z-index:7;transform:translateX(10.5%) rotate(14deg)}.bh-car-capa.is-c3{z-index:6;transform:translateX(15%) rotate(22deg)}
+.bh-car-capa.is-fora{z-index:5;opacity:0;visibility:hidden;transform:translateX(18%) rotate(29deg)}.bh-car-capa.is-fim{z-index:10;opacity:0;visibility:hidden;transform:translateX(-45%) rotate(-24deg)}
+.bh-car-capa:focus-visible{outline:4px solid #a78bfa;outline-offset:7px}.is-viva .bh-car-capa:not(.is-c0):hover{filter:brightness(1.14)}
+.is-pronta .bh-car-capa{transition:transform var(--dur) cubic-bezier(.3,.8,.3,1),opacity .3s ease,visibility var(--dur)}.is-pronta .bh-car-fundo i{transition:opacity .45s ease}
+.bh-car-seta{position:absolute;z-index:14;top:50%;display:grid;visibility:hidden;place-items:center;width:56px;height:56px;margin-top:-28px;padding:0;border:0;border-radius:50%;background:#fff;color:#0c0818;cursor:pointer;transition:transform .15s ease;box-shadow:0 8px 24px rgba(0,0,0,.45)}.is-viva .bh-car-seta{visibility:visible}
+.bh-car-seta.is-volta{left:calc(50% - var(--cw)*.63 - 34px)}.bh-car-seta.is-vai{left:calc(50% + var(--cw)*.99 - 34px)}
+.bh-car-seta svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.bh-car-seta:hover{transform:scale(1.08)}.bh-car-seta:active{transform:scale(.95)}.bh-car-seta:focus-visible{outline:4px solid #a78bfa;outline-offset:3px}
+.bh .bh-car-nome{position:relative;z-index:12;min-width:0;margin:clamp(30px,4.6vh,46px) 0 clamp(14px,2.6vh,26px);text-align:center;color:#d9d2ea;font-size:1.1rem;line-height:1.3}.bh-car-nome b,.bh-car-nome span{display:block}.bh-car-nome b{font-size:clamp(1.7rem,4.7vh,2.65rem);font-weight:900;font-stretch:122%;letter-spacing:-.02em;line-height:1;color:#fff;white-space:nowrap}.bh-car-nome span{margin-top:5px;overflow:hidden;text-overflow:ellipsis}
+.bh-car-jogos>.is-jogar{grid-column:1;z-index:2}.bh-car-jogos>.is-camp{grid-column:2;margin-left:-14px}
+
+@media (max-width:1180px) and (min-width:901px){.is-camp b{font-size:1.45rem}.is-camp{padding-left:34px}.is-camp i{background-position:calc(100% + 62px) 50%}.bh .bh-placa.is-conhecer{height:80px;padding-left:36px}.bh .is-conhecer b{font-size:1.9rem}.is-conhecer i{width:76px}.bh .bh-car-frase{font-size:1.1rem}}
+/* Celular (dono, 30 Dez 2026): tudo numa tela só, sem rolar. Topo de 61 px, barra do menu de 74 px; o que sobra é das cartas. */
+@media (max-width:900px){
+  .bh-car{--jo:clamp(64px,11svh,88px);--pl:clamp(54px,8.8svh,70px);--ti:clamp(1.7rem,min(9.2vw,5.8svh),3.2rem);
+    --ch:clamp(120px,min(calc(100svh - 247px - var(--ti)*2.3 - var(--jo) - var(--pl)),80vw),460px);
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:space-between;justify-items:center;gap:0;min-height:calc(100svh - 135px);padding:10px 16px 14px}
+  .bh-car-site,.bh-car-jogos{display:contents}.bh-car-site>*,.bh-car-jogos>*{grid-column:1/-1}
+  .bh .bh-car-site h1{order:1;text-align:center;font:italic 900 var(--ti)/1 "BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.01em}.bh-car-site h1 span{display:inline}.bh-car-site h1 i{display:none}
+  .bh-car-site h1 span:last-child{display:table;margin:.1em auto 0;padding:.02em .68em .1em .62em;background:linear-gradient(100deg,#6d28d9,#8b5cf6);clip-path:polygon(.34em 0,100% 0,calc(100% - .34em) 100%,0 100%)}
+  .bh .bh-car-frase{display:none}
+  .bh-car-pista{order:2;width:100%;margin-top:16px}
+  .bh .bh-car-nome{order:3;display:flex;align-items:baseline;justify-content:center;gap:10px;width:100%;margin:24px 0 8px;font-size:1rem;white-space:nowrap}.bh-car-nome b{flex:none;font-size:1.65rem}.bh-car-nome span{margin:0}
+  .bh .bh-placa{--k:18px;width:100%}
+  .bh .bh-placa.is-jogar{order:4;grid-column:1/-1;max-width:560px;height:var(--jo);z-index:auto;filter:none}.bh .is-jogar b{font-size:calc(var(--jo)*.7)}.is-jogar svg{width:calc(var(--jo)*.38);height:calc(var(--jo)*.38)}
+  .bh .bh-placa.is-camp{order:5;grid-column:1;justify-self:end;max-width:287px;height:var(--pl);margin:10px -7px 0 0;padding-left:26px}.is-camp b{font-size:clamp(1.2rem,5.7vw,1.65rem)}.bh .is-conhecer b{font-size:clamp(1.12rem,5.4vw,1.6rem)}.bh-placa.is-camp small{margin-top:1px;font-size:.94rem;line-height:1.15}.is-camp i{background-size:auto 200%;background-position:calc(100% + 34px) 46%}.is-camp i:after{background:linear-gradient(90deg,#0a0502 50%,rgba(10,5,2,.3))}
+  .bh .bh-placa.is-conhecer{order:6;grid-column:2;justify-self:start;width:calc(100% + 1px);max-width:280px;height:calc(var(--pl) - 5px);margin:10px 0 5px -6px;padding:0 0 0 4px;justify-content:center}.is-conhecer i{display:none}.is-conhecer:after{transform:translate(5px,5px)}.is-conhecer:hover:after{transform:translate(8px,8px)}
+  .bh-car-capa{border-radius:18px;margin-left:calc(var(--cw)*-.6);box-shadow:0 0 0 2px rgba(255,255,255,.35),0 14px 30px -14px #000}.bh-car-capa.is-c0{box-shadow:0 0 0 4px #fff,0 20px 44px -14px #000}.bh-car-capa.is-c1{transform:translateX(5.5%) rotate(4deg)}.bh-car-capa.is-c2{transform:translateX(10%) rotate(11deg)}.bh-car-capa.is-c3{transform:translateX(14%) rotate(17deg)}
+  .bh-car-seta{width:50px;height:50px;margin-top:-25px}.bh-car-seta.is-volta{left:max(-4px,calc(50% - var(--cw)*.6 - 60px))}.bh-car-seta.is-vai{left:auto;right:max(-4px,calc(50% - var(--cw)*.95 - 25px))}
+  .bh-car-fundo{top:20px;bottom:90px;-webkit-mask-image:linear-gradient(0deg,transparent,#000 35%,#000 70%,transparent);mask-image:linear-gradient(0deg,transparent,#000 35%,#000 70%,transparent)}
 }
-/* Celular: texto em cima e os jogos numa fileira que dá para arrastar. */
-@media (max-width:760px){
-  .bh-ini{justify-content:flex-start}
-  .bh-ini-bg{inset:0 0 auto 0;height:60svh}
-  .bh-ini-bg img{object-position:60% 20%;opacity:.55}
-  .bh-ini-bg:after{background:linear-gradient(0deg,#05030a 0,rgba(5,3,10,.55) 45%,rgba(5,3,10,.2) 100%)}
-  .bh-ini-main{gap:1.6rem;padding-top:2rem}
-  .bh-ini-copy h1{font-size:clamp(2.2rem,10.5vw,3rem)}
-  .bh-ini-copy .bh-row{width:100%}
-  .bh-ini-copy .bh-row>*{flex:1 1 100%;justify-content:center}
-  .bh-ini-vit{perspective:none;max-width:none}
-  .bh-ini-vit-in{display:flex;gap:10px;overflow-x:auto;padding:6px 0 14px;transform:none;scroll-snap-type:x mandatory;scrollbar-width:none}
-  .bh-ini-vit-in::-webkit-scrollbar{display:none}
-  .bh-ini-jogo,.bh-ini-jogo:nth-child(even),.bh-ini-jogo:hover,.bh-ini-jogo:nth-child(even):hover{flex:none;width:36vw;max-width:170px;transform:none;scroll-snap-align:start}
-  .bh-ini-find ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
-  .bh .bh-ini-find a{display:flex;width:100%;padding:.75rem .9rem;border-radius:12px;background:rgba(124,58,237,.14);border:1px solid rgba(167,139,250,.25)}
-}
-@media (prefers-reduced-motion:reduce){.bh-ini-jogo{transition:none}}
+@media (min-width:821px) and (max-width:900px){.bh-car{min-height:calc(100svh - 61px)}}
+:root[data-mov="off"] .bh-car *,:root[data-mov="off"] .bh-car *:before,:root[data-mov="off"] .bh-car *:after{transition:none!important}
+@media (prefers-reduced-motion:reduce){:root:not([data-mov]) .bh-car *,:root:not([data-mov]) .bh-car *:before,:root:not([data-mov]) .bh-car *:after{transition:none!important}}

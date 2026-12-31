@@ -142,6 +142,7 @@ function createRoom(me,tournamentId,name){
     const t=openTournament(tournamentId);
     // Campeonato exclusivo (dono, 2026-12-05): o capitão precisa estar numa guilda do jogo com o plano.
     require("./guild-teams").exclusiveGate(me,t);
+    require("./situacoes").exigePodeJogar(me);               // suspenso ou banido não joga (29 Dez 2026)
     // Guilda NÃO é obrigatória para inscrever time (dono, 2026-12-01, 22:34): quem clica em
     // Inscrever vai direto para Criar sala / Time salvo / Tenho código.
     if(organiza(me,t.id))fail(ORGANIZA);
@@ -209,6 +210,7 @@ function joinByCode(me,code){
     // badCode: só este erro (código que não existe) conta no limite de tentativas da rota.
     if(!r){const error=new Error("Código de sala não encontrado ou sala fechada.");error.expose=true;error.status=400;error.badCode=true;throw error;}
     if(memberOf(r.id,me))return r;
+    require("./situacoes").exigePodeJogar(me);
     const t=openTournament(r.tournament_id);
     if(social.isBlocked(me,r.captain_id))fail("Não foi possível entrar nesta sala.");
     if(organiza(me,t.id))fail(ORGANIZA);
@@ -338,6 +340,7 @@ function respond(me,inviteId,action,now=Date.now()){
     }
     if(inv.status!=="pending"&&!(inv.status==="expired"&&Number(inv.in_chat)===1))fail(inv.status==="expired"?"O tempo do convite acabou.":"Este convite não está mais disponível.");
     if(action!=="accept"){store.run("UPDATE squad_invites SET status='declined' WHERE id=?",inv.id);return {status:"declined"};}
+    require("./situacoes").exigePodeJogar(me);
     const r=room(inv.room_id);
     if(!r||r.status!=="open"){store.run("UPDATE squad_invites SET status='cancelled' WHERE id=?",inv.id);fail("Esta sala já fechou.");}
     const t=openTournament(r.tournament_id);

@@ -18,7 +18,8 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/premio/liberar","/admin/premio/reverter","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar","/admin/valendo/decidir","/admin/valendo/senha"]);
+  "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/premio/liberar","/admin/premio/reverter","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar","/admin/valendo/decidir","/admin/valendo/senha",
+  "/admin/situacoes/decidir","/admin/situacoes/punir","/admin/situacoes/tirar","/admin/situacoes/concluir"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -145,6 +146,20 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       if(!Number.isSafeInteger(pid)||pid<1) return fail(res,400,"Produto inválido.",sess,backFor(u.pathname,0,form));
       licensing.setProductActive(pid,form.get("active")==="1",sess.userId);
       return redirect(res,"/admin/loja");
+    }
+    // Resolver situação (dono, 29 Dez 2026): partida negada, punições e Concluído.
+    if(u.pathname.startsWith("/admin/situacoes/")){
+      const sit=require("../situacoes"),sid=Number(form.get("id")),acao=String(form.get("acao")||"");
+      try{
+        if(u.pathname.endsWith("/decidir"))sit.decidir(sess.userId,sid,acao);
+        else if(u.pathname.endsWith("/punir"))sit.punir(sess.userId,sid,form.get("alvo"),acao);
+        else if(u.pathname.endsWith("/tirar"))sit.tirarPunicao(sess.userId,sid);
+        else sit.concluir(sess.userId,sid);
+      }catch(error){
+        if(!error||!error.expose)console.error("[situacoes]",String(error&&error.message||error).slice(0,200));
+        return redirect(res,"/admin/situacoes?erro="+encodeURIComponent(error&&error.expose?String(error.message).slice(0,160):"Não deu certo. Tente de novo."));
+      }
+      return redirect(res,"/admin/situacoes?ok=1");
     }
     // Partida Valendo (dono, 20 Dez 2026): a staff decide disputas e coloca a senha da sala da fila.
     if(u.pathname==="/admin/valendo/decidir"||u.pathname==="/admin/valendo/senha"){
@@ -487,6 +502,14 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(req.method==="POST"){await onPost(req,res,u,sess);return true;}
     if(req.method!=="GET")return false;
     if(u.pathname==="/admin"){send(res,200,adminDashboard(sess));return true;} // visão geral
+    // Financeiro e Jogadores moram dentro do Cofre (dono, 27 Dez 2026). Link antigo: leva quem pode abrir o Cofre;
+    // para os outros é uma página que não existe.
+    const mudou=/^\/admin(\/financeiro|\/jogadores(?:\/\d{16,22})?)$/.exec(u.pathname);
+    if(mudou){
+      let cofre=null;try{cofre=require("../cofre");}catch{/* sem cofre */}
+      if(!cofre||!cofre.base()||!cofre.allowed(sess.userId))return false;
+      redirect(res,cofre.base()+mudou[1]);return true;
+    }
     if(u.pathname==="/admin/campeonatos"){send(res,200,adminTournaments(sess,u.searchParams.get("filtro")||"",okMsg(u)));return true;}
     if(u.pathname==="/admin/campeonatos/api"){send(res,200,require("../../web/components/admin-api").adminApiKeys(sess));return true;}
     if(u.pathname==="/admin/campeonatos/novo"){
@@ -500,6 +523,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin/verificados"){send(res,200,adminVerified(sess,u.searchParams.get("q")||""));return true;}
     if(u.pathname==="/admin/afiliados"){send(res,200,require("../../web/components/admin").adminReferrals(sess));return true;}
     if(u.pathname==="/admin/denuncias"){send(res,200,require("../../web/components/admin").adminReports(sess));return true;}
+    if(u.pathname==="/admin/situacoes"){send(res,200,require("../../web/components/admin-situacoes").adminSituacoes(sess,{ok:u.searchParams.get("ok")==="1",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     if(u.pathname==="/admin/valendo"){send(res,200,require("../../web/components/admin").adminValendo(sess,{ok:u.searchParams.get("ok")==="1",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}

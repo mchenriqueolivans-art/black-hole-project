@@ -6,6 +6,9 @@
  * Escolher abre um TÓPICO PRIVADO no próprio canal do painel: só quem abriu, o bot e quem gerencia tópicos (suporte) veem.
  * Uma pessoa tem no máximo 1 ticket aberto (registro em hidra_settings). Fechar: quem abriu ou o suporte; o tópico é
  * arquivado e trancado (a conversa fica guardada).
+ * "Resolver situação" (dono, 2026-12-30): só os cargos de RESOLVER clicam; o bot para de responder naquele ticket
+ * (jogador e ADM) até clicarem em "Ligar o bot". Fica no registro, então vale mesmo se o app reiniciar.
+ * "Denunciar jogador" (dono, 2026-12-30): problema em partida da fila; o bot chama o outro jogador (ver denuncia.js).
  * Nada aqui lança para fora: um erro vira resposta efêmera.
  */
 const {EmbedBuilder,ActionRowBuilder,StringSelectMenuBuilder,ButtonBuilder,ButtonStyle,ChannelType,PermissionFlagsBits,MessageFlags}=require("discord.js");
@@ -13,12 +16,14 @@ const {EmbedBuilder,ActionRowBuilder,StringSelectMenuBuilder,ButtonBuilder,Butto
 const TIPOS=[
   {id:"suporte",label:"Suporte",emoji:"\u{1F6E0}️",desc:"Problema com app, conta ou site",
     dica:"Conte o que aconteceu, qual app (Optimizer, Anti-Cheat ou CORE) e mande um print do erro."},
+  {id:"denuncia",label:"Denunciar jogador (fila)",emoji:"\u{1F6A8}",desc:"Só para problemas nas partidas da fila",
+    dica:"Conte o que o jogador fez na partida da fila e mande print ou vídeo. Mentira na denúncia também dá punição."},
   {id:"feedback",label:"Feedback",emoji:"\u{1F4AC}",desc:"Sugestão, crítica ou elogio",
     dica:"Conte o que você achou e o que mudaria. Toda opinião é lida pela equipe."},
   {id:"bug",label:"Bug",emoji:"\u{1F41E}",desc:"Algo não funciona como deveria",
     dica:"Diga o app e a versão, o passo a passo para o erro acontecer e mande print ou vídeo."},
   {id:"reembolso",label:"Reembolso",emoji:"\u{1F4B8}",desc:"Pedir devolução de uma compra",
-    dica:"Informe o número do pedido, a data da compra e o motivo. Nunca mande senha nem dados do cartão."},
+    dica:"Vale só para compra na loja; partida valendo não tem reembolso. Informe o número do pedido, a data da compra e o motivo. Nunca mande senha nem dados do cartão."},
   {id:"duvidas",label:"Dúvidas",emoji:"❓",desc:"Perguntas sobre os apps e campeonatos",
     dica:"Escreva sua dúvida com o máximo de detalhes. Logo alguém da equipe responde."},
   {id:"parceria",label:"Parceria",emoji:"\u{1F91D}",desc:"Proposta de parceria ou divulgação",
@@ -46,8 +51,14 @@ function panel(baseUrl=""){
   if(/^https:\/\//.test(baseUrl))embed.setImage(`${baseUrl}/images/suporte-banner.webp?v=2`);
   return {embeds:[embed],components:[menuRow()],allowedMentions:{parse:[]}};
 }
-function closeRow(){
-  return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:fechar").setStyle(ButtonStyle.Danger)
+// Cargos que podem assumir o ticket (dono, 2026-12-30). O Discord mostra o botão para todos; quem não tem o cargo recebe um aviso.
+const RESOLVER=["1544097511415877712","1549570836405555300","1543729046569877514"];
+const podeResolver=member=>RESOLVER.some(r=>Boolean(member?.roles?.cache?.has?.(r)));
+function closeRow(resolvendo=false){
+  return new ActionRowBuilder().addComponents(resolvendo
+    ?new ButtonBuilder().setCustomId("ticket:bot").setStyle(ButtonStyle.Secondary).setLabel("Ligar o bot").setEmoji("🤖")
+    :new ButtonBuilder().setCustomId("ticket:resolver").setStyle(ButtonStyle.Success).setLabel("Resolver situação").setEmoji("🛠️"),
+  new ButtonBuilder().setCustomId("ticket:fechar").setStyle(ButtonStyle.Danger)
     .setLabel("Fechar ticket").setEmoji("\u{1F512}"));
 }
 
@@ -69,7 +80,7 @@ async function abertoDe(store,guild,uid){
     const id=r.key.slice(KEYP.length);
     const th=guild.channels.cache.get(id)||await guild.channels.fetch(id).catch(()=>null);
     if(th&&!th.archived)return th;
-    salvar(store,id,{...d,open:false});
+    salvar(store,id,{...(ler(store,id)||d),open:false}); // rele: a equipe pode ter clicado num botao nesse meio tempo
   }
   return null;
 }
@@ -95,7 +106,7 @@ async function abrirAgora(i,cfg,store,t){
   const staff=/^\d{16,22}$/.test(cfg.ticketStaffRole||"")&&guild.roles.cache.has(cfg.ticketStaffRole)?cfg.ticketStaffRole:"";
   const thread=await i.channel.threads.create({name:channelName(t.id,i.user.username),type:ChannelType.PrivateThread,
     invitable:false,autoArchiveDuration:10080,reason:`Ticket de ${t.label} aberto por ${i.user.username}`});
-  salvar(store,thread.id,{uid:i.user.id,tipo:t.id,open:true});
+  salvar(store,thread.id,{uid:i.user.id,tipo:t.id,open:true,botao:true});
   await thread.members.add(i.user.id).catch(e=>console.warn("[ticket] adicionar",e.message));
   const embed=new EmbedBuilder().setColor(COR).setTitle(`${t.emoji} Ticket \u2022 ${t.label}`)
     .setDescription([`Ol\u00e1 <@${i.user.id}>! Seu atendimento foi aberto.`,"",t.dica,"","Quando terminar, clique em **Fechar ticket**."].join("\n"))
@@ -103,7 +114,34 @@ async function abrirAgora(i,cfg,store,t){
   // Marcar o cargo de suporte no tópico privado chama a equipe para dentro dele.
   await thread.send({content:`<@${i.user.id}>${staff?` <@&${staff}>`:""}`,embeds:[embed],components:[closeRow()],
     allowedMentions:{users:[i.user.id],roles:staff?[staff]:[]}});
+  if(t.id==="denuncia")await thread.send(require("./denuncia").pergunta()).catch(e=>console.warn("[denuncia] pergunta",e.message));
   return i.editReply({content:`\u2705 Ticket aberto: <#${thread.id}>`,allowedMentions:{parse:[]}});
+}
+
+/** "Resolver situação" (o bot para) e "Ligar o bot" (volta). Só os cargos de RESOLVER. */
+async function resolver(i,store,parar){
+  const d=ler(store,i.channel?.id);
+  if(!d?.uid)return i.reply({...ephemeral,content:"Este tópico não é um ticket."});
+  if(!podeResolver(i.member))return i.reply({...ephemeral,content:"Só a equipe (ADM e moderadores) pode usar este botão."});
+  if(d.fechadoPor&&!d.open)return i.reply({...ephemeral,content:"Este ticket já foi fechado."});
+  const mudou=Boolean(d.resolvendo)!==parar;
+  // Grava antes de falar com o Discord: o bot já para, mesmo se a tela demorar.
+  if(mudou)salvar(store,i.channel.id,{...d,botao:true,resolvendo:parar?i.user.id:""});
+  await i.update({components:[closeRow(parar)]}).catch(e=>console.warn("[ticket] botão",e.message));
+  if(mudou)await i.channel.send({content:parar
+    ?`🛠️ <@${i.user.id}> assumiu este atendimento. O bot não responde mais aqui.`
+    :"🤖 Bot ligado de novo. Pode mandar sua dúvida!",allowedMentions:{parse:[]}}).catch(e=>console.warn("[ticket] aviso",e.message));
+}
+/** Ticket aberto antes do botão existir: coloca o botão na mensagem de abertura. Nunca lança. */
+async function garantirBotao(th,store){
+  try{
+    const msgs=await th.messages.fetch({after:th.id,limit:20});
+    const abertura=[...msgs.values()].find(x=>x.author?.id===th.client.user.id&&x.components?.some(l=>l.components?.some(c=>c.customId==="ticket:fechar")));
+    if(!abertura)return false;
+    await abertura.edit({components:[closeRow(Boolean(ler(store,th.id)?.resolvendo))]});
+    const d=ler(store,th.id);if(d?.uid)salvar(store,th.id,{...d,botao:true});
+    return true;
+  }catch(e){console.warn("[ticket] botão",e.message);return false;}
 }
 
 async function fechar(i,cfg,store){
@@ -124,6 +162,8 @@ async function handle(i,cfg,store){
   const id=String(i.customId||"");
   if(id==="ticket:abrir"&&i.isStringSelectMenu?.()){await abrir(i,cfg,store);return true;}
   if(id==="ticket:fechar"&&i.isButton?.()){await fechar(i,cfg,store);return true;}
+  if(id==="ticket:denunciar"&&i.isUserSelectMenu?.()){await require("./denuncia").escolheu(i,store);return true;}
+  if((id==="ticket:resolver"||id==="ticket:bot")&&i.isButton?.()){await resolver(i,store,id==="ticket:resolver");return true;}
   return false;
 }
 
@@ -148,4 +188,4 @@ async function syncPanel(client,store,cfg){
   }catch(error){console.warn("[ticket] painel",error.message);return false;}
 }
 
-module.exports={TIPOS,panel,handle,syncPanel,_test:{owner,channelName,menuRow,closeRow,abrir,fechar}};
+module.exports={TIPOS,ler,salvar,panel,handle,syncPanel,podeResolver,garantirBotao,_test:{owner,channelName,menuRow,closeRow,abrir,fechar}};

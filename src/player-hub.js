@@ -10,6 +10,7 @@
  */
 const store=require("./store");
 const community=require("./community");
+const {GAMES}=require("./games");
 
 const ID=/^\d{16,22}$/;
 const HANDLE=/^[a-z0-9](?:[a-z0-9_.]{1,18}[a-z0-9])$/;
@@ -63,6 +64,27 @@ const lookOf=v=>{
   const pega=(k,def)=>LOOK[k].some(([id])=>id===o[k])?o[k]:def;
   return {fundo:pega("fundo","padrao"),moldura:pega("moldura","nenhuma"),efeito:pega("efeito","padrao")};
 };
+
+/*
+ * Jogo padrão (dono, 29 Dez 2026): a pessoa escolhe em Configurações e, ao abrir a BLACK HOLE, cai direto na
+ * página desse jogo. Vazio = abre o Início. Jogo que saiu da lista deixa de valer sozinho.
+ */
+const jogoValido=v=>GAMES.some(g=>g.id===v)?v:"";
+/** Página do jogo padrão ("" quando a pessoa não escolheu). Só lê: não cria @nick nem linha nova. */
+function paginaPadrao(discordId){
+  const r=row(discordId),id=jogoValido(parse(r&&r.data_json).jogo);
+  return id?"/jogo/"+id:"";
+}
+/** Grava o jogo padrão; vazio volta a abrir o Início. */
+function salvarJogoPadrao(discordId,valor){
+  if(!community.account(discordId))throw fail("Conta não encontrada.");
+  const id=String(valor||"").trim();
+  if(id&&!jogoValido(id))throw fail("Escolha um jogo da lista.");
+  const next=plain(hub(discordId));
+  next.jogo=id;
+  write(discordId,next,undefined);
+  return id;
+}
 
 const parse=json=>{try{const v=JSON.parse(json||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch{return {};}};
 const short=(v,max)=>String(v==null?"":v).replace(/[\u0000-\u001f\u007f<>]+/g," ").replace(/\s+/g," ").trim().slice(0,max);
@@ -165,6 +187,7 @@ function hubFrom(r){
     showcase:Array.isArray(d.showcase)?[...new Set(d.showcase.map(String))].filter(id=>ACHIEVEMENTS.some(a=>a.id===id)).slice(0,3):[],
     accent:ACCENTS.includes(d.accent)?d.accent:"roxo",
     look:lookOf(d.look),
+    jogo:jogoValido(d.jogo),
   };
 }
 function write(discordId,data,handle){
@@ -173,7 +196,7 @@ function write(discordId,data,handle){
   if(current)store.run("UPDATE player_hub SET data_json=?,handle=?,updated_at=CURRENT_TIMESTAMP WHERE discord_id=?",json,handle===undefined?current.handle:handle,String(discordId));
   else store.run("INSERT INTO player_hub(discord_id,handle,data_json) VALUES(?,?,?)",String(discordId),handle===undefined?null:handle,json);
 }
-const plain=h=>({funcoes:h.funcoes,horarios:h.horarios,links:h.links,showcase:h.showcase,accent:h.accent,look:h.look});
+const plain=h=>({funcoes:h.funcoes,horarios:h.horarios,links:h.links,showcase:h.showcase,accent:h.accent,look:h.look,jogo:h.jogo});
 
 function fail(message){const e=new Error(message);e.expose=true;return e;}
 
@@ -363,5 +386,5 @@ function careerOf(discordId){
 }
 function _resetRarity(){rarityCache={at:0,pct:{},total:0};}
 
-module.exports={FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,LOOK,SO_CAIXA,soCaixa,temItemDeCaixa,saveLook,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
+module.exports={paginaPadrao,salvarJogoPadrao,FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,LOOK,SO_CAIXA,soCaixa,temItemDeCaixa,saveLook,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
   achievementsFor,showcaseFor,careerOf,rarity,_resetRarity};

@@ -205,48 +205,49 @@ function home({preview=false}={}){
     body,styles:["home.css","home-luas.css"],scripts:["ui/home-scroll.js","ui/home-luas.js"],modules:["motion/void-hole.js"]});
 }
 /**
- * Tela de início ESTÁTICA (dono, 20 Dez 2026): "/" abre leve em qualquer computador — uma imagem fixa do buraco
- * negro (32 KB, gerada da própria cena), o título e os botões, sem canvas, sem rolagem animada e sem bibliotecas de
- * animação. "Quero conhecer" abre a página de início completa (/inicio) numa nova guia.
- * Medidas: imagem em WebP com tamanho certo para cada tela (1280/1920 e uma em pé para celular), prioridade alta só
- * nela, largura/altura fixas (nada pula ao carregar), nenhum script além do básico do site e cabe numa tela só.
+ * Tela de início (dono, 30 Dez 2026: layout 6 "Baralho" do quadro). De um lado a frase do site e "Conhecer o site", que abre
+ * a página completa do buraco negro (/inicio) na mesma guia; do outro, os jogos da pessoa como cartas na mão, com o último
+ * jogado na frente. Jogar e Campeonatos valem para a carta da frente (Campeonatos abre a aba daquele jogo). No celular é uma
+ * coluna só, com o Jogar na primeira tela e o "Conhecer o site" por último. Leve em qualquer computador: sem cena 3D e sem
+ * bibliotecas; o fundo de cada jogo é uma imagem de menos de 1 KB já desfocada. Sem JavaScript, as cartas são links.
  */
-/*
- * Início estático (dono, 21 Dez 2026: layout 3 "Vitrine" do quadro, "use essa por enquanto"): texto à esquerda e,
- * à direita, a vitrine inclinada com as capas dos jogos saindo do brilho do VOID. Imagem parada e capas leves
- * (srcset): nada de cena 3D nem bibliotecas. Cada capa abre a página do jogo; atalhos com ícone embaixo.
- */
-const INI_ORDEM=["free-fire","valorant","fortnite","fate-trigger","superhero","gta-vi","el-rush"];
-const INI_ICONE={
-  Campeonatos:'<path d="M7 3h10v2h3v3a4 4 0 0 1-4 4 5 5 0 0 1-3 2.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8 12a4 4 0 0 1-4-4V5h3V3Zm-1 4v1a2 2 0 0 0 1.2 1.8A5 5 0 0 1 7 9V7H6Zm12 0h-1v2c0 .3 0 .5-.2.8A2 2 0 0 0 18 8V7Z"/>',
-  Guildas:'<path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Zm0 4 4 1.6V11c0 3-1.7 5.6-4 6.8V6Z"/>',
-  Loja:'<path d="M7 7a5 5 0 0 1 10 0h3l1 15H3L4 7h3Zm2 0h6a3 3 0 0 0-6 0Z"/>',
-  "Seu perfil":'<path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6Z"/>'
-};
-function homeEstatica(){
-  const {GAMES}=require("../../src/games");
-  const jogos=[...INI_ORDEM.map(id=>GAMES.find(g=>g.id===id)).filter(Boolean),...GAMES.filter(g=>!INI_ORDEM.includes(g.id))];
-  const capas=jogos.slice(0,7).map(g=>`<a class="bh-ini-jogo" href="/jogo/${h(g.id)}" aria-label="${h(g.name)}"><img src="${assetUrl(`images/jogo-${g.id}-600.webp`)}"
-      srcset="${assetUrl(`images/jogo-${g.id}-cover.webp`)} 224w, ${assetUrl(`images/jogo-${g.id}-600.webp`)} 600w" sizes="(max-width:760px) 36vw, 11vw"
-      width="600" height="801" alt="" decoding="async"></a>`).join("");
-  const quero=`<a class="bh-btn" data-size="lg" href="/inicio" target="_blank" rel="noopener" aria-label="Quero conhecer (abre em nova guia)">Quero conhecer <span aria-hidden="true">↗</span></a>`;
-  const body=`<section class="bh-ini">
-    <picture class="bh-ini-bg"><source media="(max-width:760px) and (orientation:portrait)" srcset="${assetUrl("images/inicio-void-m.webp")}" width="720" height="1280">
-      <img src="${assetUrl("images/inicio-void.webp")}" srcset="${assetUrl("images/inicio-void-1280.webp")} 1280w, ${assetUrl("images/inicio-void.webp")} 1920w" sizes="100vw"
-        width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture>
-    <div class="bh-wrap bh-ini-main">
-      <div class="bh-ini-copy">
-        <span class="bh-ini-eye"><i aria-hidden="true"></i>${jogos.length} jogos · um só lugar</span>
-        <h1>Boas-Vindas<br>ao <span class="bh-ini-void">VOID</span></h1>
-        <p class="bh-ini-lead">Escolha o seu jogo, entre numa guilda e jogue os campeonatos da BLACK HOLE.</p>
-        <div class="bh-row">${quero}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/campeonatos"})}</div>
-        <small class="bh-ini-hint">“Quero conhecer” abre a página completa numa nova guia.</small>
-      </div>
-      <nav class="bh-ini-vit" aria-label="Jogos da BLACK HOLE"><div class="bh-ini-vit-in">${capas}<a class="bh-ini-jogo is-todos" href="/campeonatos"><b>Ver todos</b><span>os jogos →</span></a></div></nav>
+const INI_ORDEM=["el-rush","free-fire","valorant","fortnite","gta-vi","fate-trigger","superhero"];
+const INI_TIPO={"BATTLE ROYALE":"Battle royale","BATTLE ROYALE MOBILE":"Battle royale no celular","TACTICAL BATTLE ROYALE":"Battle royale tático","TACTICAL FPS":"FPS tático","OPEN WORLD":"Mundo aberto"};
+function jogosDoInicio(viewer){
+  const {recentes,quando}=require("../../src/jogos-recentes"),pv=require("../../src/partida-valendo");
+  const eu=viewer&&viewer.userId||"",rec=new Map(recentes(eu).map(r=>[r.id,r.em]));
+  const guildas=new Map(eu?community.guildsFor(eu).map(g=>[g.game_id,g.name]):[]);
+  const peso=g=>rec.has(g.id)?[0,-rec.get(g.id)]:guildas.has(g.id)?[1,INI_ORDEM.indexOf(g.id)]:[2,(INI_ORDEM.indexOf(g.id)+99)%99];
+  return {jogou:rec.size>0,jogos:[...GAMES].sort((a,b)=>peso(a)[0]-peso(b)[0]||peso(a)[1]-peso(b)[1]).map(g=>{
+    return {id:g.id,nome:g.name,quando:rec.has(g.id)?"Jogado "+quando(rec.get(g.id)):guildas.has(g.id)?"Sua guilda: "+guildas.get(g.id):INI_TIPO[g.type]||"",
+      href:"/jogo/"+g.id,jogar:pv.JOGOS.has(g.id)?`/jogo/${g.id}/valendo`:"/jogo/"+g.id,camp:`/jogo/${g.id}/campeonatos`};
+  })};
+}
+function homeEstatica(viewer=require("../../src/request-context").current()?.session||null){
+  const {jogou,jogos}=jogosDoInicio(viewer),n=jogos.length,j=jogos[0];
+  const img=(g,i)=>`<img src="${assetUrl(`images/jogo-${g.id}-600.webp`)}" srcset="${assetUrl(`images/jogo-${g.id}-thumb.webp`)} 400w, ${assetUrl(`images/jogo-${g.id}-600.webp`)} 600w"
+      sizes="(max-width:900px) 58vw, 400px" width="600" height="801" alt="" draggable="false" decoding="async"${i?"":' fetchpriority="high"'}>`;
+  // Carta k do baralho: 0 na frente, 1, 2 e 3 atrás; a última espera do outro lado para voltar com a seta.
+  const lugar=i=>i<4?"is-c"+i:i===n-1?"is-fim":"is-fora";
+  const capas=jogos.map((g,i)=>`<a class="bh-car-capa ${lugar(i)}" href="${h(g.href)}" draggable="false" aria-label="${h(g.nome)}" data-car-capa="${h(g.id)}" data-nome="${h(g.nome)}" data-quando="${h(g.quando)}" data-jogar="${h(g.jogar)}" data-camp="${h(g.camp)}">${img(g,i)}</a>`).join("");
+  const seta=(lado,rotulo,d)=>`<button type="button" class="bh-car-seta is-${lado}" data-car-${lado} aria-label="${rotulo}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;
+  const seguir='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
+  const body=`<section class="bh-car" data-car data-jogo="${h(j.id)}">
+    <div class="bh-car-fundo" aria-hidden="true">${jogos.map(g=>`<i class="f-${h(g.id)}"></i>`).join("")}</div>
+    <div class="bh-car-site">
+      <h1><span>Um jogo, </span><span>um time, </span><span>um propósito<i>.</i></span></h1>
+      <p class="bh-car-frase">Monte sua equipe ou entre em uma guilda com convite.</p>
+      <a class="bh-placa is-conhecer" href="/inicio"><b>Conhecer o site</b><i>${seguir}</i></a>
     </div>
-    <nav class="bh-wrap bh-ini-find" aria-label="O que você encontra aqui"><ul>${FIND.map(f=>`<li><a href="${h(f.href)}" title="${h(f.text)}"><svg viewBox="0 0 24 24" aria-hidden="true">${INI_ICONE[f.title]||""}</svg>${h(f.title)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul></nav>
+    <div class="bh-car-jogos">
+      <h2 class="bh-visually-hidden">${jogou?"Jogados recentes":"Escolha o seu jogo"}</h2>
+      <div class="bh-car-pista" data-car-pista role="group" aria-label="Jogos">${capas}${seta("volta","Jogo anterior","M15 5l-7 7 7 7")}${seta("vai","Próximo jogo","M9 5l7 7-7 7")}</div>
+      <p class="bh-car-nome" aria-live="polite"><b data-car-nome>${h(j.nome)}</b> <span data-car-quando>${h(j.quando)}</span></p>
+      <a class="bh-placa is-jogar" href="${h(j.jogar)}" data-car-jogar aria-label="Jogar ${h(j.nome)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17L21 12z"/></svg><b>Jogar</b></a>
+      <a class="bh-placa is-camp" href="${h(j.camp)}" data-car-camp><i aria-hidden="true"></i><span><b>Campeonatos</b><small>de <span data-car-de>${h(j.nome)}</span></small></span></a>
+    </div>
   </section>`;
-  return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
-    body,styles:["inicio.css"],motion:false,reveal:false});
+  return c.page({title:"BLACK HOLE ESPORTS",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
+    body,styles:["inicio.css"],scripts:["ui/inicio.js"],motion:false,reveal:false,rodape:false});
 }
 module.exports={home,homeEstatica,hermesBanner};

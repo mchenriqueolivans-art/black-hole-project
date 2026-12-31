@@ -9,7 +9,8 @@
  * 2. Conta: só os IDs do Discord em COFRE_IDS (vazio = só o dono), com a sessão de painel em dia
  *    (login do Discord com verificação em duas etapas, cai após 30 min sem uso).
  * 3. Senha do cofre: guardada só como hash scrypt (sal aleatório). 5 erros travam o cofre por
- *    30 minutos. Abrir o cofre vale 10 minutos, preso à sessão e ao endereço do cofre.
+ *    30 minutos. Aberto, o cofre fecha sozinho depois de 10 minutos SEM USO e nunca passa de 2 horas
+ *    (dono, 27 Dez 2026: o Financeiro e os Jogadores moram aqui dentro), preso à sessão e ao endereço do cofre.
  * 4. Cada decisão (pagar/recusar saque, aceitar/recusar depósito) pede a senha de novo.
  * Tudo vai para a auditoria (audit_logs, eventos "cofre.*").
  *
@@ -24,7 +25,8 @@ const referrals=require("./referrals");
 const {config,paymentReadiness}=require("./config");
 
 const OWNER_ID="1005627760485597236";
-const UNLOCK_MS=10*60*1000;
+const UNLOCK_MS=10*60*1000;          // sem uso
+const UNLOCK_MAX_MS=2*60*60*1000;    // no total, mesmo usando
 const MAX_FAILS=5;
 const LOCK_MS=30*60*1000;
 const SCRYPT={N:32768,r:8,p:1,maxmem:64*1024*1024};
@@ -105,7 +107,7 @@ function verify(actor,password,now=Date.now()){
   return true;
 }
 
-/* ---------- cofre aberto (10 min, preso à sessão) ---------- */
+/* ---------- cofre aberto (10 min sem uso, 2 h no máximo, preso à sessão) ---------- */
 const unlocked=new Map();
 const sha=v=>crypto.createHash("sha256").update(String(v)).digest("hex");
 function unlock(actor,sessionKey,password,now=Date.now()){
@@ -113,7 +115,7 @@ function unlock(actor,sessionKey,password,now=Date.now()){
   for(const [k,v] of unlocked)if(v.exp<=now)unlocked.delete(k);
   while(unlocked.size>=50)unlocked.delete(unlocked.keys().next().value);
   const token=crypto.randomBytes(32).toString("hex");
-  unlocked.set(sha(token),{actor:String(actor),session:sha(sessionKey),exp:now+UNLOCK_MS});
+  unlocked.set(sha(token),{actor:String(actor),session:sha(sessionKey),exp:now+UNLOCK_MS,fim:now+UNLOCK_MAX_MS});
   store.audit("cofre.aberto",null,actor,"");
   return token;
 }
@@ -122,7 +124,9 @@ function isUnlocked(token,actor,sessionKey,now=Date.now()){
   const entry=unlocked.get(sha(token));
   if(!entry)return false;
   if(entry.exp<=now){unlocked.delete(sha(token));return false;}
-  return entry.actor===String(actor)&&entry.session===sha(sessionKey)&&allowed(actor);
+  const ok=entry.actor===String(actor)&&entry.session===sha(sessionKey)&&allowed(actor);
+  if(ok)entry.exp=Math.min(now+UNLOCK_MS,entry.fim);   // cada página aberta conta mais 10 minutos, até o limite
+  return ok;
 }
 function lock(token){if(token)unlocked.delete(sha(token));}
 
@@ -136,6 +140,9 @@ const id=v=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<1)fail("Pedido inv
  */
 const ESTORNO_DIAS=90;
 function payoutRisk(discordId){
+  // Partida negada (29 Dez 2026): o saque espera o Concluído em Painel › Resolver situação.
+  if(require("./situacoes").emSituacao(discordId))
+    return {code:"em-situacao",message:"Pausado: esse jogador está numa partida negada. Resolva em Painel › Resolver situação e aperte Concluído."};
   if(store.row(`SELECT 1 x FROM audit_logs WHERE event='wallet.deposit.reversed' AND actor=?
     AND created_at>=datetime('now',?) LIMIT 1`,String(discordId),`-${ESTORNO_DIAS} days`))
     return {code:"estorno",message:`Essa conta teve depósito estornado nos últimos ${ESTORNO_DIAS} dias. Não pague este saque.`};
@@ -151,12 +158,12 @@ function payoutRisk(discordId){
 function decideWithdrawal(actor,password,withdrawalId,action,reason=""){
   verify(actor,password);
   const wid=id(withdrawalId);
-  if(!["iniciar","pagar","recusar"].includes(action))fail("Ação inválida.","invalido");
+  if(!["iniciar","pagar","recusar","cancelar"].includes(action))fail("Ação inválida.","invalido");
   let blocked=null;
   const result=store.tx(()=>{
     const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
     if(!w)fail("Saque não encontrado.","invalido");
-    if(w.status==="cancelled"&&action!=="recusar")fail("NÃO faça o Pix: o jogador cancelou esse saque.","cancelado-jogador");
+    if(w.status==="cancelled"&&!["recusar","cancelar"].includes(action))fail("NÃO faça o Pix: o jogador cancelou esse saque.","cancelado-jogador");
     if(w.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
     const meta=extra=>JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,motivo:String(reason||"").slice(0,200),...extra});
     if(action==="iniciar"){
@@ -172,9 +179,15 @@ function decideWithdrawal(actor,password,withdrawalId,action,reason=""){
     const asaasSt=require("./asaas").payoutState(wid);
     if(asaasSt&&["enviando","enviado","incerto","pago"].includes(asaasSt.state))
       fail("Esse saque está no Asaas ("+asaasSt.state+"). Confira no painel do Asaas; o site fecha sozinho quando a transferência cair ou falhar.","asaas-em-andamento");
+    // Mesmo cuidado com o saque automático do Mercado Pago (22 Dez 2026).
+    const mpSt=require("./mp-saque").payoutState(wid);
+    if(mpSt&&require("./mp-saque").ESTADOS_ATIVOS.includes(mpSt.state))
+      fail("Esse saque está no Mercado Pago ("+mpSt.state+"). O site fecha sozinho quando o Pix cair ou falhar.","mp-em-andamento");
     if(action==="pagar"&&!w.paying_at)fail("Clique em \"Vou pagar agora\" antes de fazer o Pix.","sem-trava");
-    referrals.decideWithdrawal(wid,action==="pagar"?"paid":"rejected",actor);
-    store.audit(action==="pagar"?"cofre.saque.pago":"cofre.saque.recusado",null,actor,meta());
+    // "Não paguei: cancelar" (27 Dez 2026) só responde a um pedido do jogador; o valor volta para o saldo dele.
+    if(action==="cancelar"&&!w.cancelar_em)fail("O jogador não pediu para cancelar esse saque.","invalido");
+    referrals.decideWithdrawal(wid,action==="pagar"?"paid":action==="cancelar"?"cancelled":"rejected",actor);
+    store.audit(action==="pagar"?"cofre.saque.pago":action==="cancelar"?"cofre.saque.cancelado":"cofre.saque.recusado",null,actor,meta());
     return w;
   });
   // Bloqueio fica registrado (fora da transação, que só leu) e o Cofre mostra o motivo.
@@ -196,6 +209,8 @@ async function payWithAsaas(actor,password,withdrawalId,{asaas=require("./asaas"
     if(row.status==="cancelled")fail("NÃO pague: o jogador cancelou esse saque.","cancelado-jogador");
     if(row.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
     if(!row.paying_at)fail("Clique em \"Vou pagar agora\" antes.","sem-trava");
+    if(row.cancelar_em)fail("NÃO pague: o jogador pediu para cancelar esse saque.","cancelar-pedido");
+    if(require("./mp-saque").payoutState(wid))fail("Esse saque já foi mandado pelo Mercado Pago.","outro-meio");
     const risk=payoutRisk(row.discord_id);
     if(risk)fail(risk.message,risk.code);
     asaas.reservePayout(row,actor);
@@ -206,23 +221,123 @@ async function payWithAsaas(actor,password,withdrawalId,{asaas=require("./asaas"
   return out;
 }
 /*
+ * Saque automático pelo Mercado Pago (dono, 22 Dez 2026: "você aprova no Cofre e o Pix sai sozinho").
+ * Um clique com a senha: trava o saque (o jogador não cancela mais), confere o risco, reserva no banco e só então
+ * chama o Mercado Pago. Vira "pago" quando a conferência na API diz que o Pix caiu (src/mp-saque.js).
+ */
+async function payWithMercadoPago(actor,password,withdrawalId,opts={}){
+  verify(actor,password);
+  return enviarPeloMercadoPago(actor,withdrawalId,opts);
+}
+/**
+ * Saque na hora (dono, 22 Dez 2026): o próprio site manda o Pix, SEM a senha, só quando src/saque-na-hora.js já
+ * conferiu as regras (até R$ 50 no dia, sem aviso, dentro do teto). Mesmas travas do botão: risco, outro meio, reserva.
+ */
+async function pagarSozinho(withdrawalId,{meio="mercadopago",...opts}={}){
+  if(meio==="asaas")return enviarPeloAsaas("automatico",withdrawalId,opts);
+  return enviarPeloMercadoPago("automatico",withdrawalId,{...opts,naHora:true});
+}
+/** O mesmo saque na hora, pelo Asaas (dono, 29 Dez 2026): trava, confere o risco e reserva numa transação; só então envia. */
+async function enviarPeloAsaas(actor,withdrawalId,{asaas=require("./asaas"),fetcher}={}){
+  if(!asaas.saqueLigado())fail("O saque automático do Asaas não está ligado.","asaas-desligado");
+  const wid=id(withdrawalId);
+  let blocked=null;
+  const w=store.tx(()=>{
+    const row=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+    if(!row)fail("Saque não encontrado.","invalido");
+    if(row.status==="cancelled")fail("NÃO pague: o jogador cancelou esse saque.","cancelado-jogador");
+    if(row.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
+    if(row.cancelar_em)fail("NÃO pague: o jogador pediu para cancelar esse saque.","cancelar-pedido");
+    if(row.paying_at)fail("Esse saque já está com o Cofre.","ja-travado");
+    if(require("./mp-saque").payoutState(wid))fail("Esse saque já foi mandado pelo Mercado Pago.","outro-meio");
+    const risk=payoutRisk(row.discord_id);
+    if(risk){blocked={risk,meta:JSON.stringify({id:wid,quem:row.discord_id,valor:row.amount_cents,por:risk.code,via:"asaas"})};return row;}
+    referrals.startPayout(wid,actor);
+    store.audit("cofre.saque.em_pagamento",null,actor,JSON.stringify({id:wid,quem:row.discord_id,valor:row.amount_cents}));
+    store.run("UPDATE referral_withdrawals SET na_hora_em=CURRENT_TIMESTAMP WHERE id=?",wid);
+    const locked=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+    asaas.reservePayout(locked,actor);
+    return locked;
+  });
+  if(blocked){store.audit("cofre.saque.bloqueado",null,actor,blocked.meta);fail(blocked.risk.message,blocked.risk.code);}
+  const out=await asaas.sendPayout(w,actor,fetcher?{fetcher}:{});
+  store.audit("cofre.saque.asaas",null,actor,JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,transferencia:out.tid}));
+  return out;
+}
+async function enviarPeloMercadoPago(actor,withdrawalId,{mp=require("./mp-saque"),fetcher,naHora=false}={}){
+  if(!mp.ready())fail("O saque automático do Mercado Pago ainda não está ligado.","mps-desligado");
+  const wid=id(withdrawalId);
+  let blocked=null;
+  const w=store.tx(()=>{
+    const row=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+    if(!row)fail("Saque não encontrado.","invalido");
+    if(row.status==="cancelled")fail("NÃO pague: o jogador cancelou esse saque.","cancelado-jogador");
+    if(row.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
+    if(row.cancelar_em)fail("NÃO pague: o jogador pediu para cancelar esse saque.","cancelar-pedido");
+    if(require("./asaas").payoutState(wid))fail("Esse saque já foi mandado pelo Asaas.","outro-meio");
+    if(mp.payoutState(wid))fail("Esse saque já foi enviado ao Mercado Pago.","mp-ja-enviado");
+    const risk=payoutRisk(row.discord_id);
+    if(risk){blocked={risk,meta:JSON.stringify({id:wid,quem:row.discord_id,valor:row.amount_cents,por:risk.code,via:"mercadopago"})};return row;}
+    if(naHora&&row.paying_at)fail("Esse saque já está com o Cofre.","ja-travado");
+    if(!row.paying_at){referrals.startPayout(wid,actor);store.audit("cofre.saque.em_pagamento",null,actor,JSON.stringify({id:wid,quem:row.discord_id,valor:row.amount_cents}));}
+    if(naHora)store.run("UPDATE referral_withdrawals SET na_hora_em=CURRENT_TIMESTAMP WHERE id=?",wid);
+    const locked=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+    mp.reservePayout(locked,actor);
+    return locked;
+  });
+  if(blocked){store.audit("cofre.saque.bloqueado",null,actor,blocked.meta);fail(blocked.risk.message,blocked.risk.code);}
+  const out=await mp.sendPayout(w,actor,fetcher?{fetcher}:{});
+  store.audit("cofre.saque.mercadopago",null,actor,JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,payout:out.pid}));
+  return out;
+}
+/** Envio incerto: repete com a mesma referência (o Mercado Pago devolve o que já existe; não paga duas vezes). */
+async function retryMercadoPago(actor,password,withdrawalId,{mp=require("./mp-saque"),fetcher}={}){
+  verify(actor,password);
+  if(!mp.ready())fail("O saque automático do Mercado Pago ainda não está ligado.","mps-desligado");
+  const wid=id(withdrawalId);
+  const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+  const st=mp.payoutState(wid);
+  if(!w||w.status!=="requested"||!st||st.state!=="incerto")fail("Só saque com envio incerto pode ser repetido.","invalido");
+  const out=await mp.sendPayout(w,actor,fetcher?{fetcher}:{});
+  store.audit("cofre.saque.mercadopago.repetido",null,actor,JSON.stringify({id:wid,payout:out.pid}));
+  return out;
+}
+/** Último recurso para envio incerto, depois de conferir no app do Mercado Pago: "caiu" marca pago; "nao-saiu" libera. */
+function resolveMercadoPago(actor,password,withdrawalId,what,{mp=require("./mp-saque")}={}){
+  verify(actor,password);
+  const wid=id(withdrawalId);
+  if(!["caiu","nao-saiu"].includes(what))fail("Ação inválida.","invalido");
+  store.tx(()=>{
+    const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+    if(!w||w.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
+    mp.resolveManual(wid,what==="caiu",actor);
+  });
+}
+/*
  * Depósito em análise (segurança, 2026-12-06): aceitar só se o pagamento estiver APROVADO no Mercado
  * Pago na hora da decisão. Entra no saldo o menor valor entre o pago e o pedido, e o payment_id fica
  * gravado para um estorno futuro descontar de novo. Com o Mercado Pago desligado, aceitar não existe.
  */
-async function decideDeposit(actor,password,depositId,action,reason="",{mp=null,ready=null}={}){
+async function decideDeposit(actor,password,depositId,action,reason="",{mp=null,ready=null,fetcher}={}){
   verify(actor,password);
   const did=id(depositId);
   const d=store.row("SELECT * FROM wallet_deposits WHERE id=?",did);
   if(!d)fail("Depósito não encontrado.","invalido");
   let credited=null,paidCents=null;
+  const doAsaas=/^asaas-pay_[A-Za-z0-9_-]{4,64}$/.test(String(d.payment_id||"")); // depósito pelo Asaas (29 Dez 2026)
   if(action==="aceitar"){
     // Só o que caiu em análise (o Mercado Pago avisou, mas algo não bateu) pode ser aceito à mão.
     if(d.status!=="review")fail("Só depósito em análise pode ser aceito aqui. Os outros o Mercado Pago confirma sozinho.","resolvido");
-    if(!(ready?ready():paymentReadiness().ready))fail("O Mercado Pago está desligado no site. Não dá para conferir o Pix agora.","mp-desligado");
-    if(!d.payment_id||!/^\d{1,32}$/.test(String(d.payment_id)))fail("Esse depósito não tem pagamento do Mercado Pago ligado.","sem-pagamento");
+    if(!(ready?ready():doAsaas?require("./asaas").ready():paymentReadiness().ready))fail("O Mercado Pago está desligado no site. Não dá para conferir o Pix agora.","mp-desligado");
+    if(!doAsaas&&(!d.payment_id||!/^\d{1,32}$/.test(String(d.payment_id))))fail("Esse depósito não tem pagamento do Mercado Pago ligado.","sem-pagamento");
     let p;
-    try{p=await (mp||require("./mercadopago")).payment(d.payment_id);}
+    try{
+      if(doAsaas){
+        const pay=await require("./asaas").request("GET","/payments/"+String(d.payment_id).slice(6),null,fetcher?{fetcher}:{});
+        const ac=require("./asaas-carteira"),dono=ac.depositoDe(pay);
+        p=dono&&Number(dono.id)===did?{...ac.comoPagamento(pay,did),live_mode:config.mpCredentialMode==="production"}:null;
+      }else p=await (mp||require("./mercadopago")).payment(d.payment_id);
+    }
     catch{fail("Não deu para consultar o Mercado Pago agora. Tente de novo.","mp-erro");}
     paidCents=p&&typeof p.transaction_amount==="number"&&Number.isFinite(p.transaction_amount)?Math.round(p.transaction_amount*100):null;
     const ok=p&&p.status==="approved"&&String(p.id)===String(d.payment_id)&&String(p.external_reference||"")===`wc-dep-${did}`
@@ -300,5 +415,5 @@ function cancelCommission(actor,password,commissionId){
   catch{fail("Essa comissão já foi liberada.","resolvido");}
 }
 
-module.exports={payWithAsaas,base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,registerHidraSale,cancelCommission,reaisToCents,
-  decideWithdrawal,decideDeposit,payoutRisk,clearRecords,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};
+module.exports={pagarSozinho,payWithMercadoPago,retryMercadoPago,resolveMercadoPago,payWithAsaas,base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,registerHidraSale,cancelCommission,reaisToCents,
+  decideWithdrawal,decideDeposit,payoutRisk,clearRecords,overview,hashPassword,matchesHash,UNLOCK_MS,UNLOCK_MAX_MS,money:referrals.money};

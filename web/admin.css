@@ -516,7 +516,30 @@
 .bh-cofre-form{display:grid;gap:.9rem;max-width:380px}
 .bh-cofre-decide{display:grid;gap:.4rem;min-width:220px}
 .bh-cofre-decide .bh-input{padding:.45rem .6rem;font-size:.85rem}
+/* As 3 abas do Cofre, os botões de cada saque e a janela de senha (dono, 27 Dez 2026) */
+.bh-cofre-abas{margin-top:1rem}
+.bh-cofre-abas a{font-size:.95rem;font-weight:800}
+.bh-cofre-sair{display:inline-flex;gap:.5rem;align-items:center}
+.bh-cofre-bts{display:flex;flex-wrap:wrap;gap:.4rem}
+.bh-cofre-bt{white-space:nowrap}
+td>.bh-cofre-bts{flex-wrap:nowrap}
+.bh-cofre-dlg{width:min(440px,calc(100vw - 32px));margin:auto;padding:0;border:1px solid rgba(167,139,250,.35);border-radius:18px;background:#120b24;color:#f3f0fb;box-shadow:0 40px 90px -30px #000}
+.bh-cofre-dlg::backdrop{background:rgba(3,2,8,.76)}
+.bh-cofre-dlg form{display:grid;gap:.9rem;padding:1.4rem}
+.bh-cofre-dlg h2{margin:0;font-size:1.3rem}
+.bh-cofre-dlg p{margin:0;color:#c9c0e4;font-size:.92rem;line-height:1.5}
+.bh-cofre-dlg dl{display:grid;gap:.35rem;margin:0;padding:.8rem .95rem;border-radius:12px;background:rgba(167,139,250,.09)}
+.bh-cofre-dlg dl>div{display:flex;justify-content:space-between;gap:1rem;font-size:.9rem}
+.bh-cofre-dlg dt{color:#b9b0d6}.bh-cofre-dlg dd{margin:0;font-weight:800;text-align:right}
+.bh-cofre-cpf{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.8rem .95rem;border-radius:12px;border:1px dashed rgba(251,191,36,.55)}
+.bh-cofre-cpf[hidden],.bh-cofre-dlg .bh-field[hidden]{display:none}
+.bh-cofre-cpf span{flex:1 0 100%;font-size:.78rem;color:#b9b0d6}
+.bh-cofre-cpf code{flex:1;font-size:1.15rem;font-weight:800;color:#fff;background:none;padding:0;user-select:all}
+.bh-cofre-dlg .bh-field{margin:0}
+.bh-cofre-dlg-acts{display:grid;grid-template-columns:1fr 1.4fr;gap:.6rem}
+.bh-cofre-dlg-acts .bh-btn{width:100%;white-space:normal}
 .bh-cofre-warn{margin-top:.35rem;font-size:.78rem;color:#fbbf24}
+.bh-cofre-motivos{margin:.25rem 0 0;padding-left:1.1rem;display:grid;gap:.15rem}
 .bh-cofre-flash[data-tone="danger"]{border-color:rgba(248,113,113,.45);color:#fecaca;background:rgba(127,29,29,.25)}
 .bh-adm tr[data-open="1"] td{background:rgba(124,58,237,.07)}
 
@@ -806,3 +829,7 @@ form.is-steps .bh-cn-basic,form.is-steps .bh-cf,form.is-steps .bh-pz,form.is-ste
 
 /* Campeonatos limpo (12 Dez 2026): links para Finalizados e Todos embaixo dos cart\u00f5es. */
 .bh-cl-more{margin-top:18px}
+.bh-adm-loss{margin:.75rem 0 0;line-height:1.45}
+.bh-adm-loss .bh-adm-link{margin-left:.35rem}
+/* Cofre: os 5 números numa linha só no computador */
+@media (min-width:1100px){.bh-adm-stats:has(> :nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}}

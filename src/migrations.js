@@ -1668,6 +1668,120 @@ const MIGRATIONS=Object.freeze([
       CREATE INDEX pv_convites_partida ON pv_convites(partida_id,status);
       ALTER TABLE wallet_deposits ADD COLUMN valendo_id INTEGER;
       ALTER TABLE wallet_deposits ADD COLUMN valendo_lado INTEGER;`)
+  },
+  {
+    version:73,
+    name:"bonus_convite_por_gasto",
+    // Auditoria de dinheiro (dono, 21 Dez 2026): o bônus de R$ 4 do convite passa a sair quando o convidado GASTA R$ 20
+    // no site (antes bastava depositar: conta falsa depositava, doava e o bônus virava saque). regra_gasto=1 marca os
+    // bônus da regra nova: só esses saem se o gasto for devolvido. Os antigos (0) seguem a regra do estorno do depósito.
+    up:db=>db.exec("ALTER TABLE referral_rewards ADD COLUMN regra_gasto INTEGER NOT NULL DEFAULT 0")
+  },
+  {
+    version:74,
+    name:"saque_na_hora",
+    // Saque na hora (dono, 22 Dez 2026): revisao = motivos (JSON) de um saque segurado para o dono confirmar;
+    // na_hora_em = quando o site mandou o Pix sozinho (conta no teto diário do site).
+    up:db=>db.exec(`ALTER TABLE referral_withdrawals ADD COLUMN revisao TEXT;
+      ALTER TABLE referral_withdrawals ADD COLUMN na_hora_em TEXT;`)
+  },
+  {
+    version:75,
+    name:"pv_estornos",
+    // Partida Valendo (dono, 22 Dez 2026): depósito estornado (MED) de quem PERDEU uma partida já paga. A parte paga
+    // com esse dinheiro volta de quem ganhou (de_id = quem pagou com o depósito estornado; discord_id = quem devolve).
+    up:db=>db.exec(`CREATE TABLE pv_estornos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        deposito_id INTEGER NOT NULL,
+        de_id TEXT NOT NULL,
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE UNIQUE INDEX pv_estornos_um ON pv_estornos(partida_id,de_id,discord_id);
+      CREATE INDEX pv_estornos_ganhador ON pv_estornos(discord_id);
+      CREATE INDEX pv_estornos_de ON pv_estornos(de_id);`)
+  },
+  {
+    version:76,
+    name:"fin_taxas",
+    // Financeiro (dono, 22 Dez 2026: "taxa do Mercado Pago no dashboard, para o lucro mostrado ser o real, e um +
+    // para adicionar outra taxa caso tenha"). taxa_cents = taxa REAL que o Mercado Pago informou no pagamento
+    // (fee_details); sem ela o dashboard estima pela % da linha "Mercado Pago" de fin_taxas.
+    up:db=>db.exec(`ALTER TABLE wallet_deposits ADD COLUMN taxa_cents INTEGER;
+      ALTER TABLE orders ADD COLUMN taxa_cents INTEGER;
+      CREATE TABLE fin_taxas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT NOT NULL,
+        tipo TEXT NOT NULL CHECK(tipo IN ('mp','pct_entrada','pct_receita','fixo_mes','por_saque')),
+        valor INTEGER NOT NULL CHECK(valor>=0),
+        fixa INTEGER NOT NULL DEFAULT 0,
+        criado_por TEXT,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO fin_taxas(nome,tipo,valor,fixa,criado_por) VALUES('Mercado Pago','mp',99,1,'sistema');`)
+  },
+  {
+    version:77,
+    name:"cancelar_saque_e_quem_paga",
+    // Dono, 27 Dez 2026. cancelar_em: o jogador pediu para cancelar um saque que o Cofre já travou ("Vou pagar agora");
+    // quem decide é o Cofre, que sabe se o Pix saiu. Partida Valendo (sala): paga='capitao' = o primeiro do time paga por
+    // todos; premio_modo diz como o prêmio é dividido no time e patrocinio_pct é a parte extra do capitão.
+    up:db=>db.exec(`ALTER TABLE referral_withdrawals ADD COLUMN cancelar_em TEXT;
+      ALTER TABLE pv_partidas ADD COLUMN paga TEXT NOT NULL DEFAULT 'cada' CHECK(paga IN ('cada','capitao'));
+      ALTER TABLE pv_partidas ADD COLUMN premio_modo TEXT NOT NULL DEFAULT 'igual' CHECK(premio_modo IN ('igual','capitao','patrocinio'));
+      ALTER TABLE pv_partidas ADD COLUMN patrocinio_pct INTEGER NOT NULL DEFAULT 0 CHECK(patrocinio_pct BETWEEN 0 AND 90);`)
+  },
+  {
+    version:78,
+    name:"taxa_partida_valendo",
+    // Partida Valendo com taxa (dono, 29 Dez 2026: 5%). taxa_pct = % gravada ao criar (as partidas que já existiam ficam
+    // com 0: valia "sem taxa" quando a pessoa pagou); taxa_cents = quanto ficou com a BLACK HOLE quando o prêmio saiu.
+    up:db=>db.exec(`ALTER TABLE pv_partidas ADD COLUMN taxa_pct REAL NOT NULL DEFAULT 0 CHECK(taxa_pct BETWEEN 0 AND 20);
+      ALTER TABLE pv_partidas ADD COLUMN taxa_cents INTEGER NOT NULL DEFAULT 0;`)
+  },
+  {
+    version:79,
+    name:"situacoes_e_punicoes",
+    // Negar partida e Resolver situação (dono, 29 Dez 2026). Situação aberta = saque dos jogadores da partida pausado.
+    up:db=>db.exec(`CREATE TABLE pv_situacoes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partida_id INTEGER NOT NULL UNIQUE,
+        aberta_por TEXT NOT NULL,
+        motivo TEXT,
+        status TEXT NOT NULL DEFAULT 'aberta' CHECK(status IN ('aberta','concluida')),
+        criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        concluida_por TEXT,
+        concluida_em TEXT
+      );
+      CREATE INDEX pv_situacoes_status ON pv_situacoes(status);
+      CREATE TABLE pv_punicoes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        tipo TEXT NOT NULL CHECK(tipo IN ('suspenso','banido')),
+        ate INTEGER,
+        motivo TEXT NOT NULL,
+        situacao_id INTEGER,
+        por TEXT NOT NULL,
+        criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        tirada_em TEXT,
+        tirada_por TEXT
+      );
+      CREATE INDEX pv_punicoes_conta ON pv_punicoes(discord_id,tipo);`)
+  },
+  {
+    // Senha de saque (dono, 29 Dez 2026): regras em src/senha-saque.js.
+    version:80,
+    name:"senha_de_saque",
+    up:db=>db.exec(`CREATE TABLE account_senha_saque(
+        discord_id TEXT PRIMARY KEY,
+        hash TEXT NOT NULL,
+        criada_em INTEGER NOT NULL,
+        erros INTEGER NOT NULL DEFAULT 0,
+        travada_ate INTEGER NOT NULL DEFAULT 0
+      );`)
   }
 ]);
 

@@ -112,10 +112,15 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
   const link=`${base}/c/${d.code}`;
   // Depósito na carência conta para gastar, não para sacar: o saque usa só o valor sacável.
-  const withdrawable=d.balance.withdrawable;
+  // Saque sem espera (dono, 27 Dez 2026): ligado, pede-se todo o saldo na hora. naHora = limite do dia que cai sozinho
+  // no Pix, só com o saque automático do Mercado Pago pronto (0 = a equipe paga pelo Cofre).
+  const semEspera=(()=>{try{return require("../../src/saque-na-hora").ligado();}catch{return false;}})();
+  const naHora=(()=>{try{const s=require("../../src/saque-na-hora");return s.automatico()?s.limiteDia():0;}catch{return 0;}})();
+  const withdrawable=semEspera?d.balance.requestable:d.balance.withdrawable;
   const minOk=withdrawable>=referrals.MIN_WITHDRAWAL_CENTS;
   const holdNote=withdrawable<d.balance.available
-    ?`<p class="bh-aff-small" data-aff-hold>Dá para sacar agora até ${h(money(withdrawable))}. Depósito só pode ser sacado ${h(referrals.holdDays())} dias depois; até lá, use no site.</p>`:"";
+    ?(semEspera?""
+      :`<p class="bh-aff-small" data-aff-hold>Dá para sacar agora até ${h(money(withdrawable))}. Depósito só pode ser sacado ${h(referrals.holdDays())} dias depois; até lá, use no site.</p>`):"";
   const open=d.withdrawals.find(w=>w.status==="requested");
 
   const who=u=>h(u||"Convidado");
@@ -127,7 +132,7 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   // convidados, cada um com as 4 bolinhas, o próximo prêmio e quanto já rendeu. Sem valores de inscrição.
   const P=referrals.PLAYER_REWARD;
   const steps=[
-    {key:"dep",name:"Depósito",need:`Depositou ${money(referrals.DEPOSIT_TRIGGER_CENTS)} na carteira`,you:R[0],him:0},
+    {key:"dep",name:"Primeiro gasto",need:`Gastou ${money(referrals.DEPOSIT_TRIGGER_CENTS)} no site`,you:R[0],him:0},
     {key:"ferro",name:"Ferro",need:"Chegou no elo Ferro",you:R[1],him:P[0]},
     {key:"ouro",name:"Ouro",need:"Chegou no elo Ouro",you:R[2],him:P[1]},
     {key:"diamante",name:"Diamante",need:"Chegou no elo Diamante",you:R[3],him:P[2]}];
@@ -151,11 +156,12 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
     <div class="bh-aff-invhead"><h3>Seus convidados <span>· ${d.invited.length}</span></h3><span>Já renderam <b>${cash(totalEarned)}</b></span></div>
     ${d.invited.length?`<ul class="bh-aff-invlist" role="list">${d.invited.map(inviteRow).join("")}</ul>`
       :`<p class="bh-aff-empty">Ninguém entrou pelo seu link ainda. Mande o link ou o QR code para os seus amigos.</p>`}
-    <p class="bh-aff-small bh-aff-ladder-note">Cada convidado rende uma vez em cada degrau. Vale para quem criou a conta pelo seu link.</p>
+    <p class="bh-aff-small bh-aff-ladder-note">Cada convidado rende uma vez em cada degrau. Vale para quem criou a conta pelo seu link. O elo sobe com as inscrições de campeonatos oficiais, quando o campeonato termina.</p>
   </section>`;
 
   // Movimentações (uma lista só): quem entrou pelo link, o que você ganhou e os saques. Sem o elo de cada um.
-  const rewardText=r=>r.kind==="deposit"?`${who(r.source_name)} depositou ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} na carteira`
+    // Regra nova (21 Dez 2026): o bônus de R$ 4 sai quando o convidado gasta R$ 20 no site; os antigos dizem "depositou".
+  const rewardText=r=>r.kind==="deposit"?`${who(r.source_name)} ${Number(r.regra_gasto)?"gastou":"depositou"} ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} ${Number(r.regra_gasto)?"no site":"na carteira"}`
     :r.kind==="player"?`Prêmio de jogador: você chegou em ${h(LEVELS[r.level].name)}`
     :`${who(r.source_name)} chegou em ${h(LEVELS[r.level].name)}`;
   const icon=(k,txt)=>`<span class="bh-aff-ic bh-aff-ic--${k}" aria-hidden="true">${txt}</span>`;
@@ -200,8 +206,6 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
 
   const hhLink=`${base}/hh/${hh.code}`;
   const hhText=`Uso o HIDRA Optimizer no meu PC. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`;
-  const cpf=referrals.boundCpf(session.userId);
-  const cpfMasked=cpf?`${cpf.slice(0,3)}.***.***-${cpf.slice(9)}`:"";
   // "Como funciona" e as dúvidas abrem uma janela na frente da tela; fecha no X ou clicando fora (dono, 2026-12-07).
   const infoDialogs=[];
   const infoBox=(id,title,html)=>{infoDialogs.push(`<dialog class="bh-modal bh-aff-dialog bh-aff-info" id="${id}" aria-labelledby="${id}-t" data-lenis-prevent>
@@ -357,12 +361,13 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
       ${perks("roxo")}</section>`;
     return opt+secHtml;
   };
+  const senhaSaque=require("../../src/senha-saque").estado(session.userId);
   // Quem ainda n\u00e3o aceitou os termos abre direto no convite do HIDRA (dono, 16 Dez 2026).
   const body=`<div class="bh-aff has-dock" data-aff${hhAccepted?"":' data-aff-start="hh"'}>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
     <header class="bh-aff-head"><span class="bh-aff-eyebrow">Meu perfil</span><h1>Afiliados</h1></header>
-    ${flash==="ok"?`<p class="bh-aff-flash" role="status">Saque pedido. A organização paga via Pix em até ${h(referrals.PAYOUT_DAYS)}.</p>`:""}
+    ${flash==="ok"?`<p class="bh-aff-flash" role="status">${naHora?`Saque pedido. Até ${h(money(naHora))} por dia cai na hora no seu Pix; acima disso a equipe confere antes.`:`Saque pedido. A organização paga via Pix em até ${h(referrals.PAYOUT_DAYS)}.`}</p>`:""}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
     ${flash==="bio"&&hhAccepted?'<p class="bh-aff-flash" role="status">Bio salva. J\u00e1 est\u00e1 no ar.</p>':""}
     ${openTerms&&!hhAccepted?'<span hidden data-aff-autoopen="aff-termos"></span>':""}
@@ -379,7 +384,7 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
           ${d.balance.pending?`<span class="bh-aff-wallet-sub"><span class="bh-aff-pending">${cash(d.balance.pending,"+ ")} a liberar</span></span>`:""}
           <div class="bh-aff-wallet-actions">
             ${open?`<span class="bh-aff-wait">Saque de ${cash(open.amount_cents)} em andamento${Number(open.fee_cents)>0?` (Pix de ${cash(referrals.payoutCents(open))})`:""}</span>`
-              :`<button type="button" class="bh-aff-cta" data-bh-open="aff-saque"${minOk?"":" disabled"}>Sacar via Pix</button>`}
+              :`<button type="button" class="bh-aff-cta" data-wallet-open data-wallet-tab="saq" aria-haspopup="dialog"${minOk?"":" disabled"}>Sacar via Pix</button>`}
             <a class="bh-aff-ghost" href="#movimentacoes" data-aff-tab-link="movimentacoes">Histórico</a></div>
           ${!open&&!minOk?`<span class="bh-aff-wallet-note">Saque a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</span>`:""}
           ${holdNote}
@@ -420,7 +425,7 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
             <button type="button" class="bh-aff-sh" data-bh-open="aff-qr">${shareIcon.qr}QR code</button>
           </div>
           <input type="hidden" value="${h(shareText)}" data-aff-text="convite">
-          ${how("Quem cria a conta pelo seu link vira seu convidado.",`Você ganha <b>${h(money(R[0]))}</b> quando ele deposita ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))}, e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando chega em Ferro, Ouro e Diamante.`,"O QR e os overlays também levam o seu código do HIDRA.")}
+          ${how("Quem cria a conta pelo seu link vira seu convidado.",`Você ganha <b>${h(money(R[0]))}</b> quando ele gasta ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} no site (loja, Passe Elite, Plano Pro ou inscrição de campeonato oficial), e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando chega em Ferro, Ouro e Diamante.`,"O QR e os overlays também levam o seu código do HIDRA.")}
         </section>
         ${ladder}
       </div>
@@ -437,20 +442,6 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
       <img class="bh-aff-qr-img" data-aff-qr data-src="/c/${h(d.code)}/qr.svg" width="220" height="220" alt="QR code do seu link de convite">
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Fechar</button><a class="bh-aff-cta" href="/c/${h(d.code)}/qr.png" download="convite-blackhole.png">Baixar PNG</a></div>
     </div>
-  </dialog>
-  <dialog class="bh-modal bh-aff-dialog" id="aff-saque" aria-labelledby="aff-saque-title" data-lenis-prevent>
-    <form method="post" action="/afiliados/saque" class="bh-aff-form">
-      <input type="hidden" name="csrf" value="${h(session.csrf)}">
-      <h2 id="aff-saque-title">Sacar via Pix</h2>
-      <p>Disponível: <b>${h(money(withdrawable))}</b>. A organização paga em até ${h(referrals.PAYOUT_DAYS)}.</p>
-      ${referrals.withdrawalFeePct()?`<p>Taxa de saque: <b>${h(String(referrals.withdrawalFeePct()).replace(".",","))}%</b> do valor pedido. Ex.: pedindo R$ 100,00, cai ${h(money(10000-referrals.withdrawalFee(10000)))} no seu Pix.</p>`:""}
-      ${holdNote}
-      <label for="aff-amount">Valor (R$)</label>
-      <input class="bh-input" id="aff-amount" name="amount" inputmode="decimal" required pattern="\\d{1,6}([.,]\\d{1,2})?" value="${h(String(Math.floor(withdrawable/100)))}">
-      ${cpf?`<p>Vai para o CPF ligado à conta: <b>${h(cpfMasked)}</b>.</p>`:`<label for="aff-pix">CPF (chave Pix)</label>
-      <input class="bh-input" id="aff-pix" name="pix_key" required minlength="11" maxlength="14" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">`}
-      <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Cancelar</button><button type="submit" class="bh-aff-cta">Pedir saque</button></div>
-    </form>
   </dialog>
 </div>`;
   return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"]});

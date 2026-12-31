@@ -16,6 +16,8 @@ const bridge=config.paymentsEnabled&&config.mpBridgeBaseUrl?createBridgeClient({
 const asaasRecon=require("./asaas").startReconcile(notifyPayment);
 // Stripe (cart\u00e3o internacional, 2026-12-19): mesma confer\u00eancia sozinha a cada 5 min.
 require("./stripe").startReconcile(notifyPayment);
+// Saque automático do Mercado Pago (22 Dez 2026): confere a cada 2 min os Pix enviados pelo Cofre.
+require("./mp-saque").startReconcile();
 // Capas coladas como link do Discord expiram em ~24h: o site guarda uma c\u00f3pia (2026-12-12).
 require("./banner-cache").start();
 // Promoção de Natal do vitalício (14 Dez): quando acaba, o preço volta sozinho para o valor cheio.

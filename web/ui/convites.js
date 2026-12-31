@@ -112,6 +112,8 @@
     emVoo=true;
     api("GET","/api/convites",null,10000).then(function(r){
       var next=(r.invites||[]).filter(function(i){return !handled[key(i)]&&i.expires_in>800;})[0];
+      // Quem chamou cancelou, ou o squad completou (30 Dez 2026): o popup sai da tela antes do tempo.
+      if(shown&&!handled[shown.id]&&!(r.invites||[]).some(function(i){return key(i)===shown.id;})){handled[shown.id]=1;close();toast("Esse convite foi cancelado.");}
       if(next&&!shown)render(next);
     }).catch(function(){}).then(function(){emVoo=false;if(!document.hidden)agenda();});
   }

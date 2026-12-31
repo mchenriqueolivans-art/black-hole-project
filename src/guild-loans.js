@@ -46,7 +46,7 @@ function requesterTeams(userId){
   return out;
 }
 
-function request(requesterId,guildId,playerId,{teamId,duration,unit,message,kind="loan",price}={}){
+function request(requesterId,guildId,playerId,{teamId,duration,unit,message,kind="loan",price,senha}={}){
   requesterId=String(requesterId||"");playerId=String(playerId||"");
   const g=community.guild(Number(guildId));
   if(!g)fail("Guilda inexistente.",404);
@@ -72,9 +72,11 @@ function request(requesterId,guildId,playerId,{teamId,duration,unit,message,kind
     priceCents=typeof price==="number"?price:require("./wallet").cents(price);
     if(!Number.isSafeInteger(priceCents)||priceCents<MIN_RENT_CENTS)fail(`O aluguel mínimo é ${money(MIN_RENT_CENTS)}.`);
     if(priceCents>MAX_RENT_CENTS)fail(`O aluguel máximo é ${money(MAX_RENT_CENTS)}.`);
+    require("./senha-saque").exigir(requesterId,senha);    // alugar tira do saldo: mesma senha do saque
   }
   return store.tx(()=>{
     if(kind==="rent"){
+      require("./situacoes").exigeSaqueLivre(requesterId);   // saldo pausado não sai por aluguel (29 Dez 2026)
       // Como na doação: valor recebido ainda na carência não paga aluguel (o estorno não seguiria a corrente).
       const heldIn=require("./referrals").heldIncoming(requesterId);
       if(require("./referrals").balance(requesterId).available-heldIn<priceCents)
@@ -120,6 +122,7 @@ function decide(guildId,userId,loanId,accept){
     if(!changed)fail("Este pedido já foi respondido.");
     if(accept&&r.kind==="rent"){
       if(!community.member(g.id,r.player_id))fail("Este jogador não está mais na guilda.");
+      if(require("./situacoes").emSituacao(r.requester_id))fail("O saldo de quem pediu está pausado agora. Tente mais tarde.");
       const s=split(Number(r.price_cents));
       // O valor estava reservado; ao virar 'accepted' sai da reserva e passa a sair do saldo pelas linhas abaixo.
       store.run("INSERT INTO guild_rent_payments(loan_id,from_id,to_id,role,amount_cents) VALUES(?,?,?,?,?)",r.id,r.requester_id,r.player_id,"player",s.player);

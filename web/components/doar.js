@@ -34,6 +34,7 @@ function modal({account,hub,own=false}){
     </div>
     <div class="bh-doar-vals" role="group" aria-label="Valores rápidos">${vals.map(v=>`<button type="button" data-doar-v="${v}"${v===10?' class="is-on"':""}>R$ ${v}</button>`).join("")}</div>
     <label class="bh-doar-val"><span>R$</span><input type="text" inputmode="decimal" value="10" maxlength="9" autocomplete="off" aria-label="Valor da doação em reais" data-doar-input></label>
+    ${own?"":'<label class="bh-doar-val bh-doar-senha"><span>Senha</span><input type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="só para usar o saldo" aria-label="Senha de saque, só para doar com o saldo" data-doar-senha></label>'}
     <p class="bh-doar-com">DOAR COM:</p>
     <div class="bh-doar-ways">
       <button type="button" class="is-saldo" data-doar-via="saldo">${ic("M3 7h18v12H3zM3 7l2-3h14l2 3M16 13h2")}SALDO DA CARTEIRA</button>

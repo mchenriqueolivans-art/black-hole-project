@@ -34,7 +34,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui.css":CSS,
   "auth.css":CSS,
   "account.css":CSS,
-  "admin.css":CSS,
+  "admin.css":CSS, "financeiro.css":CSS, "jogador-adm.css":CSS, // dashboard financeiro do painel (dono, 21 Dez 2026)
   "score.css":CSS,
   "pages.css":CSS,
   "identity.css":CSS,
@@ -79,38 +79,71 @@ const PUBLIC_FILES=Object.freeze({
   "images/painel-core-simbolo-128.webp":"image/webp",
   "images/painel-optimizer-simbolo-128.webp":"image/webp",
   "images/tipo-fate-trigger-contra-squad-800.webp":"image/webp",
+  "images/tipo-fate-trigger-contra-squad-320.webp":"image/webp",
   "images/tipo-fate-trigger-convite-800.webp":"image/webp",
+  "images/tipo-fate-trigger-convite-320.webp":"image/webp",
   "images/tipo-fate-trigger-eliminatoria-800.webp":"image/webp",
+  "images/tipo-fate-trigger-eliminatoria-320.webp":"image/webp",
   "images/tipo-fate-trigger-liga-800.webp":"image/webp",
+  "images/tipo-fate-trigger-liga-320.webp":"image/webp",
   "images/tipo-fate-trigger-quedas-800.webp":"image/webp",
+  "images/tipo-fate-trigger-quedas-320.webp":"image/webp",
   "images/tipo-fate-trigger-relampago-800.webp":"image/webp",
+  "images/tipo-fate-trigger-relampago-320.webp":"image/webp",
   "images/tipo-fate-trigger-treino-800.webp":"image/webp",
+  "images/tipo-fate-trigger-treino-320.webp":"image/webp",
   "images/tipo-fortnite-contra-squad-800.webp":"image/webp",
+  "images/tipo-fortnite-contra-squad-320.webp":"image/webp",
   "images/tipo-fortnite-convite-800.webp":"image/webp",
+  "images/tipo-fortnite-convite-320.webp":"image/webp",
   "images/tipo-fortnite-eliminatoria-800.webp":"image/webp",
+  "images/tipo-fortnite-eliminatoria-320.webp":"image/webp",
   "images/tipo-fortnite-liga-800.webp":"image/webp",
+  "images/tipo-fortnite-liga-320.webp":"image/webp",
   "images/tipo-fortnite-quedas-800.webp":"image/webp",
+  "images/tipo-fortnite-quedas-320.webp":"image/webp",
   "images/tipo-fortnite-relampago-800.webp":"image/webp",
+  "images/tipo-fortnite-relampago-320.webp":"image/webp",
   "images/tipo-fortnite-treino-800.webp":"image/webp",
+  "images/tipo-fortnite-treino-320.webp":"image/webp",
   "images/tipo-free-fire-contra-squad-800.webp":"image/webp",
+  "images/tipo-free-fire-contra-squad-320.webp":"image/webp",
   "images/tipo-free-fire-convite-800.webp":"image/webp",
+  "images/tipo-free-fire-convite-320.webp":"image/webp",
   "images/tipo-free-fire-eliminatoria-800.webp":"image/webp",
+  "images/tipo-free-fire-eliminatoria-320.webp":"image/webp",
   "images/tipo-free-fire-liga-800.webp":"image/webp",
+  "images/tipo-free-fire-liga-320.webp":"image/webp",
   "images/tipo-free-fire-quedas-800.webp":"image/webp",
+  "images/tipo-free-fire-quedas-320.webp":"image/webp",
   "images/tipo-free-fire-relampago-800.webp":"image/webp",
+  "images/tipo-free-fire-relampago-320.webp":"image/webp",
   "images/tipo-free-fire-treino-800.webp":"image/webp",
+  "images/tipo-free-fire-treino-320.webp":"image/webp",
   "images/tipo-superhero-contra-squad-800.webp":"image/webp",
+  "images/tipo-superhero-contra-squad-320.webp":"image/webp",
   "images/tipo-superhero-eliminatoria-800.webp":"image/webp",
+  "images/tipo-superhero-eliminatoria-320.webp":"image/webp",
   "images/tipo-superhero-liga-800.webp":"image/webp",
+  "images/tipo-superhero-liga-320.webp":"image/webp",
   "images/tipo-superhero-quedas-800.webp":"image/webp",
+  "images/tipo-superhero-quedas-320.webp":"image/webp",
   "images/tipo-superhero-relampago-800.webp":"image/webp",
+  "images/tipo-superhero-relampago-320.webp":"image/webp",
   "images/tipo-superhero-treino-800.webp":"image/webp",
+  "images/tipo-superhero-treino-320.webp":"image/webp",
   "images/tipo-valorant-convite-800.webp":"image/webp",
+  "images/tipo-valorant-convite-320.webp":"image/webp",
   "images/tipo-valorant-duelo-800.webp":"image/webp",
+  "images/tipo-valorant-duelo-320.webp":"image/webp",
   "images/tipo-valorant-eliminatoria-800.webp":"image/webp",
+  "images/tipo-valorant-eliminatoria-320.webp":"image/webp",
   "images/tipo-valorant-liga-800.webp":"image/webp",
+  "images/tipo-valorant-liga-320.webp":"image/webp",
   "images/tipo-valorant-relampago-800.webp":"image/webp",
+  "images/tipo-valorant-relampago-320.webp":"image/webp",
   "images/tipo-valorant-treino-800.webp":"image/webp",
+  "images/tipo-valorant-treino-320.webp":"image/webp",
   "images/vct-champions-istanbul.webp":"image/webp",
   // Meu perfil › Aparência (2026-12-06).
   "ui/aparencia.js":JS,
@@ -119,7 +152,11 @@ const PUBLIC_FILES=Object.freeze({
   "referrals.css":CSS,
   "doar.css":CSS,
   "home.css":CSS,
+  "images/jogo-el-rush-faixa.webp":"image/webp","images/jogo-free-fire-faixa.webp":"image/webp","images/jogo-valorant-faixa.webp":"image/webp","images/jogo-gta-vi-faixa.webp":"image/webp","images/jogo-fortnite-faixa.webp":"image/webp","images/jogo-fate-trigger-faixa.webp":"image/webp","images/jogo-superhero-faixa.webp":"image/webp", // faixa do jogo no ranking do celular (30 Dez 2026)
+  "images/jogo-el-rush-destaque.webp":"image/webp","images/jogo-free-fire-destaque.webp":"image/webp","images/jogo-valorant-destaque.webp":"image/webp","images/jogo-gta-vi-destaque.webp":"image/webp","images/jogo-fortnite-destaque.webp":"image/webp","images/jogo-fate-trigger-destaque.webp":"image/webp","images/jogo-superhero-destaque.webp":"image/webp", // jogo em destaque da aba Jogos no celular
   "inicio.css":CSS,
+  "ui/adianta.js":JS, // próximas abas antes do toque (30 Dez 2026)
+  "ui/inicio.js":JS, // carrossel de jogos da tela de início (30 Dez 2026)
   "home-luas.css":CSS,
   "guild-times.css":CSS,
   "games.css":CSS,
@@ -141,6 +178,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/cup-center.js":JS,
   "social.css":CSS,
   "carteira.css":CSS,
+  "pix.css":CSS,"ui/pix.js":JS, // página do Pix (29 Dez 2026)
   // Hidra AC (anti-cheat dos campeonatos, 2026-12-01): página do jogador e painel.
   "hidra.css":CSS,
   // Hermes Optimizer: login do app e licenças (2026-12-03).
@@ -157,6 +195,11 @@ const PUBLIC_FILES=Object.freeze({
   "valendo.css":CSS,
   "crie.css":CSS,
   "ui/criar.js":JS,
+  "ui/financeiro.js":JS,
+  "ui/valendo-som.js":JS, // sons da Partida Valendo (29 Dez 2026)
+  "sons/pv-clique.mp3":"audio/mpeg","sons/pv-achou.mp3":"audio/mpeg","sons/pv-comeca.mp3":"audio/mpeg","sons/pv-fundo.mp3":"audio/mpeg",
+  "ui/valendo-cena.js":JS, // botão das animações e troca de modo em cubo (30 Dez 2026)
+  "ui/valendo-vivo.js":JS, // personagem com vento no lobby (30 Dez 2026)
   "ui/valendo.js":JS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
@@ -233,10 +276,11 @@ const PUBLIC_FILES=Object.freeze({
   "images/modulo-campeonatos.webp":"image/webp",
   "images/modulo-guildas.webp":"image/webp",
   "images/modulo-valendo.webp":"image/webp",
-  "images/inicio-void.webp":"image/webp",
-  "images/inicio-void-1280.webp":"image/webp",
-  "images/inicio-void-m.webp":"image/webp",
+  "images/inicio-f-free-fire.webp":"image/webp","images/inicio-f-valorant.webp":"image/webp","images/inicio-f-fortnite.webp":"image/webp","images/inicio-f-fate-trigger.webp":"image/webp","images/inicio-f-superhero.webp":"image/webp","images/inicio-f-gta-vi.webp":"image/webp","images/inicio-f-el-rush.webp":"image/webp", // fundos do carrossel do início (30 Dez 2026)
+"images/inicio-campeonatos.webp":"image/webp",
   "images/valendo-lobby-bg.webp":"image/webp",
+  // peças do cenário vivo do lobby (30 Dez 2026): folhas, poeira, névoa e raios, já desfocadas
+  "images/valendo-v1.webp":"image/webp","images/valendo-v1-m.webp":"image/webp","images/valendo-v2.webp":"image/webp","images/valendo-v2-m.webp":"image/webp","images/valendo-v3.webp":"image/webp","images/valendo-v3-m.webp":"image/webp","images/valendo-v4.webp":"image/webp","images/valendo-v4-m.webp":"image/webp","images/valendo-v5.webp":"image/webp","images/valendo-v5-m.webp":"image/webp", // vento nos personagens (30 Dez 2026)
   // Personagens dos cartões da sala do time (recortes das imagens de entrada de cada jogo).
   "images/sala-free-fire-1.webp":"image/webp",
   "images/sala-free-fire-2.webp":"image/webp",
@@ -529,7 +573,7 @@ function load(file){
     // Hash do conteúdo JÁ reescrito: mudou um módulo importado, muda o hash de quem importa.
     revision:crypto.createHash("sha256").update(buffer).digest("hex").slice(0,16),
     // woff2 já é comprimido; arquivos minúsculos não compensam.
-    compressible:!["font/woff2","image/png","image/gif","image/webp","video/mp4","video/webm"].includes(type)&&buffer.length>1024,
+    compressible:!["font/woff2","image/png","image/gif","image/webp","video/mp4","video/webm","audio/mpeg"].includes(type)&&buffer.length>1024,
     encoded:new Map(),pending:new Map()
   };
   files.set("/"+file,entry);

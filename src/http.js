@@ -75,6 +75,7 @@ async function onAsaas(req,res,u){
   send(res,200,"OK","text/plain");
   if(result&&result.order&&["code-issued","revoked","review"].includes(result.kind))
     require("./discord").notifyPayment(result).catch(()=>{});
+  if(result&&result.kind==="deposit-reversed")require("./discord").notifyPayment(result).catch(()=>{});
   if(result&&String(result.kind).startsWith("payout-"))console.info("[Asaas] saque",result.wid,result.kind);
 }
 // Stripe (2026-12-19): aviso assinado (Stripe-Signature); o site confere o pagamento na API antes de mexer no pedido.
@@ -181,6 +182,12 @@ async function route(req,res,u,current) {
   }
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
   // Início estático e leve; a página completa (buraco negro conduzido pela rolagem) fica em /inicio (dono, 20 Dez 2026).
+  // Jogo padrão (dono, 29 Dez 2026): quem ABRE o site (endereço, favorito ou link de fora) cai no jogo escolhido.
+  // Clicar em "Início" dentro do site vem como same-origin e continua mostrando o Início.
+  if(method==="GET"&&u.pathname==="/"&&current&&["none","cross-site"].includes(String(req.headers["sec-fetch-site"]||""))){
+    const padrao=require("./player-hub").paginaPadrao(current.userId);
+    if(padrao)return redirect(res,padrao);
+  }
   if(method==="GET"&&u.pathname==="/") return send(res,200,homeEstatica());
   if(method==="GET"&&u.pathname==="/inicio") return send(res,200,home());
   if(method==="GET"&&u.pathname==="/campeonatos") return send(res,200,gamesPage());
@@ -206,10 +213,12 @@ async function route(req,res,u,current) {
     // O site lembra o último jogo escolhido no ranking (dono, 2026-11-24): voltar para
     // /ranking sem ?jogo= abre nele de novo; só a classificação é atualizada.
     const {findGame}=require("./games");
+    // ?jogo=todos volta ao geral e esquece a escolha (dono, 30 Dez 2026). Página pedida só para adiantar não conta como escolha.
+    const todos=u.searchParams.get("jogo")==="todos",adiantando=req.headers["x-bh-adiantar"]==="1";
     const asked=findGame(u.searchParams.get("jogo")||"")?.id||"";
     const saved=findGame(cookies(req)[RANKING_GAME_COOKIE]||"")?.id||"";
-    const extra=asked&&asked!==saved?{"Set-Cookie":cookie(RANKING_GAME_COOKIE,asked,365*86400)}:{};
-    return send(res,200,require("../web/components/ranking").rankingPage(asked||saved,u.searchParams.get("tipo")||""),undefined,extra);
+    const extra=adiantando?{}:todos&&saved?{"Set-Cookie":cookie(RANKING_GAME_COOKIE,"",0)}:asked&&asked!==saved?{"Set-Cookie":cookie(RANKING_GAME_COOKIE,asked,365*86400)}:{};
+    return send(res,200,require("../web/components/ranking").rankingPage(todos?"":asked||saved,u.searchParams.get("tipo")||""),undefined,extra);
   }
   if(OAUTH_LIMITED.has(u.pathname)) {
     const limit=loginLimiter.hit("login:"+ipKey(clientIp(req,config.trustProxy)));
@@ -222,6 +231,8 @@ async function route(req,res,u,current) {
   }
   // Sala do time e chave (2026-12-01); /inscricao/:id agora leva para a sala.
   if(squadPages.handle(req,res,u,current)) return;
+  // Pix da carteira com o QR no site (29 Dez 2026): só para quem abriu o depósito.
+  if(await require("./routes/pix-carteira").handle(req,res,u,current)) return;
   // Hidra AC: página do jogador (/hidra) para parear o PC com a conta.
   if(await hidraRoutes.handleMember(req,res,u,current)) return;
   if(overlayRoutes.handle(req,res,u,current)) return;
@@ -291,6 +302,7 @@ function createHttp() {
       // (senão qualquer conta lia o endereço secreto no Location ou na página de erro).
       if(req.__viaPainel)req.__painel=true;
       painelPath.attach(req,res);
+      require("./adianta").adianta(req,res,u);
       if(req.method==="GET"&&u.pathname==="/health") return json(res,200,{status:"ok"});
       // Endereço antigo da hospedagem: leva as páginas para o domínio oficial.
       // Só GET/HEAD; saúde (acima) e webhooks (POST) continuam atendidos aqui.
@@ -302,6 +314,12 @@ function createHttp() {
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
+      // Saque automático (22 Dez 2026): o aviso só dispara a conferência na API do Mercado Pago; o corpo não é usado.
+      if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago/saque"){
+        try{await readBody(req,64000);}catch{}
+        require("./mp-saque").onNotification();
+        return send(res,200,"OK","text/plain");
+      }
       // Asaas (2026-12-12): eventos de cobrança/transferência e a validação de saque. Token no cabeçalho asaas-access-token.
       if(req.method==="POST"&&(u.pathname==="/webhooks/asaas"||u.pathname==="/webhooks/asaas/saque")) return await onAsaas(req,res,u);
       if(req.method==="POST"&&u.pathname==="/webhooks/stripe") return await onStripe(req,res);
@@ -342,6 +360,8 @@ function createHttp() {
   let lastPurge=0;
   const clear=setInterval(()=>{
     store.expirePending();
+    // Partida Valendo: quem não pagou no prazo cancela e devolve mesmo com o site de todos fechado (dono, 29 Dez 2026).
+    try{require("./partida-valendo").expirar(true);}catch(error){console.error("[valendo] prazo:",error.message);}
     // Sala do time: quem não confirmou presença até 5 min antes sai da chave (dono, 2026-12-10).
     try{const gone=require("./squads").sweepNoShows();if(gone.length)console.info("[SALA] times sem presença removidos:",gone.join(", "));}catch(error){console.error("[SALA] presença:",error.message);}
     // Uma vez por hora: campeonatos encerrados há mais de 7 dias saem do banco (fica o registro leve).

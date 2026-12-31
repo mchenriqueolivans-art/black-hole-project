@@ -116,13 +116,14 @@
   .bh-pv-row .bh-pv-btn{grid-column:1/-1;width:100%}
   .bh-pv-wallet,.bh-pv-head .bh-pv-st{position:static;display:inline-block;margin-top:12px}
 }
-@media (prefers-reduced-motion:reduce){.bh-pv-spin{animation:none}}
+:root[data-mov="off"] .bh-pv-spin{animation:none}
+@media (prefers-reduced-motion:reduce){:root:not([data-mov]) .bh-pv-spin{animation:none}}
 /* ---------------- Lobby (dono, 20 Dez 2026: modelo 2 + estados 6, 7 e 8; tela cheia, sem cabeçalho/rodapé) ---------------- */
 @font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-600.woff2") format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
 .bh-lob,.bh-salas,.bh-lob-dlg,.bh-lob-toast{--y:#facc15;--cd:"BH Barlow C","Archivo Narrow",system-ui,sans-serif}
 .bh-lob{position:relative;isolation:isolate;min-height:100svh;padding:16px 28px 22px;display:flex;flex-direction:column;color:#fff;overflow:hidden}
-.bh-lob-bg{position:absolute;inset:0;z-index:-1;background:url(/images/valendo-lobby-bg.webp) center/cover no-repeat}
+.bh-lob-bg{position:absolute;inset:0;z-index:-1;overflow:hidden}
 .bh-lob-bg:after{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 42%,rgba(0,0,0,.05),rgba(0,0,0,.7))}
 .bh-lob-top{position:relative;z-index:6;display:flex;align-items:center;gap:14px}
 .bh .bh-lob-back{font-weight:800;font-size:.9rem;color:#e9e4d6;text-decoration:none;letter-spacing:.04em;text-transform:uppercase}
@@ -146,18 +147,10 @@
 .bh-lob-code-row button,.bh-lob-code-in button{min-height:40px;padding:0 12px;border:1px solid rgba(255,255,255,.28);background:#221c13;color:#fff;font:inherit;font-weight:800;font-size:.8rem;cursor:pointer}
 .bh-lob-code-in{display:flex;gap:6px;margin-top:4px}
 .bh-lob-code-in input{flex:1;min-width:0;min-height:40px;padding:0 10px;background:#0b0907;border:1px solid rgba(255,255,255,.2);color:#fff;font:inherit;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-/* abas */
-.bh-lob-tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin-top:6px}
-.bh-lob-tabs form{display:contents}
-.bh .bh-lob-tab{padding:10px 18px;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.25rem;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.7);text-decoration:none;border:0;border-bottom:3px solid transparent;background:none;cursor:pointer}
-.bh .bh-lob-tab:hover{color:#fff}
-.bh .bh-lob-tab.is-on{color:#fff;border-color:var(--y);cursor:default}
-.bh .bh-lob-tab.is-off{opacity:.32;cursor:not-allowed}
-.bh-lob-tab:focus-visible{outline:2px solid var(--y);outline-offset:2px}
 /* palco e cartões */
 .bh-lob-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 0}
 .bh-lob-cards{display:flex;align-items:flex-end;justify-content:center;gap:clamp(10px,2vw,24px);--cw:clamp(130px,13vw,220px)}
-.bh-lob-card{position:relative;width:var(--cw);aspect-ratio:220/420;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;background:rgba(12,10,8,.8);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.2);color:#fff;font:inherit;padding:0;animation:bh-lob-in .35s ease-out both}
+.bh-lob-card{position:relative;width:var(--cw);aspect-ratio:220/420;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;background:rgba(12,10,8,.8);border:1px solid rgba(255,255,255,.2);color:#fff;font:inherit;padding:0;animation:bh-lob-in .35s ease-out both}
 @keyframes bh-lob-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 .bh-lob-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 10%}
 .bh-lob-card.is-me{width:calc(var(--cw)*1.15);border:2px solid var(--y);box-shadow:0 0 44px -12px rgba(250,204,21,.7)}
@@ -222,6 +215,7 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 .bh-lob-play:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .bh-lob-play:disabled,.bh-lob-play.is-wait{cursor:default;background:#2a251c;color:#e9e4d6;box-shadow:none}
 .bh-lob-play.is-wait span{color:#8f887a}
+button.bh-lob-play.is-wait{cursor:pointer}button.bh-lob-play.is-wait:hover small{color:#fff}
 .bh-lob-play.is-paid span{color:#4ade80}
 .bh-lob-play.is-search{background:#0d0b08;color:var(--y);border:2px solid var(--y);clip-path:none;cursor:default}
 .bh-lob-play.is-search span{font-variant-numeric:tabular-nums}
@@ -229,14 +223,41 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 .bh-lob-quit{flex-basis:100%;text-align:center}
 .bh-lob-quit button{background:none;border:0;color:#c4b5fd;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
 .bh-lob-hint{align-self:center;margin:12px 0 0;max-width:720px;text-align:center;font-size:.8rem;color:#cfc6b8}
-/* aviso flutuante: não empurra nada */
-.bh-lob-toast{position:fixed;z-index:60;top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100vw - 24px));padding:12px 12px 12px 14px;background:#15110b;border:1px solid rgba(74,222,128,.55);border-left:4px solid #4ade80;color:#fff;font-weight:700;box-shadow:0 20px 50px rgba(0,0,0,.55);animation:bh-lob-toast .3s ease-out both}
-.bh-lob-toast.is-err{border-color:rgba(251,113,133,.6);border-left-color:#fb7185}
-.bh-lob-toast>b{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#4ade80;color:#05210f;font-size:.9rem}
-.bh-lob-toast.is-err>b{background:#fb7185;color:#2a0610}
-.bh-lob-toast button{flex:none;width:30px;height:30px;border:0;background:none;color:#a49c8b;font-size:1.3rem;cursor:pointer}
-.bh-lob-toast.is-out{opacity:0;transform:translate(-50%,-12px);transition:opacity .3s,transform .3s}
-@keyframes bh-lob-toast{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translateX(-50%)}}
+/* aviso flutuante (dono, 30 Dez 2026): bloco com o desenho, título, detalhe e a linha do tempo que falta */
+.bh-lob-toast{--t:74,222,128;--dura:4.5s;position:fixed;z-index:60;top:16px;left:50%;transform:translateX(-50%);isolation:isolate;display:grid;grid-template-columns:66px minmax(0,1fr) 44px;align-items:center;gap:0 16px;width:max-content;min-width:min(380px,calc(100vw - 24px));max-width:min(580px,calc(100vw - 24px));min-height:68px;color:#fff;filter:drop-shadow(0 16px 26px rgba(0,0,0,.65));animation:bh-lob-toast .38s cubic-bezier(.2,1.2,.4,1) both}
+.bh-lob-toast.is-y{--t:250,204,21}
+.bh-lob-toast.is-err{--t:251,113,133;--dura:7s}
+.bh-lob-toast:before,.bh-lob-toast:after{content:"";position:absolute;inset:0;z-index:-1;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.bh-lob-toast:before{background:rgba(var(--t),.6)}
+.bh-lob-toast:after{inset:1px;background:linear-gradient(100deg,rgba(var(--t),.26),rgba(var(--t),0) 62%),#110e09}
+.bh-lob-toast-i{align-self:stretch;display:grid;place-items:center;background:rgb(var(--t));color:#110e09;clip-path:polygon(14px 0,100% 0,calc(100% - 12px) 100%,0 100%,0 14px)}
+.bh-lob-toast-i svg{width:32px;height:32px;margin-right:5px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:bh-lob-toast-i .45s .12s cubic-bezier(.2,1.6,.4,1) both}
+.bh-lob-toast-i .cheio{fill:currentColor;stroke:none}
+.bh-lob-toast-i .gira{fill:currentColor;fill-opacity:.55;stroke-width:1.6;transform-origin:12px 12px;animation:bh-pv-gira 1.5s linear infinite}
+.bh-lob-toast-t{padding:11px 0 13px}
+.bh-lob-toast-t b{display:block;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.55rem;line-height:1.02;text-transform:uppercase;overflow-wrap:anywhere}
+.bh-lob-toast-t small{display:block;margin-top:4px;font-size:.88rem;line-height:1.35;color:#ddd4c4}
+.bh-lob-toast-t small:empty{display:none}
+.bh-lob-toast button{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:#b7ad9b;cursor:pointer}
+.bh-lob-toast button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.bh-lob-toast button:hover{color:#fff}
+.bh-lob-toast>i{position:absolute;left:0;right:14px;bottom:0;height:3px;background:rgb(var(--t));transform-origin:0 0;animation:bh-lob-tempo var(--dura) linear both}
+.bh-lob-toast.is-out{opacity:0;transform:translate(-50%,-14px);transition:opacity .3s,transform .3s}
+@keyframes bh-lob-toast{from{opacity:0;transform:translate(-50%,-26px)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes bh-lob-toast-i{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@keyframes bh-lob-tempo{to{transform:scaleX(0)}}
+@keyframes bh-pv-gira{to{transform:rotate(1turn)}}
+@media (max-width:620px){.bh-lob-toast{width:calc(100vw - 24px);grid-template-columns:56px minmax(0,1fr) 44px;gap:0 12px;top:10px}.bh-lob-toast-i svg{width:27px;height:27px}.bh-lob-toast-t b{font-size:1.32rem}}
+/* contagem 3, 2, 1, VALENDO quando todos pagam (ui/valendo.js) */
+.bh-lob-cont{--y:#facc15;--cd:"BH Barlow C","Archivo Narrow",system-ui,sans-serif;position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px;background:rgba(6,5,3,.86);color:#fff;text-align:center;cursor:pointer}
+.bh-lob-cont small{font-family:var(--cd);font-weight:700;font-size:clamp(1.1rem,2.4vw,1.7rem);letter-spacing:.08em;text-transform:uppercase;color:#e9e4d6}
+.bh-lob-cont b{min-height:1em;font-family:var(--cd);font-weight:900;font-style:italic;font-size:clamp(11rem,34vh,22rem);line-height:.9;text-transform:uppercase;color:var(--y);text-shadow:0 0 90px rgba(250,204,21,.35)}
+.bh-lob-cont.is-ja b{font-size:clamp(4.6rem,26vw,16rem)}
+.bh-lob-cont b.is-in{animation:bh-lob-cont .34s cubic-bezier(.2,1.3,.4,1)}
+.bh-lob-cont.is-out{opacity:0;transition:opacity .3s;pointer-events:none}
+@keyframes bh-lob-cont{from{opacity:0;transform:scale(1.7)}to{opacity:1;transform:none}}
+:root[data-mov="off"] .bh-lob-toast,:root[data-mov="off"] .bh-lob-toast-i svg,:root[data-mov="off"] .bh-lob-toast-i .gira,:root[data-mov="off"] .bh-lob-toast>i,:root[data-mov="off"] .bh-lob-cont b.is-in{animation:none}
+@media (prefers-reduced-motion:reduce){:root:not([data-mov]) .bh-lob-toast,:root:not([data-mov]) .bh-lob-toast-i svg,:root:not([data-mov]) .bh-lob-toast-i .gira,:root:not([data-mov]) .bh-lob-toast>i,:root:not([data-mov]) .bh-lob-cont b.is-in{animation:none}}
 /* janelas na frente */
 .bh-lob-dlg{width:min(520px,calc(100vw - 24px));max-height:min(86vh,760px);padding:24px;background:#120f0a;border:1px solid rgba(250,204,21,.5);color:#fff;box-shadow:0 30px 90px rgba(0,0,0,.7);overflow:auto}
 .bh-lob-dlg::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
@@ -249,8 +270,8 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 .bh-lob-dlg{position:fixed}
 .bh-lob-dlg-in{width:100%;min-height:42px;padding:0 12px;background:#0b0907;border:1px solid rgba(255,255,255,.2);color:#fff;font:inherit}
 .bh-lob-dlg-in:focus{outline:none;border-color:var(--y)}
-.bh-lob-toast.is-in{position:static;transform:none;animation:none;max-width:none;margin:0 0 14px}
-.bh-lob-toast.is-in.is-out{opacity:1;transform:none}
+.bh-lob-toast.is-in{position:relative;top:auto;left:auto;transform:none;animation:none;width:auto;min-width:0;max-width:none;margin:14px 0;filter:none}
+.bh-lob-toast.is-in.is-out{opacity:0;transform:none}
 .bh-lob-dlg-note{margin:0 0 12px;padding:10px 12px;border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.08);font-size:.86rem;color:#fecdd3}
 /* o balão do chat vai para a esquerda aqui (o canto direito tem o Valor e o Criar sala) */
 @media (min-width:861px){body:has(.bh-salas) .bh-chat-bubble{right:auto;left:24px}body:has(.bh-salas) .bh-chat-win{right:auto;left:24px}}
@@ -273,7 +294,9 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 .bh-lob-fr-call{min-height:36px;padding:0 16px;border:0;background:var(--y);color:#1a1300;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.1rem;text-transform:uppercase;cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
 .bh-lob-fr-call:hover{filter:brightness(1.08)}
 .bh-lob-fr-st{font-size:.75rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#a49c8b}
-.bh-lob-fr-st.is-call{color:var(--y)}
+.bh-lob-fr-st.is-call{color:var(--y);white-space:nowrap}.bh-lob-fr-st b{display:inline-block;min-width:2.2em;text-align:right;text-transform:none;font-variant-numeric:tabular-nums}
+.bh-lob-fr-m small.is-resp{color:#fda4af}
+.bh-lob-fr-call:disabled{opacity:.75;cursor:default}
 .bh-lob-fr-empty{padding:16px;text-align:center;color:#a49c8b;border:1px dashed rgba(255,255,255,.15)}
 .bh-lob-add{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}
 .bh-lob-add>div{display:flex;gap:6px;margin-top:6px}
@@ -292,7 +315,6 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
   .bh-lob-cards.is-vs,.bh-lob-cards.is-vs.n-3,.bh-lob-cards.is-vs.n-4{--cw:clamp(72px,22vw,120px);flex-direction:column;gap:6px}
   .bh-lob-side{gap:6px}
   .bh-lob-vs{margin:0}
-  .bh .bh-lob-tab{padding:8px 9px;font-size:1rem;letter-spacing:.04em}
   .bh-lob-nick{padding:7px 5px 6px}
   .bh-lob-nick b{font-size:.95rem}
   .bh-lob-nick small{font-size:.64rem}
@@ -434,8 +456,8 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh .bh-cs-resumo{margin:0;padding:16px 18px;background:#161616;font-weight:700;font-size:1.02rem;color:#eee}
 .bh .bh-cs-fixo{margin:0;padding:12px 14px;background:#161616;font-family:var(--cd);font-weight:800;font-style:italic;font-size:1.25rem;text-transform:uppercase}
 .bh-cs-fixo small{font-family:system-ui,sans-serif;font-style:normal;font-weight:600;font-size:.78rem;text-transform:none;color:#9a9a9a}
-.bh-salas-criar.is-in{flex-direction:row;gap:14px}
-.bh-cs-cost{padding:4px 10px;background:#111;color:var(--y);font-family:var(--cd);font-weight:900;font-size:1.2rem;letter-spacing:.02em}
+.bh-salas-criar.a-btn{gap:1px}
+.bh-salas-criar.a-btn small{letter-spacing:.02em;text-transform:none;font-weight:800;font-size:.88rem}
 .bh-salas-criar:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
 .bh .bh-cs-cancel{margin:14px 0 0;text-align:center}
 .bh-cs-cancel button{border:0;background:none;color:#fb7185;font-family:var(--cd);font-weight:800;font-size:1.1rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:underline;cursor:pointer}
@@ -599,15 +621,26 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 @media (max-width:899px){
   .bh-cs.is-grid .bh-cs-seg.is-ops{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Negar partida (dono, 29 Dez 2026) */
+.bh-negar{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}
+.bh-negar>summary{display:grid;place-items:center;list-style:none}
+.bh-negar>summary::-webkit-details-marker{display:none}
+.bh-negar>form{margin-top:12px}
+.bh-negar button{text-align:center;background:#3b0d14}
+.bh-negar button:hover{background:#561320}
 .bh a.bh-sala-act.is-link{display:grid;place-items:center;text-decoration:none;min-height:60px}
 /* ---------------- telas que se ajustam a cada monitor (dono, 20 Dez 2026) ---------------- */
 @media (min-width:861px){
-  .bh-lob-cards{--cw:clamp(108px,min(13vw,25vh),220px)}
+  /* cartões grandes e no centro: usam a altura que sobra entre o topo e a barra (dono, 27 Dez 2026) */
+  .bh-lob-cards{align-items:center;--cw:clamp(108px,min(17vw,calc((100svh - 276px)/2.2)),350px)}
+  .bh-lob-cards.is-vs{--cw:clamp(108px,min(14vw,calc((100svh - 320px)/2.2)),300px)}
+  .bh-lob-cards.is-vs.n-3{--cw:clamp(92px,min(10.4vw,calc((100svh - 320px)/2.2)),240px)}
+  .bh-lob-cards.is-vs.n-4{--cw:clamp(84px,min(8.6vw,calc((100svh - 320px)/2.2)),200px)}
+  .bh-lob-stage{padding:8px 0}
   .bh-lob-box b{font-size:clamp(1.5rem,3.2vh,2.1rem)}
   .bh-lob-play{min-height:clamp(76px,10vh,100px)}
   .bh-lob-play span{font-size:clamp(2.4rem,5.6vh,3.6rem)}
   .bh-lob-box.is-dd>summary{min-height:clamp(76px,10vh,100px)}
-  .bh .bh-lob-tab{font-size:clamp(1rem,2.1vh,1.25rem);padding:clamp(6px,1vh,10px) clamp(10px,1.2vw,18px)}
   .bh-lob{padding:clamp(10px,1.8vh,16px) clamp(16px,2vw,28px) clamp(12px,2.2vh,22px)}
 }
 @media (min-width:1101px){.bh a.bh-salas-f{padding:clamp(12px,2.2vh,22px) 22px;font-size:clamp(1.15rem,2.4vh,1.5rem)}}
@@ -674,3 +707,144 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-lob-top{align-items:flex-start}
 .bh-lob-left{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .bh-lob-left .bh-lob-back{font-size:.8rem}
+
+/* ---------------- carteira no lobby: abrir e Sacar (dono, 27 Dez 2026) ---------------- */
+.bh-lob-wallet-t{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.bh-lob-wallet-t:hover b{text-decoration:underline;text-underline-offset:3px}
+.bh-lob-sacar{min-height:30px;padding:0 12px;margin-left:4px;border:0;background:var(--y);color:#1a1300;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.05rem;letter-spacing:.03em;text-transform:uppercase;cursor:pointer}
+.bh-lob-sacar:hover{filter:brightness(1.1)}
+.bh-lob-wallet-t:focus-visible,.bh-lob-sacar:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.bh-salas-links{display:flex;flex-wrap:wrap;gap:6px 22px}
+.bh .bh-lob-menu .is-sala{border-top:1px solid rgba(250,204,21,.35);color:var(--y)}
+/* a janela da carteira nas cores da Partida Valendo */
+html .bh .bh-wallet,html.bh-lite .bh .bh-wallet{background:#120f0a;border:1px solid rgba(250,204,21,.5);border-radius:0;box-shadow:0 30px 80px rgba(0,0,0,.75)}
+.bh .bh-wallet-seg,.bh .bh-wallet-field input,.bh .bh-wallet-cpf{background:#080705;border-radius:0;border-color:rgba(255,255,255,.18)}
+.bh .bh-wallet-seg button,.bh .bh-wallet-go,.bh .bh-wallet-chips button,.bh .bh-wallet-all{border-radius:0}
+.bh .bh-wallet::before{display:none}
+html .bh .bh-wallet-seg button.is-on,html .bh .bh-wallet-go.is-dep,html .bh .bh-wallet-go.is-saq{background:#facc15;color:#1a1300;box-shadow:none}
+.bh .bh-wallet-pending,.bh .bh-wallet-note,.bh .bh-wallet-eye,.bh .bh-wallet-cancel,.bh .bh-wallet-row{border-radius:0}
+.bh .bh-wallet-chips button.is-on{background:rgba(250,204,21,.16);border-color:#facc15;color:#facc15}
+.bh .bh-wallet-field input:focus{outline-color:#facc15}
+/* ---------------- quem paga: capitão paga tudo e patrocínio (dono, 27 Dez 2026) ---------------- */
+.bh-cs .a-premio>legend{position:relative;width:100%}
+.bh-cs-pct{position:absolute;right:0;bottom:-3px;display:none;align-items:center;gap:8px;font-family:system-ui,sans-serif;font-size:.8rem;font-weight:700;letter-spacing:0;text-transform:none;color:#cfcfcf}
+.bh-cs-pct select{height:24px;padding:0 4px;border:1px solid rgba(250,204,21,.5);background:#0a0a0a;color:var(--y);font:inherit;font-weight:900}
+.bh-cs-pct select:focus-visible{outline:2px solid #fff}
+.bh-cs:has(input[name=premio_modo][value=patrocinio]:checked) .bh-cs-pct{display:flex}
+.bh .bh-cs-nota{margin:0;padding:clamp(8px,1.2vh,14px) 16px;background:#111;color:#bdbdbd;font-size:clamp(.8rem,1.6vh,.92rem);line-height:1.4}
+.bh-cs:has(input[name=por_time][value="1"]:checked) .is-time,
+.bh-cs:has(input[name=paga][value=cada]:checked) .is-cap,.bh-cs:has(input[name=paga][value=capitao]:checked) .is-cada{display:none}
+.bh-cs .a-premio .bh-cs-opt span,.bh-cs .a-paga .bh-cs-opt span{font-size:clamp(.88rem,1.75vh,1.1rem)}
+@media (min-width:900px){
+  .bh-cs.is-grid:not(.is-edit):has(input[name=por_time][value="2"]:checked),.bh-cs.is-grid:not(.is-edit):has(input[name=por_time][value="4"]:checked){grid-template-areas:"nome senha" "modo equipe" "qtd ops" "paga premio" "valor resumo" "btn btn"}
+  .bh-cs.is-grid .a-paga{grid-area:paga}.bh-cs.is-grid .a-premio{grid-area:premio}
+  .bh-cs.is-grid p.a-premio{align-self:end;min-height:clamp(44px,6vh,62px);display:flex;align-items:center}
+  .bh-cs.is-grid:has(input[name=por_time][value="1"]:checked) p.a-premio,.bh-cs.is-grid:has(input[name=paga][value=capitao]:checked) p.a-premio{display:none}
+}
+.bh-sala-free.is-gratis{border-color:#4ade80}
+.bh-sala-free.is-gratis small,.bh-sala-free.is-static small{opacity:1}
+.bh-sala-free.is-gratis small{color:#86efac}
+
+/* ---------------- ajustes do lobby (dono, 29 Dez 2026) ---------------- */
+/* bonequinhos do modo */
+.bh-lob-bon{flex:none;fill:currentColor;height:20px;width:auto}
+.bh-lob-bon .is-vaga{opacity:.28}
+.bh .bh-lob-menu a,.bh-lob-menu button{align-items:center}
+.bh-lob-menu .bh-lob-bon{width:52px;height:19px;color:var(--y)}
+.bh-lob-box.is-dd>summary>b{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.bh-lob-box.is-dd>summary .bh-lob-bon{height:.72em;color:var(--y)}
+/* cancelar a busca: vermelho */
+.bh-lob-box.is-btn.is-cancel{background:#dc2626;border-color:#ef4444;color:#fff}
+.bh-lob-box.is-btn.is-cancel:hover{background:#ef4444;border-color:#fff}
+.bh-lob-box.is-btn.is-cancel:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* sair do squad: embaixo do seu cartão */
+.bh-lob-eu{position:relative;flex:none}
+.bh-lob-eu form{position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%)}
+.bh-lob-sair{min-height:36px;padding:0 16px;border:1px solid rgba(251,113,133,.55);background:rgba(20,6,9,.86);color:#fda4af;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.05rem;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;cursor:pointer}
+.bh-lob-sair:hover{background:#dc2626;border-color:#ef4444;color:#fff}
+.bh-lob-sair:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.bh-lob-sair.is-certeza{background:#dc2626;border-color:#ef4444;color:#fff}
+.bh-lob-fr-can{min-height:36px;padding:0 12px;border:1px solid rgba(251,113,133,.55);background:none;color:#fda4af;font:inherit;font-weight:800;font-size:.78rem;cursor:pointer}
+.bh-lob-fr-can:hover{background:#dc2626;color:#fff}
+@media (max-width:860px){.bh-lob-cards.n-3 .bh-lob-sair,.bh-lob-cards.n-4 .bh-lob-sair{padding:0 8px;font-size:.88rem}.bh-lob-cards.n-3 .bh-lob-sair span,.bh-lob-cards.n-4 .bh-lob-sair span{display:none}}
+.bh-lob-cards.is-squad{margin-bottom:48px}
+@media (min-width:861px){.bh-lob-cards.is-squad{--cw:clamp(100px,min(17vw,calc((100svh - 330px)/2.2)),330px)}}
+/* aviso de uma linha */
+.bh-lob-hint{margin-top:10px;font-size:.78rem;font-weight:600;color:#b9b1a2}
+/* ligar e desligar a música de fundo e os sons */
+.bh-lob-sons{flex:none;display:flex;gap:8px}
+.bh-lob-som{flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid rgba(255,255,255,.22);background:rgba(10,8,6,.78);cursor:pointer}
+.bh-lob-som svg{width:20px;height:20px;fill:#facc15;stroke:#facc15;stroke-width:2;stroke-linecap:round}
+.bh-lob-som .on,.bh-lob-som .off{fill:none}.bh-lob-som .off,.bh-lob-som.is-off .on{display:none}
+.bh-lob-som.is-off svg{fill:#8f887a;stroke:#8f887a}.bh-lob-som.is-off .off{display:inline}
+/* animações paradas porque o aparelho pede menos movimento: o botão se apresenta até a pessoa escolher */
+.bh-lob-som>span{display:none}
+.bh-lob-som.is-mov.is-chama{display:flex;align-items:center;gap:8px;width:auto;padding:0 12px 0 9px;border-color:#facc15;color:#fff;font:700 .82rem/1 Archivo,system-ui,sans-serif;white-space:nowrap}
+.bh-lob-som.is-mov.is-chama svg{stroke:#facc15}.bh-lob-som.is-mov.is-chama .on{display:inline}.bh-lob-som.is-mov.is-chama .off{display:none}.bh-lob-som.is-mov.is-chama>span{display:block}
+@media (min-width:861px) and (max-width:1240px){.bh-lob-som.is-mov.is-chama{display:grid;width:38px;padding:0}.bh-lob-som.is-mov.is-chama>span{display:none}}
+.bh-lob-som:hover{border-color:#facc15}.bh-lob-som:focus-visible{outline:2px solid #facc15;outline-offset:2px}
+.bh-sala-top .bh-lob-sons,.bh-salas-top .bh-lob-sons{display:flex;margin-left:auto}.bh .bh-lob-sons+a.bh-salas-x{flex:none;margin-left:0}
+@media (max-width:480px){.bh-salas-cod,.bh-salas-cod input{min-width:0}.bh .bh-salas-top{gap:10px}.bh .bh-salas-top h1{font-size:1.45rem}}
+@media (min-width:1181px){.bh-sala-top .bh-lob-sons{margin-right:calc(clamp(48px,7vh,62px) + 14px)}}
+.bh-lob-menu{min-width:min(312px,calc(100vw - 32px))}
+.bh .bh-lob-menu a,.bh-lob-menu button{white-space:nowrap}
+@media (max-width:860px){.bh-lob-top .bh-lob-sons{position:absolute;top:0;right:0}.bh-lob-som{width:42px;height:42px}.bh-lob-hint{font-size:.7rem}}
+/* conferência e botões de valor da carteira nas cores da Partida Valendo */
+.bh .bh-wallet-chips.is-saq button.is-on{background:rgba(250,204,21,.16);border-color:#facc15;color:#fde68a}
+/* ---------------- Chat de amigos nas cores da Partida Valendo (dono, 30 Dez 2026) ----------------
+ * O chat (ui/chat.js + social.css) é roxo no resto do site. Esta folha só carrega nas telas da Partida Valendo. */
+body .bh-chat-win,body .bh-chat-bubble{--y:#facc15;--cd:"BH Barlow C","Archivo Narrow",system-ui,sans-serif;--bh-violet:#facc15;--bh-violet-hover:#fde047;--bh-violet-bright:#facc15;--bh-violet-soft:#e9e4d6;--bh-violet-mute:#a49c8b;--bh-violet-deep:#2a2212;--bh-violet-glow:rgba(250,204,21,.4);--bh-line:rgba(255,255,255,.14);--bh-line-strong:rgba(255,255,255,.24)}
+body .bh-chat-bubble{border-radius:0;clip-path:none;background:none;box-shadow:none;font-size:0;isolation:isolate;filter:drop-shadow(0 10px 22px rgba(0,0,0,.6))}
+body .bh-chat-bubble:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#facc15,#eab308);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+body .bh-chat-bubble:hover{background:none;transform:none}body .bh-chat-bubble:hover:before{filter:brightness(1.1)}
+body .bh-chat-bubble:focus-visible{outline:2px solid #fff;outline-offset:3px}
+body .bh-chat-bubble-ico{width:46%;height:46%;background:#1a1300;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat;--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8l-5.5 4v-4H4a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2Zm3 6.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Zm5 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Zm5 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z'/%3E%3C/svg%3E")}
+body .bh-chat-badge{border-radius:0;border:0;background:#dc2626;color:#fff;font-size:.74rem}
+body .bh-chat-win{padding:16px;border-radius:0;background:#120f0a;border:1px solid rgba(250,204,21,.5);box-shadow:0 30px 90px rgba(0,0,0,.7);scrollbar-color:rgba(250,204,21,.5) transparent;scrollbar-width:thin}
+body .bh-chat-list,body .bh-chat-msgs{scrollbar-color:rgba(250,204,21,.5) transparent;scrollbar-width:thin}
+body .bh-chat-head{padding:0 0 10px}
+body .bh-chat-head>b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.9rem;line-height:1;text-transform:uppercase}
+body .bh-chat-x,body .bh-chat-backbtn{display:grid;place-items:center;width:36px;height:36px;border-radius:0;border:1px solid rgba(255,255,255,.2);background:#1d1810;color:#fff;font-size:1.3rem}
+body .bh-chat-x:hover,body .bh-chat-backbtn:hover{border-color:var(--y);background:#1d1810;color:#fff}
+body .bh-chat-tabs{gap:0;padding:0;border-radius:0;background:#1b1710}
+body .bh-chat-tabs button{min-height:40px;border-radius:0;color:#cfc6b8;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.15rem;text-transform:uppercase}
+body .bh-chat-tabs button:hover{color:#fff}
+body .bh-chat-tabs button[aria-pressed="true"]{background:var(--y);color:#1a1300}
+body .bh-chat-win .bh-btn{border-radius:0;border-color:rgba(255,255,255,.28);background:#221c13;color:#fff}
+body .bh-chat-win .bh-btn:hover{border-color:var(--y);background:#2a2212}
+body .bh-chat-row,body .bh-chat-menu,body .bh-chat-menu button,body .bh-chat-input,body .bh-chat-count{border-radius:0}
+body .bh-chat-row--btn:hover{background:rgba(250,204,21,.12)}
+body .bh-chat-dot{border-color:#120f0a}
+body .bh-chat-mini{border-radius:0;color:#1a1300;min-height:32px}
+body .bh-chat-mini[data-variant="ghost"],body .bh-chat-mini:disabled{color:#e9e4d6}
+body .bh-chat-mini[data-variant="ok"],body .bh-chat-mini[data-variant="bad"]{color:#fff}
+body .bh-chat-input{background:#0b0907;border-color:rgba(255,255,255,.2)}
+body .bh-chat-input:focus{outline:0;border-color:var(--y)}
+body .bh-chat-menu{background:#15110b;border-color:rgba(250,204,21,.45)}
+body .bh-chat-bub{border-radius:0;background:#1f1a11}
+body .is-mine .bh-chat-bub{border-radius:0;background:#facc15;color:#1a1300}
+body .is-mine .bh-chat-bub small,body .is-mine .bh-chat-bub .bh-chat-link{color:#5c4700}
+body .bh-chat-send{border-radius:0;color:#1a1300}
+body .bh-chat-link{color:#fde047}
+body .bh-chat-av--guild{border-radius:0;background:#1f1a11;border-color:rgba(250,204,21,.4);color:#facc15}
+body .bh-chat-gname{background:none;color:#fff;-webkit-text-fill-color:#fff}
+body .bh-chat-gtag{border-radius:0;border-color:rgba(250,204,21,.5);background:rgba(250,204,21,.12);color:#facc15;-webkit-text-fill-color:#facc15}
+body .bh-chat-invite{border-color:rgba(250,204,21,.5);background:rgba(250,204,21,.1)}
+body .bh-chat-squad-tag{color:#facc15}
+body .is-mine .bh-chat-invite,body .is-mine .bh-chat-bub.bh-chat-invite{background:#2a2212;color:#fff}body .is-mine .bh-chat-invite small{color:#cfc6b8}
+body .bh-chat-tabs button .bh-chat-count{display:inline-grid;vertical-align:2px;font-family:system-ui,sans-serif}
+body .bh-chat-input:focus-visible{outline:0;box-shadow:none}
+body .bh-chat-bubble-ico{width:56%;height:56%}
+/* ---------------- Lobby em movimento (escolhido pelo dono, 30 Dez 2026) ----------------
+ * O fundo passeia devagar (câmera lenta), o personagem balança com o vento (ui/valendo-vivo.js) e a troca de modo gira como
+ * um cubo (ui/valendo-cena.js). No CSS só transform se mexe. Com uma janela aberta o fundo para. */
+.bh-lob-bg>i{position:absolute;inset:-9%;pointer-events:none;background:url(/images/valendo-lobby-bg.webp) center/cover no-repeat;animation:bh-cena-camera 20s ease-in-out infinite alternate}
+@keyframes bh-cena-camera{from{transform:translate3d(-3.4%,2%,0) scale(1)}to{transform:translate3d(3.4%,-2.4%,0) scale(1.12)}}
+.bh:has(dialog[open]) .bh-lob-bg>i{animation-play-state:paused!important}
+.bh-lob-card>canvas.bh-lob-vivo{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
+.bh-cena-fora{position:fixed;inset:0;z-index:5;overflow:hidden;pointer-events:none;--y:#facc15;--cd:"BH Barlow C","Archivo Narrow",system-ui,sans-serif}
+.bh-cena-cubo{position:absolute;inset:0;transform-origin:50% 45%}.bh-cena-cubo>.is-carta{position:absolute;margin:0}
+.bh-cena-fora .bh-lob-eu>.bh-lob-card{width:100%}
+.bh-cena-fora .bh-lob-card,:root[data-entrou] .bh-lob-stage .bh-lob-card{animation:none!important}
+:root[data-mov="off"] .bh-lob-bg>i{animation:none!important}
+@media (prefers-reduced-motion:reduce){:root:not([data-mov]) .bh-lob-bg>i{animation:none!important}}

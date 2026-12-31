@@ -8,6 +8,7 @@
  * Privacidade: sem Discord ID, sem nome de usuario; mencao, link, e-mail, CPF e numeros longos saem do texto.
  * Pergunta igual (mesmo texto normalizado) soma "vezes" em vez de repetir linha. Guarda no maximo 3000 linhas.
  */
+const {parecido,saco,sensivel}=require("./conversa");
 const MAX_LINHAS=3000;
 const JANELA_EQUIPE=30*60_000; // resposta da equipe ate 30 min depois da pergunta anotada
 
@@ -49,7 +50,7 @@ function relevante(r){
 /** Anota a pergunta. Devolve o id da linha (para ligar a resposta da equipe depois) ou 0. */
 function anotar(store,{texto,r,tipo=""}){
   try{
-    if(!relevante(r))return 0;
+    if(!relevante(r)||sensivel(texto))return 0; // senha ou CPF no texto: nao guarda nada
     const chave=chaveDe(texto);
     if(chave.split(" ").length<2)return 0; // "oi", "?", uma palavra solta: nao ensina nada
     preparar(store);
@@ -70,7 +71,7 @@ function anotar(store,{texto,r,tipo=""}){
 /** A equipe respondeu no ticket: guarda a resposta junto da ultima pergunta anotada (ate 30 min). */
 function respostaDaEquipe(store,{id,em,texto,agora=Date.now()}){
   try{
-    if(!id||!texto||agora-em>JANELA_EQUIPE)return false;
+    if(!id||!texto||agora-em>JANELA_EQUIPE||sensivel(texto))return false;
     preparar(store);
     const t=anonimo(texto);if(t.length<3)return false;
     store.run(`UPDATE suporte_perguntas SET resposta_equipe=CASE WHEN resposta_equipe='' THEN ? ELSE substr(resposta_equipe||' / '||?,1,1000) END
@@ -90,4 +91,42 @@ function marcar(store,ids,status="analisada"){
   for(const id of ids)store.run("UPDATE suporte_perguntas SET status=? WHERE id=?",status,Number(id));
 }
 
-module.exports={anotar,respostaDaEquipe,pendentes,marcar,_test:{anonimo,chaveDe,relevante,reset:()=>{pronto=false;}}};
+// -- O que a equipe ensina no ticket ("aprende: ...") ------------------------------------------------------------
+const MAX_AULAS=500;
+let aulasProntas=false,aulas=null; // aulas: cache [{id,saco,resposta}]
+function prepararAulas(store){
+  if(aulasProntas)return;
+  store.run(`CREATE TABLE IF NOT EXISTS suporte_aprendido(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chave TEXT NOT NULL UNIQUE,
+    pergunta TEXT NOT NULL,
+    resposta TEXT NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1,
+    em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+  aulasProntas=true;
+}
+const ativas=store=>{prepararAulas(store);return aulas??=store.all("SELECT id,pergunta,resposta FROM suporte_aprendido WHERE ativo=1 ORDER BY id DESC LIMIT ?",MAX_AULAS).map(a=>({...a,saco:saco(a.pergunta)}));};
+/** Guarda pergunta -> resposta. Ensinar de novo a mesma pergunta troca a resposta. */
+function ensinar(store,pergunta,resposta){
+  const p=anonimo(pergunta),chave=chaveDe(pergunta),r=String(resposta||"").replace(/<@[!&]?\d+>|@(everyone|here)/g,"").trim().slice(0,1200);
+  if(saco(p).size<2||r.length<3||sensivel(pergunta)||sensivel(r))return false;
+  prepararAulas(store);
+  store.run(`INSERT INTO suporte_aprendido(chave,pergunta,resposta) VALUES(?,?,?)
+    ON CONFLICT(chave) DO UPDATE SET resposta=excluded.resposta,ativo=1,em=CURRENT_TIMESTAMP`,chave,p,r);
+  aulas=null;return true;
+}
+/** A aula mais parecida com o texto: {id,resposta,nota} ou null. */
+function ensinada(store,texto){
+  try{
+    const alvo=saco(anonimo(texto));if(alvo.size<2)return null;
+    let m=null;for(const a of ativas(store)){const nota=parecido(alvo,a.saco);if(!m||nota>m.nota)m={id:a.id,resposta:a.resposta,nota};}
+    return m&&m.nota>=.6?m:null;
+  }catch(err){console.warn("[cerebro] ensinada:",err.message);return null;}
+}
+/** Desliga (não apaga) a aula mais parecida. */
+function esquecer(store,texto){
+  const a=ensinada(store,texto);if(!a)return false;
+  store.run("UPDATE suporte_aprendido SET ativo=0 WHERE id=?",a.id);aulas=null;return true;
+}
+
+module.exports={ensinar,ensinada,esquecer,anotar,respostaDaEquipe,pendentes,marcar,_test:{anonimo,chaveDe,relevante,reset:()=>{pronto=false;aulasProntas=false;aulas=null;}}};

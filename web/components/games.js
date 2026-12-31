@@ -28,8 +28,8 @@ function showcaseCard(game,stats,h,i){
   const art=c.GAME_ART[game.id];
   const load=i===RING_START?' fetchpriority="high"':Math.abs(i-RING_START)>RING_VISIBLE?' loading="lazy"':"";
   // Sem contadores na carta (decisão do dono, 19/11/2026): os números ficam na página do jogo.
-  return `<a class="bh-gc${art?"":" bh-gc--mono"}" href="/jogo/${h(game.id)}" data-game="${h(game.id)}">
-    ${art?`<img class="bh-gc-art" src="${assetUrl(art.src)}"${srcset(art)} alt="" width="${art.w}" height="${art.h}"${load} decoding="async">`
+  return `<a class="bh-gc${art?"":" bh-gc--mono"}${i===0?" bh-gc--um":""}${game.name.length>10?" bh-gc--longo":""}" href="/jogo/${h(game.id)}" data-game="${h(game.id)}">
+    ${art?`<picture><source media="(max-width:899px)" srcset="${assetUrl(`images/jogo-${game.id}-${i?"thumb":"destaque"}.webp`)}"><img class="bh-gc-art" src="${assetUrl(art.src)}"${srcset(art)} alt="" width="${art.w}" height="${art.h}"${load} decoding="async"></picture>`
       :`<span class="bh-gc-cover" aria-hidden="true"><i></i><i></i><i></i><b>${h(game.tag)}</b></span>`}
     <span class="bh-gc-shade" aria-hidden="true"></span>
     <span class="bh-gc-top"><span class="bh-gc-type">${h(typeLabel(game.type))}</span><span class="bh-gc-tag">${h(game.tag)}</span></span>
@@ -37,12 +37,13 @@ function showcaseCard(game,stats,h,i){
       ${stats.open>0?`<span class="bh-gc-live">Inscrições abertas</span>`:""}
       <strong>${h(game.name)}</strong>
       <span class="bh-gc-intro">${h(game.intro)}</span>
-      <span class="bh-gc-go">Entrar no jogo <i aria-hidden="true">→</i></span>
+      <span class="bh-gc-go">Entrar<em> no jogo</em> <i aria-hidden="true">→</i></span>
     </span></a>`;
 }
 
 // Vitrine circular (dono, 2026-11-23): as cartas ficam num arco em 3D que gira com a rolagem
-// (ui/games-ring.js). Sem script ou em tela estreita, a mesma marcação vira a grade simples.
+// (ui/games-ring.js). Sem script, a mesma marcação vira uma grade simples; no celular (dono, 30 Dez 2026,
+// layout 2 do quadro) o mais jogado fica grande em cima e os outros seis em grade, tudo numa tela só.
 function gamesPage(){
   const h=require("../../src/security").html;
   // Mais jogados primeiro, recalculado à meia-noite de Brasília (src/game-popularity.js).
@@ -50,7 +51,7 @@ function gamesPage(){
   // A carta só usa "tem campeonato aberto": uma consulta para todos os jogos (auditoria, 14 Dez 2026).
   const open=store.openCountsByGame();
   const body=`<section class="bh-gs" data-games-ring><div class="bh-gs-pin"><div class="bh-wrap bh-gs-head">
-      <h1>Onde você quer competir?</h1>
+      <h1>Onde você quer <span>competir?</span></h1>
       <p>Cada jogo tem seus próprios campeonatos, guildas e equipes.</p></div>
     <div class="bh-gs-stage"><span class="bh-gs-glow" aria-hidden="true"></span><span class="bh-gs-floor" aria-hidden="true"></span>
       <div class="bh-wrap bh-gs-ring" data-ring>

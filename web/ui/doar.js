@@ -18,10 +18,12 @@
     // No pr\u00f3prio cart\u00e3o (dono, 14 Dez 2026): SALDO segue pr\u00e9via (n\u00e3o d\u00e1 para doar a si mesmo); PIX vira dep\u00f3sito real na pr\u00f3pria carteira.
     if(own&&via!=="pix"){say("Pr\u00e9via do seu cart\u00e3o: quem visitar o seu perfil doa por aqui.",true);return;}
     if(!csrfMeta){location.href="/entrar";return;}
+    var pw=dlg.querySelector("[data-doar-senha]"),body={valor:input.value,via:via};
+    if(via==="saldo"&&pw){if(!pw.value){say("Digite sua senha de saque para doar com o saldo.",false);pw.focus();return;}body.senha=pw.value;pw.value="";}
     btns.forEach(function(x){x.disabled=true;});say(via==="pix"?"Abrindo o Pix…":"Doando…",true);
     fetch(own?"/api/carteira/deposito":"/api/doar/"+encodeURIComponent(to),{method:"POST",credentials:"same-origin",
       headers:{"Accept":"application/json","Content-Type":"application/json","X-CSRF-Token":csrfMeta.getAttribute("content")},
-      body:JSON.stringify({valor:input.value,via:via})})
+      body:JSON.stringify(body)})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok)throw new Error(j.message||"Não deu certo. Tente de novo.");return j;});})
     .then(function(j){
       if(j.url){location.href=j.url;return;}

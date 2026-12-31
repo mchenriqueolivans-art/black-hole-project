@@ -12,7 +12,7 @@ function safe(fn){
     try{return await fn(ctx);}
     catch(error){
       if(error instanceof HttpError)throw error;
-      if(/Mercado Pago|Checkout|Pagamentos desativados/i.test(String(error&&error.message||""))){
+      if(/Mercado Pago|Asaas|Checkout|Pagamentos desativados/i.test(String(error&&error.message||""))){
         console.error("[carteira]",String(error.message).slice(0,160));
         throw new HttpError(503,"payment_unavailable","O Pix ainda não está ligado no site. Fale com a organização.");
       }
@@ -31,9 +31,11 @@ const WALLET_ROUTES=[
   {method:"POST",pattern:/^\/api\/salas\/([1-9]\d{0,9})\/pagar-pix$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),require("../squads").payWithPix(me(ctx),Number(ctx.params[0]))))},
   // Doar para um jogador (dono, 13 Dez 2026): via=saldo desconta na hora; via=pix abre o checkout do valor exato.
   {method:"POST",pattern:/^\/api\/doar\/(\d{16,22})$/,access:"member",write:true,run:safe(ctx=>{const b=body(ctx);wallet.requireMove(me(ctx));
-    const d=require("../doacoes");return b.via==="pix"?d.startPix(me(ctx),ctx.params[0],b.valor):d.give(me(ctx),ctx.params[0],b.valor);})},
+    const d=require("../doacoes");return b.via==="pix"?d.startPix(me(ctx),ctx.params[0],b.valor):d.give(me(ctx),ctx.params[0],b.valor,{senha:b.senha});})},
   {method:"POST",pattern:/^\/api\/carteira\/deposito$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.startDeposit(me(ctx),body(ctx).valor)))},
-  {method:"POST",pattern:/^\/api\/carteira\/saque\/(\d{1,12})\/cancelar$/,access:"member",write:true,run:safe(ctx=>wallet.cancelWithdrawal(me(ctx),ctx.params[0]))},
-  {method:"POST",pattern:/^\/api\/carteira\/saque$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.withdraw(me(ctx),{amount:body(ctx).valor,pixKey:body(ctx).chave})))}
+  {method:"POST",pattern:/^\/api\/carteira\/saque\/(\d{1,12})\/cancelar$/,access:"member",write:true,run:safe(ctx=>wallet.pedirCancelamento(me(ctx),ctx.params[0]))},
+  {method:"POST",pattern:/^\/api\/carteira\/saque$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.withdraw(me(ctx),{amount:body(ctx).valor,pixKey:body(ctx).chave,senha:body(ctx).senha})))},
+  // Primeiro uso do saque (dono, 29 Dez 2026): liga o CPF e cria a senha; o saldo pode sair 24 h depois.
+  {method:"POST",pattern:/^\/api\/carteira\/senha$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),require("../senha-saque").cadastrar(me(ctx),{cpf:body(ctx).chave,senha:body(ctx).senha,repetir:body(ctx).repetir})))}
 ];
 module.exports={WALLET_ROUTES};

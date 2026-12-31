@@ -36,12 +36,12 @@ const PLAYER_STEPS=[0,10000,30000,500000];
 // Convidados ativos para o AFILIADO chegar em cada nível (a aba não mostra mais; fica para relatório).
 const AFFILIATE_STEPS=[0,5,15,40];
 // O que o AFILIADO ganha por convidado (dono, 2026-12-04), igual para todo afiliado:
-// [0] convidado depositou R$ 20 na carteira · [1] chegou em Ferro · [2] Ouro · [3] Diamante.
+// [0] convidado GASTOU R$ 20 no site (auditoria 21 Dez 2026; antes era só depositar) · [1] Ferro · [2] Ouro · [3] Diamante.
 const AFFILIATE_REWARD=[400,1000,2000,10000];
-const DEPOSIT_TRIGGER_CENTS=2000;
+const DEPOSIT_TRIGGER_CENTS=2000; // o nome ficou; hoje é o gasto no site (siteSpent), não o depósito
 // O que o JOGADOR convidado ganha ao chegar em Ferro, Ouro e Diamante.
 const PLAYER_REWARD=[100,100,200];
-const MIN_WITHDRAWAL_CENTS=1000;   // saque mínimo: R$ 10
+const MIN_WITHDRAWAL_CENTS=500;    // saque mínimo: R$ 5 (dono, 29 Dez 2026; antes R$ 10)
 const PAYOUT_DAYS="3 dias úteis";
 const CODE_ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem 0/O, 1/I/L
 const ID=/^\d{16,22}$/;
@@ -90,11 +90,34 @@ const tournamentsPlayed=discordId=>Number(store.row(`SELECT COUNT(DISTINCT p.arc
   JOIN tournament_archive a ON a.id=p.archive_id WHERE p.discord_id=?`,discordId)?.n||0);
 const activeInvitees=discordId=>Number(store.row(`SELECT COUNT(*) n FROM user_accounts u WHERE u.referred_by=? AND EXISTS(
   SELECT 1 FROM tournament_archive_players p JOIN tournament_archive a ON a.id=p.archive_id WHERE p.discord_id=u.discord_id)`,discordId)?.n||0);
-// Gasto em inscrições: a parte de cada titular que pagou numa sala que virou inscrição (não cancelada).
+/*
+ * Gasto em inscrições: a parte de cada titular que pagou numa sala que virou inscrição (não cancelada).
+ * Auditoria de dinheiro (dono, 21 Dez 2026): só conta campeonato OFICIAL que já foi FINALIZADO. Antes contava na hora
+ * do pagamento, e uma conta falsa pagava R$ 5.000 no campeonato do próprio convidador (criar campeonato de El Rush é de
+ * graça), o convidador ganhava R$ 134 sacáveis, a conta cancelava nos 30 minutos e recebia tudo de volta. Fora:
+ * campeonato de jogador (o dinheiro vai para o organizador, não para o site), modo teste e campeonato cancelado.
+ */
 const entrySpent=discordId=>Number(store.row(`SELECT COALESCE(SUM(m.pay_cents),0) v FROM squad_members m
-  JOIN squad_rooms r ON r.id=m.room_id LEFT JOIN registrations reg ON reg.id=r.registration_id
-  WHERE m.discord_id=? AND m.paid_at IS NOT NULL AND r.registration_id IS NOT NULL
-    AND COALESCE(reg.status,'') NOT IN ('cancelled','refused')`,String(discordId))?.v||0);
+  JOIN squad_rooms r ON r.id=m.room_id JOIN registrations reg ON reg.id=r.registration_id JOIN tournaments t ON t.id=r.tournament_id
+  WHERE m.discord_id=? AND m.paid_at IS NOT NULL
+    AND reg.status NOT IN ('cancelled','refused') AND t.status!='cancelled' AND COALESCE(t.test_mode,0)=0
+    AND NOT EXISTS(SELECT 1 FROM campeonato_jogador cj WHERE cj.tournament_id=t.id)
+    AND EXISTS(SELECT 1 FROM official_tournaments o WHERE o.tournament_id=t.id)`,String(discordId))?.v||0);
+/*
+ * Gasto que fica com o site (dono, 21 Dez 2026): libera o bônus de R$ 4 de quem convidou. Conta loja (pedido pago e não
+ * devolvido; taxa de campeonato devolvida na carteira não conta), Passe Elite, Plano Pro e inscrição de campeonato
+ * oficial finalizado. Doação, Partida Valendo e campeonato de jogador não contam: ali o dinheiro só passa de um jogador
+ * para outro (antes, conta falsa depositava R$ 20, doava para o convidador e o bônus virava lucro dele).
+ */
+function siteSpent(discordId){
+  const id=String(discordId),v=sql=>Number(store.row(sql,id)?.v||0);
+  return v(`SELECT COALESCE(SUM(o.price_cents),0) v FROM orders o WHERE o.discord_id=? AND o.status='paid'
+      AND NOT EXISTS(SELECT 1 FROM campeonato_jogador cj JOIN camp_dinheiro cd ON cd.tournament_id=cj.tournament_id
+        AND cd.kind='taxa' AND cd.reverted_at IS NULL WHERE cj.order_id=o.id)`)
+    +v("SELECT COALESCE(SUM(amount_cents),0) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL")
+    +v("SELECT COALESCE(SUM(amount_cents),0) v FROM guild_plan_payments WHERE discord_id=? AND status='approved'")
+    +entrySpent(id);
+}
 const playerLevel=discordId=>levelFor(entrySpent(discordId),PLAYER_STEPS);
 /** Elo do jogador para a barrinha do menu: nível, % até o próximo e o próximo nome. */
 function playerElo(discordId){
@@ -117,13 +140,19 @@ function syncPlayer(discordId){
   const account=store.row("SELECT referred_by FROM user_accounts WHERE discord_id=?",id);
   if(!account?.referred_by)return 0;
   const reached=playerLevel(id);
-  const deposited=approvedDeposits(id)>=DEPOSIT_TRIGGER_CENTS;
-  if(reached<1&&!deposited)return 0;
+  const gastou=siteSpent(id)>=DEPOSIT_TRIGGER_CENTS;
+  const bonusNovo=()=>store.row("SELECT 1 x FROM referral_rewards WHERE kind='deposit' AND source_discord_id=? AND regra_gasto=1",id);
+  if(reached<1&&!gastou&&!bonusNovo())return 0;
   let created=0;
   store.tx(()=>{
     const inviter=account.referred_by;
-    if(deposited)created+=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
-      VALUES(?,?,?,?,?,?)`,inviter,"deposit",id,0,null,AFFILIATE_REWARD[0]).changes;
+    if(gastou)created+=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents,regra_gasto)
+      VALUES(?,?,?,?,?,?,1)`,inviter,"deposit",id,0,null,AFFILIATE_REWARD[0]).changes;
+    else{
+      // O gasto foi devolvido (compra reembolsada, estorno): o bônus da regra nova sai. Os antigos (regra_gasto=0) ficam.
+      const gone=store.run("DELETE FROM referral_rewards WHERE kind='deposit' AND source_discord_id=? AND regra_gasto=1",id);
+      if(gone.changes)store.audit("referral.spend-reward.reverted",null,id,"gasto devolvido");
+    }
     for(let level=1;level<=reached;level++){
       const a=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
         VALUES(?,?,?,?,?,?)`,inviter,"affiliate",id,level,null,AFFILIATE_REWARD[level]);
@@ -134,10 +163,12 @@ function syncPlayer(discordId){
   });
   return created;
 }
-/** Depois de homologar a final: confere todo mundo que jogou aquele campeonato. */
+/** Depois de finalizar: confere todo mundo que jogou ou pagou inscrição naquele campeonato (o nível sai agora). */
 function syncTournament(tournamentId){
   const ids=store.all(`SELECT DISTINCT p.discord_id d FROM tournament_archive_players p JOIN tournament_archive a ON a.id=p.archive_id
-    WHERE a.tournament_id=? AND p.discord_id IS NOT NULL`,tournamentId).map(r=>r.d);
+    WHERE a.tournament_id=? AND p.discord_id IS NOT NULL
+    UNION SELECT DISTINCT m.discord_id FROM squad_members m JOIN squad_rooms r ON r.id=m.room_id
+    WHERE r.tournament_id=? AND m.paid_at IS NOT NULL`,tournamentId,tournamentId).map(r=>r.d);
   return ids.reduce((sum,id)=>sum+syncPlayer(id),0);
 }
 function syncInvitees(discordId){
@@ -200,7 +231,10 @@ function balance(discordId){
   const pv=require("./partida-valendo").walletTotals(discordId,holdArg);
   const available=earned+hh.released+prizes+camp.in+pv.in+deposits+donatedIn+rent.in-requested-paid-spent-donatedOut-rent.out-rent.reserved-camp.out-pv.out;
   const heldAll=held+heldHH+heldInvite+heldDon+rent.held+camp.held+pv.held;
-  return {earned,commissions:hh.released,prizes:prizes+camp.prizes+pv.in,campOut:camp.out,valendoOut:pv.out,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out+pv.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
+  return {earned,commissions:hh.released,prizes:prizes+camp.prizes+pv.in,campOut:camp.out,valendoOut:pv.out,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out+pv.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll),
+    // Saque sem espera (dono, 27 Dez 2026): com src/saque-na-hora.js ligado, todo o saldo pode ser pedido (requestable);
+    // as regras de lá decidem se o Pix sai sozinho ou espera a confirmação do dono.
+    heldRefund:heldHH+heldInvite,requestable:Math.max(0,available)};
 }
 
 /**
@@ -230,7 +264,9 @@ function dashboard(discordId){
   const code=inviteCode(discordId);
   const invited=store.all(`SELECT u.discord_id,u.display_name,u.username,u.avatar_hash,u.referred_at
     FROM user_accounts u WHERE u.referred_by=? ORDER BY u.referred_at DESC,u.discord_id`,discordId)
-    .map(u=>({...u,level:playerLevel(u.discord_id),deposited:approvedDeposits(u.discord_id)>=DEPOSIT_TRIGGER_CENTS}));
+    // "deposited" (nome antigo): já gastou R$ 20 no site, ou ganhou o bônus pela regra antiga do depósito.
+    .map(u=>({...u,level:playerLevel(u.discord_id),deposited:siteSpent(u.discord_id)>=DEPOSIT_TRIGGER_CENTS
+      ||Boolean(store.row("SELECT 1 x FROM referral_rewards WHERE kind='deposit' AND source_discord_id=?",u.discord_id))}));
   const rewards=store.all(`SELECT r.*,u.display_name source_name,u.avatar_hash source_avatar FROM referral_rewards r
     LEFT JOIN user_accounts u ON u.discord_id=r.source_discord_id WHERE r.discord_id=? ORDER BY r.id DESC LIMIT 60`,discordId);
   const withdrawals=store.all("SELECT * FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId);
@@ -256,19 +292,22 @@ const fmtCpf=d=>`${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9)}`;
 const maskCpf=d=>d?`${d.slice(0,3)}.***.***-${d.slice(9)}`:"";
 function boundCpf(discordId){const r=store.row("SELECT cpf FROM account_pix_cpf WHERE discord_id=?",String(discordId));return r?r.cpf:"";}
 /*
- * Taxa de saque (dono, 15 Dez 2026): 5% de cada saque fica com a BLACK HOLE. SAQUE_TAXA_PCT troca sem deploy (0 a 20).
+ * Taxa de saque (dono, 29 Dez 2026): sem taxa (0%; já foi 5% e 2%). SAQUE_TAXA_PCT troca sem deploy (0 a 20).
  * O saldo perde o valor pedido; o Pix vai com o valor pedido menos a taxa (payoutCents). Saques antigos têm taxa 0.
  */
-function withdrawalFeePct(){const raw=String(process.env.SAQUE_TAXA_PCT??"").trim();const n=Number(raw);return raw!==""&&Number.isFinite(n)&&n>=0&&n<=20?n:5;}
+function withdrawalFeePct(){const raw=String(process.env.SAQUE_TAXA_PCT??"").trim();const n=Number(raw);return raw!==""&&Number.isFinite(n)&&n>=0&&n<=20?n:0;}
 const withdrawalFee=cents=>Math.round(Number(cents)*withdrawalFeePct()/100);
 const payoutCents=w=>Number(w.amount_cents)-Number(w.fee_cents||0);
-/** Pedido de saque via Pix (CPF): um pedido aberto por vez, mínimo de R$ 10, até o saldo. */
-function requestWithdrawal(discordId,{amount,pixKey}){
+/** Pedido de saque via Pix (CPF): um pedido aberto por vez, mínimo de R$ 5, até o saldo. */
+function requestWithdrawal(discordId,{amount,pixKey,senha}){
   const reais=String(amount??"").trim().replace(",",".");
   if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(reais))throw new Error("Valor inválido. Use reais, por exemplo 25 ou 25,50.");
   const cents=Math.round(Number(reais)*100);
   if(cents<MIN_WITHDRAWAL_CENTS)throw new Error(`O saque mínimo é ${money(MIN_WITHDRAWAL_CENTS)}.`);
-  return store.tx(()=>{
+  require("./situacoes").exigeSaqueLivre(discordId);
+  require("./senha-saque").exigir(discordId,senha);           // fora da transação: o erro de senha precisa ficar contado
+  const wid=store.tx(()=>{
+    require("./situacoes").exigeSaqueLivre(discordId);       // partida negada: pausado até a staff concluir (29 Dez 2026)
     const bound=boundCpf(discordId);
     const typed=cpfDigits(pixKey);
     const cpf=bound&&!typed?bound:typed;
@@ -281,7 +320,9 @@ function requestWithdrawal(discordId,{amount,pixKey}){
       throw new Error("Você já tem um saque em andamento. Espere ele ser pago para pedir outro.");
     const b=balance(discordId);
     if(cents>b.available)throw new Error("O valor é maior que o seu saldo disponível.");
-    if(cents>b.withdrawable)throw new Error(`Dinheiro depositado só pode ser sacado ${holdDays()} dias depois do depósito. Até lá você pode usar esse valor no site. Agora dá para sacar até ${money(b.withdrawable)}.`);
+    // Saque sem espera (dono, 27 Dez 2026): com ele ligado, todo o saldo pode ser pedido na hora.
+    const naHora=(()=>{try{return require("./saque-na-hora").ligado();}catch{return false;}})();
+    if(!naHora&&cents>b.withdrawable)throw new Error(`Dinheiro depositado só pode ser sacado ${holdDays()} dias depois do depósito. Até lá você pode usar esse valor no site. Agora dá para sacar até ${money(b.withdrawable)}.`);
     if(!bound){
       store.run("INSERT INTO account_pix_cpf(discord_id,cpf) VALUES(?,?)",String(discordId),cpf);
       store.audit("account.cpf.bound",null,discordId,maskCpf(cpf));
@@ -291,6 +332,9 @@ function requestWithdrawal(discordId,{amount,pixKey}){
     store.audit("referral.withdrawal.requested",null,discordId,JSON.stringify({id,amount_cents:cents,fee_cents:fee}));
     return id;
   });
+  // Saque na hora: logo depois de gravar, o site decide se manda o Pix sozinho ou segura para o dono confirmar.
+  setImmediate(()=>{try{require("./saque-na-hora").aoPedir(wid).catch(e=>console.error("[saque na hora]",String(e&&e.message||e).slice(0,160)));}catch{/* desligado */}});
+  return wid;
 }
 /**
  * O próprio jogador cancela o saque enquanto a organização não começou a pagar (o valor volta ao
@@ -304,6 +348,33 @@ function cancelWithdrawal(discordId,id){
     throw new Error("Esse saque não pode mais ser cancelado: ele já foi pago, recusado ou cancelado.");
   }
   store.audit("referral.withdrawal.cancelled",null,discordId,JSON.stringify({id:Number(id)}));
+}
+/** O Pix desse saque já foi mandado (ou está sendo) pelo Mercado Pago ou pelo Asaas? Aí não tem mais volta. */
+function pixSaindo(id){
+  const ativo=(mod,estados)=>{try{const m=require(mod),st=m.payoutState(Number(id));return Boolean(st&&(estados||m.ESTADOS_ATIVOS).includes(st.state));}catch{return false;}};
+  return ativo("./mp-saque")||ativo("./asaas",["enviando","enviado","incerto","pago"]);
+}
+/**
+ * Cancelar o saque pela carteira (dono, 27 Dez 2026: "quero opção para cancelar o saque"). Ainda não travado: cancela
+ * na hora e o valor volta. Travado pelo Cofre ("Vou pagar agora"): o Pix pode já ter saído do app do banco, então vira um
+ * PEDIDO de cancelamento e o Cofre responde (não paguei: volta para o saldo / já paguei). Pix automático saindo: não dá.
+ */
+function pedirCancelamento(discordId,id){
+  return store.tx(()=>{
+    const w=store.row("SELECT * FROM referral_withdrawals WHERE id=? AND discord_id=?",Number(id),String(discordId));
+    if(!w||w.status!=="requested"||!w.paying_at){cancelWithdrawal(discordId,id);return {cancelled:true};}
+    if(pixSaindo(w.id))throw new Error("O Pix desse saque já está saindo. Não dá mais para cancelar.");
+    if(!w.cancelar_em){
+      store.run("UPDATE referral_withdrawals SET cancelar_em=CURRENT_TIMESTAMP WHERE id=? AND status='requested'",w.id);
+      store.audit("referral.withdrawal.cancel_requested",null,discordId,JSON.stringify({id:Number(w.id)}));
+      setImmediate(()=>{try{
+        const u=store.row("SELECT display_name,username FROM user_accounts WHERE discord_id=?",String(discordId));
+        const p=require("./discord").notifyPayment({kind:"saque-cancelar",id:Number(w.id),nome:String(u&&(u.display_name||u.username)||"jogador"),valor:Number(w.amount_cents)});
+        if(p&&p.catch)p.catch(()=>{});
+      }catch{/* bot fora do ar */}});
+    }
+    return {cancelled:false,pedido:true};
+  });
 }
 /** Cofre: "Vou pagar agora" trava o saque (o jogador não cancela mais). Só um saque aberto e ainda livre. */
 function startPayout(id,actor){
@@ -330,12 +401,12 @@ function withdrawalQueue(){
 }
 /** Painel: marca um saque como pago ou recusado (recusado devolve o valor ao saldo). */
 function decideWithdrawal(id,status,actor){
-  if(!["paid","rejected"].includes(status))throw new Error("Ação inválida.");
+  if(!["paid","rejected","cancelled"].includes(status))throw new Error("Ação inválida.");
   const done=store.run("UPDATE referral_withdrawals SET status=?,decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=? AND status='requested'",status,String(actor),Number(id));
   if(!done.changes)throw new Error("Esse saque já foi resolvido ou não existe.");
   store.audit("referral.withdrawal."+status,null,actor,JSON.stringify({id:Number(id)}));
 }
 
-module.exports={heldIncoming,withdrawalFeePct,withdrawalFee,payoutCents,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
+module.exports={siteSpent,entrySpent,heldIncoming,withdrawalFeePct,withdrawalFee,payoutCents,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
-  syncPlayer,syncTournament,syncInvitees,balance,holdDays,dashboard,requestWithdrawal,cancelWithdrawal,startPayout,rejectOpenWithdrawals,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};
+  syncPlayer,syncTournament,syncInvitees,balance,holdDays,dashboard,requestWithdrawal,cancelWithdrawal,pedirCancelamento,pixSaindo,startPayout,rejectOpenWithdrawals,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

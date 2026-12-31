@@ -51,7 +51,7 @@ function newRoomPage(session,t){
   const body=`<section class="bh-sn" data-tournament="${Number(t.id)}">
     <div class="bh-wrap">
       <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(t.game_id)}">${h(game?game.name:"Jogo")}</a> <span aria-hidden="true">/</span> Inscrição</nav>
-      <header class="bh-sn-head">${formatTag(t)}<h1>Como você vai entrar?</h1><p>${h(t.title)} · ${h(cupLine(t))}</p></header>
+      <header class="bh-sn-head">${formatTag(t)}<h1>Como você vai entrar?</h1><p>${h(t.title)} · ${h(cupLine(t))}</p><p><a href="/torneio/${Number(t.id)}/chave">Ver a chave</a></p></header>
       <div class="bh-sn-grid">
         ${card("criar","+","Criar um time","Você é o capitão. Dá o nome e chama o time.",`<label class="bh-visually-hidden" for="sn-nome">Nome do time</label>
           <input class="bh-sn-input" id="sn-nome" name="nome" maxlength="32" placeholder="Nome do time" autocomplete="off">

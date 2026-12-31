@@ -155,6 +155,7 @@ function playerMenus(g,session,members,role){
    <div class="bh-rent-wallet"><span>Seu saldo</span><b>${h(money(balance))}</b></div>
    <label class="bh-gu-field"><span>Valor da proposta (R$)</span><input class="bh-gu-input" name="price" required inputmode="decimal" placeholder="Ex.: 50 ou 49,90" maxlength="9" data-rent-price data-pct="${loans.PLAYER_PCT}" data-lpct="${loans.LEADER_PCT}"></label>
    <p class="bh-rent-split" data-rent-split>Aceitando, ${h(nick)} recebe ${loans.PLAYER_PCT}%, o líder ${loans.LEADER_PCT}% e a BLACK HOLE ${loans.PLATFORM_PCT}% de taxa.</p>
+   <label class="bh-gu-field"><span>Senha de saque</span><input class="bh-gu-input" name="senha" type="password" inputmode="numeric" maxlength="6" required autocomplete="new-password" placeholder="6 números"></label>
    ${common}${foot("Enviar proposta")}`);
   return menu+pick+loanForm+rentForm;
  }).join("");

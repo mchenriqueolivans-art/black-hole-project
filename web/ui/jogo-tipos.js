@@ -3,8 +3,7 @@
   "use strict";
   document.querySelectorAll(".bh-gt-bar i[data-pct]").forEach(function(i){i.style.width=Math.max(0,Math.min(100,Number(i.getAttribute("data-pct"))||0))+"%";});
   // Contagem da próxima copa na lateral: "2d 05:41:12", a cada segundo.
-  var clock=document.querySelector(".bh-gx-next [data-start],[data-gn-clock]");
-  if(clock){
+  document.querySelectorAll(".bh-gx-next [data-start],[data-gn-clock]").forEach(function(clock){
     var start=Date.parse(clock.getAttribute("data-start")||clock.getAttribute("data-gn-clock"));
     var pad=function(n){return(n<10?"0":"")+n;};
     var tick=function(){
@@ -13,7 +12,14 @@
       clock.textContent=(d?d+"d ":"")+pad(Math.floor(s%86400/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60);
     };
     tick();setInterval(tick,1000);
-  }
+  });
+  // Celular: o filtro escolhido fica à vista na fila, e "Código da sala" abre o campo ali embaixo (dono, 30 Dez 2026).
+  document.querySelectorAll("[data-cm-fila]").forEach(function(f){var on=f.querySelector(".is-on");if(on)f.scrollLeft=on.offsetLeft-(f.clientWidth-on.offsetWidth)/2;});
+  var abre=document.querySelector("[data-cm-codigo]"),caixa=document.querySelector(".bh-gt-code.is-bar");
+  if(abre&&caixa)abre.addEventListener("click",function(){
+    var on=caixa.classList.toggle("is-on");abre.setAttribute("aria-expanded",on?"true":"false");
+    if(on){caixa.scrollIntoView({block:"center",behavior:"smooth"});var i=caixa.querySelector("input");if(i&&!i.disabled)i.focus({preventScroll:true});}
+  });
   // Capa da lateral: clique deixa em pé, outro clique volta a inclinar; lembra a escolha (dono, 2026-12-07).
   var lv=document.querySelector("[data-lv]"),unit=lv&&lv.querySelector(".bh-lv-unit");
   if(unit){
@@ -28,9 +34,11 @@
   if(cards&&more){
     var clamp=function(){
       if(cards.classList.contains("is-open"))return;
-      var items=cards.children,top=items.length?items[0].offsetTop:0,hidden=0;
+      var items=cards.children,top=items.length?items[0].offsetTop:0,hidden=0,cel=window.matchMedia("(max-width:899px)").matches,linhas=0;
       for(var i=0;i<items.length;i++){items[i].hidden=false;}
-      for(var j=0;j<items.length;j++){if(items[j].offsetTop>top+4){items[j].hidden=true;hidden++;}}
+      // Celular: seis linhas (o que está no destaque não conta); no computador, a primeira fileira.
+      if(cel){for(var k=0;k<items.length;k++){if(!items[k].classList.contains("is-dest")&&++linhas>6){items[k].hidden=true;hidden++;}}}
+      else for(var j=0;j<items.length;j++){if(items[j].offsetTop>top+4){items[j].hidden=true;hidden++;}}
       more.hidden=!hidden;
       if(hidden)more.querySelector("span").textContent="Ver mais "+hidden+(hidden===1?" campeonato":" campeonatos");
     };
@@ -40,6 +48,7 @@
       cards.classList.add("is-open");
       for(var i=0;i<cards.children.length;i++){cards.children[i].hidden=false;}
       more.hidden=true;
+      if(window.matchMedia("(max-width:899px)").matches)return;
       var next=cards.children[cards.children.length>4?4:cards.children.length-1];
       if(next&&next.scrollIntoView)next.scrollIntoView({behavior:"smooth",block:"start"});
     });

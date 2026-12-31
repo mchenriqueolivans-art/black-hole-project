@@ -64,6 +64,7 @@ const NAV_PAINEL=[
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
   ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],
+  ["situacoes","Resolver situação","/admin/situacoes",'<path d="M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 21h8"/>'],
   ["valendo","Partidas valendo","/admin/valendo",'<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>'],
 ];
 const NAV_CAMP=[
@@ -113,10 +114,12 @@ function shell(session,active,{title,titleIcon="",head=true,lead="",eyebrow,crum
   const sideClosed=hidraArea&&side&&require("../../src/request-context").current()?.hdSide==="fechado";
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
   // Contadores no menu do Hidra (alertas abertos) para a staff ver de longe.
-  const badge=hidraArea?hidraBadges():(!camp?(()=>{try{return {reports:require("../../src/social").countOpenReports(),valendo:require("../../src/partida-valendo").pendentesStaff()};}catch{return {};}})():{});
+  const badge=hidraArea?hidraBadges():(!camp?(()=>{try{return {reports:require("../../src/social").countOpenReports(),valendo:require("../../src/partida-valendo").pendentesStaff(),situacoes:require("../../src/situacoes").pendentes()};}catch{return {};}})():{});
   // Cofre (dono, 2026-12-03): só quem pode abrir o cofre vê o item; o endereço secreto não aparece para mais ninguém.
   let painel=NAV_PAINEL;
-  if(!camp&&!hidraArea){try{const cofre=require("../../src/cofre");if(cofre.base()&&cofre.allowed(session&&session.userId))painel=[...NAV_PAINEL,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}}
+  if(!camp&&!hidraArea){try{const cofre=require("../../src/cofre");const pode=cofre.allowed(session&&session.userId);
+    // Financeiro e Jogadores ficam dentro dele, como abas (dono, 27 Dez 2026).
+    if(cofre.base()&&pode)painel=[...painel,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}}
   const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:painel).map(([key,label,url,paths])=>key==="--"?`<span class="bh-adm-nav-group">${h(label)}</span>`
     :`<a href="${url}"${key===active?' aria-current="page"':""}${hidraArea?` title="${h(label)}" aria-label="${h(label)}${badge[key]?" ("+Number(badge[key])+")":""}" data-tip="${h(label)}"`:""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
@@ -1218,10 +1221,17 @@ function newCampFields(v){
         ${prize("first","1\u00ba lugar","is-gold","1")}${prize("second","2\u00ba lugar","is-silver","2")}${prize("third","3\u00ba lugar","is-bronze","3")}${prize("mvp","MVP","is-mvp","\u2605")}
       </div>
       <p class="bh-hint bh-pz-hint">Valor em reais (ex.: <b>R$ 100</b>) pode ser pago pela carteira do site no fim do campeonato. Outro pr\u00eamio (skin, headset) fica escrito e \u00e9 entregue por fora. Deixe "A definir" se ainda n\u00e3o sabe.</p>
+      ${campLoss()}
     </fieldset>`;
 }
 /** Resumo ao vivo embaixo do botão (o script preenche; sem script fica vazio). */
 const campSummary='<p class="bh-adm-live" data-camp-summary aria-live="polite"></p>';
+/**
+ * Aviso de prejuízo ao vivo (dono, 22 Dez 2026: "se o prêmio passar do que as inscrições pagam, aparece 'este
+ * campeonato pode dar prejuízo de R$ X'"). O script soma os prêmios em reais (mesma regra do pagamento pela carteira)
+ * e compara com inscrição × vagas. entrou/pagos: o que já foi pago neste campeonato (só na edição).
+ */
+const campLoss=({entrou=0,pagos=0}={})=>`<p class="bh-adm-note bh-adm-loss" data-camp-loss data-entrou="${Number(entrou)||0}" data-pagos="${Number(pagos)||0}" role="status" hidden></p>`;
 function adminTournamentNew(session,base=null){
   const b=base||null;
   const types=require("../../src/tournament-types");
@@ -1235,7 +1245,7 @@ function adminTournamentNew(session,base=null){
   const note=b?'<p class="bh-adm-note bh-adm-note--info">Copiamos tudo de <b>'+h(b.title)+'</b>. Confira a data e crie: ele nasce como rascunho, ninguém vê até você publicar.</p>':"";
   const content=note+panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/criar" data-camp-form data-camp-new="1">${csrf(session)}
       ${eventFields(v,{isNew:true})}
-      <fieldset class="bh-adm-fset" data-camp-step="6"><legend>6. Revisar e criar</legend><div class="bh-adm-review" data-camp-review></div>
+      <fieldset class="bh-adm-fset" data-camp-step="6"><legend>6. Revisar e criar</legend><div class="bh-adm-review" data-camp-review></div>${campLoss()}
       ${b?"":'<label class="bh-adm-check bh-adm-check--test"><input type="checkbox" name="todos_jogos" value="1"><span><b>Publicar em todos os jogos ao mesmo tempo (teste)</b><small>Cria um campeonato igual em cada um dos '+require("../../src/games").GAMES.length+' jogos, já com inscrições abertas e modo teste ligado. O tipo e a chave ficam no padrão de cada jogo.</small></span></label>'}
       ${copyRules?'<input type="hidden" name="regras_de" value="'+Number(b.id)+'"><label class="bh-adm-check"><input type="checkbox" name="copiar_regras" value="1" checked><span>Copiar as regras de pontuação</span></label>':""}
       <div class="bh-adm-form-actions">${c.button({label:"Criar campeonato",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/campeonatos"})}</div>
@@ -1311,6 +1321,7 @@ function adminTournament(t,session,wantedTab="",msg=null){
     const showRoom=t.status==="open"||t.status==="closed"&&!official.published;
     content=`${stats?`<div class="bh-adm-stats bh-flow-stats">${stats}</div>`:""}
     ${ct.review||ct.pending?`<p class="bh-adm-note">${ct.pending?Number(ct.pending)+" reserva(s) aguardando pagamento. ":""}${ct.review?Number(ct.review)+" pagamento(s) em revisão: veja em Financeiro.":""}</p>`:""}
+    ${(()=>{const a=require("../../src/camp-prejuizo").aviso(t);return a?`<p class="bh-adm-note bh-adm-loss${a.tom==="info"?" bh-adm-note--info":""}" role="status">${a.tom==="warn"?'<b>\u26a0 </b>':""}${h(a.texto)}${a.tom==="warn"?' <a class="bh-adm-link" href="'+base+'?aba=editar">Ajustar prêmio, vagas ou inscrição</a>':""}</p>`:"";})()}
     ${statusControls(t,hidden,paidNotOpen,{forming,official,ct,regs})}
     ${isBracket(t)?"":require("./admin-sala").roundsTimeline(t,official)}
     ${require("./admin-sala").prizeCard(t,session)}
@@ -1364,9 +1375,10 @@ function adminTournament(t,session,wantedTab="",msg=null){
       category:require("../../src/tournament-types").typeOf(t).id,format:t.format||"quedas",vehicle:t.vehicle,
       first:t.prize_first,second:t.prize_second,third:t.prize_third||"A definir",mvp:t.prize_mvp,banner:t.banner_url||"",exclusive:t.exclusive_tier||""};
     const fields=eventFields(v,{regLocked,maxRound});
+    const prej=require("../../src/camp-prejuizo"),prejNow=prej.doCampeonato(t);
     const form=`<form class="bh-admin-form" method="post" action="/admin/editar" data-camp-form>${hidden}
       ${frozen?'<fieldset disabled class="bh-adm-locked">'+fields+'</fieldset>'
-        :fields+`<div class="bh-adm-form-actions">${c.button({label:"Salvar alterações",type:"submit"})}</div>${campSummary}`}</form>`;
+        :fields+`${prej.oficial(t)?campLoss({entrou:prejNow.entrou,pagos:prejNow.pagos}):""}<div class="bh-adm-form-actions">${c.button({label:"Salvar alterações",type:"submit"})}</div>${campSummary}`}</form>`;
     // Zona de perigo: a mesma exclusão da lista. Some com a final publicada; com pagamento, só cancelar.
     // Mesma regra de store.deleteTournament: payment_id OU evento de pagamento ligado a uma inscrição.
     const hasPayment=!!store.row(`SELECT 1 x FROM registrations r WHERE r.tournament_id=? AND (r.payment_id IS NOT NULL

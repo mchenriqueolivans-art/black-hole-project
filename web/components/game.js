@@ -194,6 +194,8 @@ function guildCard(g,rank=0){
 // ---- Layout aprovado no quadro (dono, 2026-12-01): faixa do jogo + tipos de campeonato na
 // lateral + cartões do tipo escolhido + caixa "Recebeu um convite?". Liga na sala do time.
 /** Quanto falta para começar, em texto curto ("2d 04h 12m"); vazio se já começou. */
+const CM=Object.fromEntries(Object.entries({volta:"M15 5l-7 7 7 7",chave:"M10.8 12.2l8.7-8.7M17 6l3 3M14.5 8.5l2 2M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",escudo:"M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z",baixar:"M12 4v11M7 11l5 5 5-5M5 20h14"})
+  .map(([k,d])=>[k,`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`]));
 const isLive=t=>t.status==="closed"&&!store.officialState(t.id).published;
 /** Destaque do jogo: primeiro o campeonato em andamento; senão, a aberta que começa primeiro. */
 /** "2d 05:41:12" até o início (a página atualiza a cada segundo). */
@@ -245,14 +247,48 @@ function tryAsset(file){try{return assetUrl(file);}catch{return null;}}
 function cupArtImg(src,banner){
   const lazy=`alt="" loading="lazy" referrerpolicy="no-referrer"`;
   const small=!banner&&/^images\/tipo-[a-z0-9-]+\.webp$/.test(src)?tryAsset(src.replace(/\.webp$/,"-800.webp")):null;
-  if(!small)return `<img src="${h(banner||assetUrl(src))}" ${lazy}>`;
-  const big=assetUrl(src);
-  return `<img src="${h(small)}" srcset="${h(small)} 800w, ${h(big)} 1200w" sizes="(max-width:899px) 100vw, 520px" ${lazy} decoding="async">`;
+  // Sem arte do tipo, a arte do jogo: na linha do celular basta a miniatura de 400 px.
+  const capa=!banner&&/^images\/jogo-[a-z0-9-]+\.webp$/.test(src)?tryAsset(src.replace(/\.webp$/,"-thumb.webp")):null;
+  if(!small)return `<img src="${h(banner||assetUrl(src))}"${capa?` srcset="${h(capa)} 400w, ${h(assetUrl(src))} 900w" sizes="(max-width:899px) 110px, 520px"`:""} ${lazy}>`;
+  const big=assetUrl(src),mini=tryAsset(src.replace(/\.webp$/,"-320.webp"));   // celular: miniatura da linha
+  return `<img src="${h(small)}" srcset="${mini?`${h(mini)} 320w, `:""}${h(small)} 800w, ${h(big)} 1200w" sizes="(max-width:899px) 110px, 520px" ${lazy} decoding="async">`;
 }
 /** Arte da caixa "Próxima copa" (~240 px): a mesma versão de 800 px que o cartão usa em tela 1x,
  *  para a arte vir uma vez só do cache; sem ela registrada, a original. */
 function nextArtSrc(src){return (/^images\/tipo-[a-z0-9-]+\.webp$/.test(src)&&tryAsset(src.replace(/\.webp$/,"-800.webp")))||assetUrl(src);}
-function cupCard(t,{session,hot,loginHref}){
+// Celular (dono, 30 Dez 2026, layout 2 "Próximo em destaque"): textos curtos das linhas e do destaque.
+const DIA=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Bahia",year:"numeric",month:"2-digit",day:"2-digit"});
+const SEMANA=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+/** "Hoje, 21h", "Amanhã, 19h30", "Sáb, 20h" (até 6 dias) ou "12 Jan, 20h". */
+function quandoCurto(iso){
+  const d=new Date(iso),full=fmtDayTime(iso);if(!full)return "";
+  const [dataLonga,hora]=full.split(" · "),dia=dataLonga.replace(/ \d{4}$/,""),[hh,mm]=hora.split(":"),as=Number(hh)+"h"+(mm==="00"?"":mm);
+  const alvo=Date.parse(DIA.format(d)),faltam=Math.round((alvo-Date.parse(DIA.format(new Date())))/86400000);
+  return (faltam===0?"Hoje":faltam===1?"Amanhã":faltam>1&&faltam<7?SEMANA[new Date(alvo).getUTCDay()]:dia)+", "+as;
+}
+const timeCurto=t=>{const n=Math.max(1,Number(t.players_per_team)||1);return n===1?"Solo":n===2?"Dupla":n===3?"Trio":"Time de "+n;};
+const taxaCurta=t=>Number(t.fee_cents)>0?money(t.fee_cents).replace(",00",""):"Grátis";
+const premioCurto=t=>t.prize_first&&t.prize_first!=="A definir"?String(t.prize_first).replace(/,00$/,""):"";
+const situacao=t=>isLive(t)?"Ao vivo agora":t.status==="open"?quandoCurto(t.starts_at):t.status==="finished"||store.officialState(t.id).published?"Encerrado":quandoCurto(t.starts_at);
+function vagasCurtas(t,{taken,capacity,full}){
+  if(t.status!=="open")return Number(t.players_per_team)>1?`${taken} ${taken===1?"time":"times"}`:`${taken} ${taken===1?"jogador":"jogadores"}`;
+  return full?"Lotado":`${taken}/${capacity} vagas`;
+}
+const minhaSala=t=>{const r=t.status==="open"||t.status==="closed"?myRoom(t):null;return r?"/sala/"+Number(r.id):"";};
+/** Para onde o nome (e a linha inteira, no celular) leva: a sala de quem já entrou, a inscrição, ou a chave. */
+const abreCopa=(t,sala,full)=>sala||(t.status!=="open"?cupHref(t):full?`/torneio/${Number(t.id)}/chave`:`/sala/nova/${Number(t.id)}`);
+/** O destaque do celular: arte grande, contagem, prêmio e um botão só. */
+function destaque(t){
+  const s=cupSlots(t),sala=minhaSala(t),live=isLive(t),premio=premioCurto(t);
+  const banner=typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():null;
+  const src=typeArt(t.game_id,typeOf(t).id,t.format),p=tryAsset(src.replace(/\.webp$/,src.includes("/jogo-")?"-destaque.webp":"-800.webp"));
+  const [rotulo,url]=sala?["Minha sala",sala]:live?["Assistir",cupHref(t)]:t.status!=="open"?["Ver",cupHref(t)]:s.full?["Ver",`/torneio/${Number(t.id)}/chave`]:["Inscrever",`/sala/nova/${Number(t.id)}`];
+  return `<article class="bh-cm-dest"><img src="${h(banner||p||assetUrl(src))}" alt="" loading="lazy" fetchpriority="high" decoding="async" referrerpolicy="no-referrer">
+    ${live?'<span class="bh-cm-rel is-live">Ao vivo agora</span>':`<span class="bh-cm-rel"><small>Começa em</small><b data-gn-clock="${h(t.starts_at)}">${h(clockLeft(t.starts_at))}</b></span>`}
+    <div class="bh-cm-tx"><h2><a href="${t.status==="open"?`/torneio/${Number(t.id)}/chave`:cupHref(t)}">${h(t.title)}</a></h2><p>${h([taxaCurta(t),timeCurto(t),vagasCurtas(t,s)].join(" · "))}</p></div>
+    <div class="bh-cm-pe">${premio?`<p class="bh-cm-pr"><small>1º lugar</small><b>${h(premio)}</b></p>`:`<p class="bh-cm-pr"><small>Quando</small><b>${h(situacao(t))}</b></p>`}<a class="bh-cm-bt${sala?" is-sala":""}" href="${h(url)}">${rotulo}</a></div></article>`;
+}
+function cupCard(t,{session,hot,loginHref,dest}){
   const type=typeOf(t);
   // No cartão: o modo grande na etiqueta e o tipo embaixo (dono, 20 Dez 2026).
   const vt=vitrineOf(t);
@@ -265,17 +301,19 @@ function cupCard(t,{session,hot,loginHref}){
   const n=Math.max(1,Number(t.players_per_team)||1);
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
-  return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
+  const sala=minhaSala(t),premio=premioCurto(t);
+  return `<li${dest?' class="is-dest"':""}><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
     <div class="bh-gt-card-art">${artImg}<span class="bh-gt-tag"><i aria-hidden="true"></i>${h(vt.familia.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
     <div class="bh-gt-card-body">
       <p class="bh-gt-card-kind">${h(vt.tipo.name)}</p>
-      <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>
+      <h3><a href="${h(abreCopa(t,sala,full))}">${h(t.title)}</a></h3>
       <p class="bh-gt-when">${isLive(t)?`<b class="bh-gt-live">● Em andamento</b>`:h(fmtDayTime(t.starts_at))}</p>
       <p class="bh-gt-info">${n>1?`Time de ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
       <p class="bh-gt-slots${full?" is-full":""}">${full?"Vagas esgotadas":`${taken} de ${capacity} vagas`}</p>
       <span class="bh-gt-bar"><i data-pct="${pct}"></i></span>
       ${action}
-    </div></article></li>`;
+      <p class="bh-gt-curto"><b${isLive(t)?' class="is-live"':""}>${h(situacao(t))}</b>${h(taxaCurta(t)+" · "+timeCurto(t))}</p>
+    </div><div class="bh-gt-lado">${premio?`<b><small>1º</small> ${h(premio)}</b>`:""}${sala?`<a href="${sala}">Minha sala</a>`:`<span>${h(vagasCurtas(t,{taken,capacity,full}))}</span>`}</div></article></li>`;
 }
 // Vitrine de jogo (dono, 19 Dez 2026, só El Rush): no lugar da caixa vazia, faixa de números, Top 4 guildas
 // e a chamada "A glória não se ganha" com o botão Crie Seu Campeonato (a criação pelo site é só do El Rush).
@@ -409,7 +447,9 @@ function gameShellAntigo(game,tournaments,{session,requestedType,filtros={},logi
   const nextBox=upcoming?`<a class="bh-gx-nx" href="${cupHref(upcoming)}" title="${h(upcoming.title)}"><img src="${h(nextArtSrc(typeArt(upcoming.game_id,typeOf(upcoming).id,upcoming.format)))}" alt="" loading="lazy" decoding="async"><span class="bh-gx-nx-tx"><span class="bh-gx-nx-k"><i aria-hidden="true"></i>Próximo</span><b>${h(upcoming.title)}</b><span class="bh-gx-nx-c">em <span data-gn-clock="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</span></span></span><svg class="bh-gx-nx-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></a>`:"";
 
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
-  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
+  // No celular a lateral some: a fonte de lá é um borrão de 1 KB, para a capa grande não ser baixada à toa.
+  const nadaCel=tryAsset(`images/inicio-f-${game.id}.webp`);
+  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${nadaCel?`<picture><source media="(max-width:899px)" srcset="${h(nadaCel)}">${sideImg}</picture>`:sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
 <a class="bh-gx-back" href="/jogo/${h(game.id)}">← Voltar para ${h(game.name)}</a>
 ${lateralTop}
@@ -417,11 +457,12 @@ ${lateralTop}
     ${nextBox}
     ${guildActions||extBtn?`<div class="bh-gx-actions">${extBtn}${guildActions}</div>`:""}
   </aside>`;
-  let main;
+  let main,dest=null;
   if(market){
     main=`<div class="bh-gx-head"><p class="bh-gt-kicker">Mercado · Em breve</p><h2>Troca, leilão e mercado de itens</h2></div>${marketPanel(game)}`;
   }else{
     const hot=list.find(t=>t.status==="open");
+    dest=list.find(t=>t.status==="open"&&Date.parse(t.starts_at)>now)||list.find(isLive)||null;
     // Menus "Modo ▾", "Quando ▾" e "Preço ▾" (layout 6): abrem com <details>, sem JS; ui/jogo-tipos.js fecha ao clicar fora.
     const opt=(href,on,name,n)=>`<a class="bh-gf-opt${on?" is-on":""}" href="${href}"${on?' aria-current="true"':""}><span>${h(name)}</span>${n==null?"":`<em>${n}</em>`}</a>`;
     const dd=(id,label,value,opts)=>`<details class="bh-gf-dd" data-gf-dd><summary><span>${h(label)}:</span> <b>${h(value)}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary><div class="bh-gf-menu" role="list">${opts}</div></details>`;
@@ -440,19 +481,33 @@ ${lateralTop}
       dd("quando","Quando",QD.find(x=>x[0]===quando)[1],QD.map(([v,n])=>opt(with_({quando:v}),quando===v,n,null)).join(""))}${
       dd("preco","Preço",PR.find(x=>x[0]===preco)[1],PR.map(([v,n])=>opt(with_({preco:v}),preco===v,n,null)).join(""))}
       <span class="bh-gf-total">${list.length} ${list.length===1?"campeonato":"campeonatos"}${nada?"":` · <a href="${base}">Limpar filtros</a>`}</span>${CODEBOX}</div>`;
+    // Mensagem curta (dono, 30 Dez 2026: "muito longa e feia no celular").
+    const vazio=tryAsset(`images/jogo-${game.id}-destaque.webp`);
     const empty=!tournaments.length
-      ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
-      :`<div class="bh-gt-empty"><strong>Nenhum campeonato com esses filtros</strong><p>Troque o modo, o dia ou o preço. <a href="${base}">Ver todos os campeonatos</a></p></div>`;
+      ?`<div class="bh-gt-empty is-nada">${vazio?`<img src="${h(vazio)}" alt="" loading="lazy" decoding="async">`:""}<strong>Nenhum campeonato agora</strong><p>O próximo aparece aqui.</p><a class="bh-cm-bt" href="/campeonatos">Ver outros jogos</a></div>`
+      :`<div class="bh-gt-empty is-filtro"><strong>Nada com esse filtro</strong><p><a href="${base}">Ver todos os campeonatos</a></p></div>`;
     const kick=quando==="ao-vivo"?"Ao vivo":fam?fam.name+(sub?" · "+sub.name:""):preco==="gratis"?"Grátis":"Todos";
     const title=fam?`${fam.name} · ${game.name}`:preco==="gratis"?`Campeonatos grátis de ${game.name}`:`Campeonatos de ${game.name}`;
     const lead=fam?fam.lead:preco==="gratis"?"Sem custo de inscrição: é só montar o time e entrar":"Ao vivo, inscrições abertas e os próximos, tudo num lugar só";
     main=`<div class="bh-gx-head"><p class="bh-gt-kicker${quando==="ao-vivo"?" is-live":""}">${h(kick)}</p><h2>${h(title)}</h2><p class="bh-gt-lead">${h(lead)}</p></div>
       ${bar}
-      ${list.length?`<ul class="bh-gt-cards" data-gx-cards>${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>
+      ${list.length?`<ul class="bh-gt-cards" data-gx-cards>${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref,dest:t===dest})).join("")}</ul>
       <button class="bh-gx-more" type="button" data-gx-more hidden aria-label="Ver mais campeonatos"><span>Ver mais campeonatos</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>`:empty}
+      <div class="bh-cm-mais">${ext?`<a href="${h(ext.href)}" target="_blank" rel="noopener">${CM.baixar}${h(ext.label)}</a>`:""}<button type="button" data-cm-codigo aria-expanded="false" aria-controls="gt-code">${CM.chave}Código da sala</button>${
+        community.GUILDS_SOON.has(game.id)?"":session?`<button type="button" data-bh-open="guild-join">${CM.escudo}Convite de guilda</button>`:`<a href="${h(loginHref)}">${CM.escudo}Convite de guilda</a>`}</div>
 `;
   }
-  return `<section class="bh-gx" id="campeonatos">${side}
+  // Celular: título numa linha, o próximo campeonato em destaque e os filtros numa fila só; a lateral some (só CSS).
+  const placa=(href,on,name,n,cls="")=>`<a${on||cls?` class="${[on?"is-on":"",cls].filter(Boolean).join(" ")}"`:""} href="${href}"${on?' aria-current="true"':""}>${h(name)} <em>${n}</em></a>`;
+  const nHoje=market?0:count({quando:"hoje"}),nVivo=market?0:count({quando:"ao-vivo"}),nGratis=market?0:count({preco:"gratis"});
+  const fila=market||!tournaments.length?"":`<nav class="bh-cm-fila" aria-label="Filtrar campeonatos" data-cm-fila>${placa(base,nada,"Todos",tournaments.length)}${
+    nVivo||quando==="ao-vivo"?placa(url({quando:"ao-vivo"}),quando==="ao-vivo","Ao vivo",nVivo,"is-live"):""}${
+    nHoje||quando==="hoje"?placa(url({quando:"hoje"}),quando==="hoje","Hoje",nHoje):""}${
+    FAMS.map(f=>[f,count({modo:f.id})]).filter(([f,n])=>n||modo===f.id).map(([f,n])=>placa(url({modo:f.id}),modo===f.id,f.name,n)).join("")}${
+    nGratis||preco==="gratis"?placa(url({preco:"gratis"}),preco==="gratis","Grátis",nGratis):""}</nav>${
+    fam?`<nav class="bh-cm-fila is-tipos" aria-label="Tipo de ${h(fam.name)}" data-cm-fila>${[["","Todos",count({modo})],...fam.tipos.map(x=>[x.id,x.name,count({modo,tipo:x.id})])].filter(x=>x[2]||x[0]===tipo).map(([id,name,n])=>placa(url({modo,tipo:id}),tipo===id,name,n)).join("")}</nav>`:""}`;
+  const celular=`<div class="bh-cm"><div class="bh-cm-top"><a href="/jogo/${h(game.id)}" aria-label="Voltar para ${h(game.name)}">${CM.volta}</a><p role="heading" aria-level="1"><span>${market?"Mercado":"Campeonatos"}</span> <b>${h(game.name)}</b></p></div>${dest?destaque(dest):""}${fila}</div>`;
+  return `<section class="bh-gx" id="campeonatos">${celular}${side}
     <div class="bh-gx-main"${fam?` data-type="${h(fam.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
 }
 
@@ -527,22 +582,20 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,market=fals
 
 function gameChooser(game){
   const base="/jogo/"+h(game.id);
-  // Arte própria de cada módulo, igual em todos os jogos (dono, 2026-12-11; geradas no ChatGPT, personagens originais).
-  // As duas artes são a imagem principal (mesmo tamanho; a medição apontou a de Guildas), então as duas pedem prioridade alta.
-  const item=(label,description,href,icon,img)=>`<a class="bh-game-module" href="${href}">
-    <img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 800w" sizes="(max-width:719px) 50vw, 400px" alt="" width="800" height="1000" loading="eager" fetchpriority="high" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span>
-    <span class="bh-game-module-icon" aria-hidden="true">${icon}</span><span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">Abrir módulo <i aria-hidden="true">→</i></span></span></a>`;
-  const trophy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const people='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2H3Zm12-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  // Partida Valendo (dono, 20 Dez 2026): terceiro card, só nos jogos que têm (por enquanto o El Rush).
+  // Layout 9 "Placas cortadas" (dono, 27 Dez 2026): arte própria de cada módulo, igual em todos os jogos
+  // (geradas no ElevenLabs, personagens originais). São a imagem principal da página: prioridade alta.
+  const seta='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const item=(label,description,go,href,img)=>`<a class="bh-game-module" href="${href}">
+    <span class="bh-game-module-face"><img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 1024w" sizes="(max-width:719px) 68vw, 470px" alt="" width="1024" height="1536" loading="eager" fetchpriority="high" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span></span>
+    <span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">${go} ${seta}</span></span></a>`;
+  // Partida Valendo (dono, 20 Dez 2026): terceira placa, só nos jogos que têm (por enquanto o El Rush).
   const valendo=require("../../src/partida-valendo").JOGOS.has(game.id);
-  const swords='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l-2 2 2 2M3 21l3-3"/></svg>';
   const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
-    <header class="bh-game-choose-head"><h1 class="bh-visually-hidden">Escolha um módulo</h1><p>Escolha o que você quer abrir.</p></header>
+    <h1 class="bh-visually-hidden">${h(game.name)}: escolha um módulo</h1>
     <nav class="bh-game-modules${valendo?" is-3":""}" aria-label="Módulos de ${h(game.name)}">
-    ${item("CAMPEONATOS","Acompanhe e participe das competições",base+"/campeonatos",trophy,"images/modulo-campeonatos")}
-    ${item("GUILDAS","Encontre sua equipe e conheça a comunidade",base+"/guildas",people,"images/modulo-guildas")}
-    ${valendo?item("PARTIDA VALENDO","Crie sua sala ou procure partida valendo",base+"/valendo",swords,"images/modulo-valendo"):""}
+    ${item("CAMPEONATOS","Inscreva o seu time, veja a chave e os resultados.","Ver campeonatos",base+"/campeonatos","images/modulo-campeonatos")}
+    ${item("GUILDAS","Encontre a sua equipe ou monte a sua.","Ver guildas",base+"/guildas","images/modulo-guildas")}
+    ${valendo?item("PARTIDA VALENDO","Crie a sua sala ou procure uma partida.","Jogar valendo",base+"/valendo","images/modulo-valendo"):""}
     </nav></div></div>`;
   return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game-choose.css"]});
 }

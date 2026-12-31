@@ -29,11 +29,13 @@ function amount(value,min){
 }
 
 /** Passa o valor do saldo de quem doa para o de quem recebe, numa transação. */
-function give(fromId,toId,value,{depositId=null}={}){
+function give(fromId,toId,value,{depositId=null,senha}={}){
   const to=target(fromId,toId);
   const v=amount(value,MIN_CENTS);
+  if(!depositId)require("./senha-saque").exigir(fromId,senha);   // doar o saldo pede a mesma senha do saque
   return store.tx(()=>{
     if(!depositId){
+      require("./situacoes").exigeSaqueLivre(fromId);        // saldo pausado não sai por doação (29 Dez 2026)
       const n=Number(store.row("SELECT COUNT(*) n FROM wallet_donations WHERE from_id=? AND created_at>=datetime('now','-1 hour')",String(fromId)).n);
       if(n>=MAX_PER_HOUR)fail("Você fez muitas doações agora. Espere um pouco.");
     }

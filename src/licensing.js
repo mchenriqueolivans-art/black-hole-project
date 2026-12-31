@@ -150,6 +150,8 @@ function confirmOrderPayment(orderId,paymentId){
     store.run("UPDATE orders SET status='paid',payment_id=COALESCE(payment_id,?),paid_at=CURRENT_TIMESTAMP WHERE id=?",paymentId?String(paymentId):null,o.id);
     store.run("INSERT INTO license_codes(order_id,product_id,code_hash) VALUES(?,?,?)",o.id,o.product_id,hash);
     store.audit("license.issued",o.id,"system",String(paymentId||"").slice(0,80));
+    // Compra paga conta como gasto no site: confere o bônus de R$ 4 de quem convidou (dono, 21 Dez 2026).
+    require("./referrals").syncPlayer(o.discord_id);
     return {order:order(o.id),code:plain,generated:true};
   });
 }
@@ -168,6 +170,8 @@ function revokeForOrder(orderId,reason="refund"){
     const changed=store.run("UPDATE license_codes SET status='revoked' WHERE order_id=? AND status!='revoked'",o.id).changes;
     // Pedido que estava pago tamb\u00e9m registra (a staff pode ter devolvido s\u00f3 o pedido): a confer\u00eancia do Stripe l\u00ea este registro.
     if(changed||o.status!=="refunded") store.audit("license.revoked",o.id,"system",String(reason).slice(0,80));
+    // Compra devolvida: se o gasto no site do comprador caiu abaixo de R$ 20, o bônus de quem convidou sai (21 Dez 2026).
+    require("./referrals").syncPlayer(o.discord_id);
     return changed>0;
   });
 }
@@ -230,6 +234,8 @@ function applyVerifiedOrderPayment(payment){
     if(o.payment_id&&o.payment_id!==paymentId){store.audit("order.payment.review",o.id,paymentId,"second-payment");return {kind:"review",reason:"second-payment",order:o};}
     // confirmOrderPayment é idempotente: webhook repetido não gera 2º código.
     const res=confirmOrderPayment(o.id,paymentId);
+    // Taxa REAL que o Mercado Pago cobrou nessa compra (Financeiro, 22 Dez 2026).
+    {const taxa=require("./fin-taxas").taxaReal(payment);if(taxa!=null)store.run("UPDATE orders SET taxa_cents=? WHERE id=? AND taxa_cents IS NULL",taxa,o.id);}
     // Comissão do afiliado (2026-12-12): pedido pago por Pix/cartão também conta, igual à carteira.
     if(res.generated){
       try{const pr=store.row("SELECT slug FROM products WHERE id=?",o.product_id);

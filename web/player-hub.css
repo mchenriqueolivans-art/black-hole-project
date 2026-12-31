@@ -379,6 +379,17 @@
 .bh-set-rows a:hover span{color:#c4b5fd}
 .bh-set-logout{margin-top:1rem;padding:.65rem 1.2rem;border-radius:8px;border:1px solid #7f1d1d;background:transparent;color:#fca5a5;font:inherit;font-weight:600;cursor:pointer}
 .bh-set-logout:hover{background:#1f0a0a;color:#fff}
+/* Configurações › Jogo padrão (29 Dez 2026) */
+.bh-set-jogos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.75rem}
+.bh-set-jogo{display:flex;align-items:center;gap:.9rem;min-width:0;padding:.8rem;border:1px solid #27272a;border-radius:14px;background:#09090b;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.bh-set-jogo:hover{border-color:#52525b}
+.bh-set-jogo:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-set-jogo[aria-pressed="true"]{border-color:#7c3aed;background:linear-gradient(135deg,#1c1033,#0d0a17);box-shadow:0 0 0 1px #7c3aed}
+.bh-set-jogo img,.bh-set-jogo-ini{flex:none;width:56px;height:56px;border-radius:12px;object-fit:cover}
+.bh-set-jogo-ini{display:grid;place-items:center;background:#18181b;color:#a78bfa}
+.bh-set-jogo>span:last-child{display:grid;gap:.15rem;min-width:0}
+.bh-set-jogo small{color:#a1a1aa}
+.bh-set-jogo[aria-pressed="true"] small{color:#c4b5fd}
 @media (max-width:640px){.bh-hx-cta>*{flex:1 1 auto}}
 
 /* Carreira (dono, 2026-12-06: "ta grande e feio"): placar compacto, 4 blocos lado a lado,

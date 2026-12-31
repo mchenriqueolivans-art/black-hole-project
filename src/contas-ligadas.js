@@ -90,4 +90,31 @@ function linkedAccounts(discordId,now=Date.now()){
     .sort((a,b)=>Number(b.strong)-Number(a.strong)||Number(b.banned)-Number(a.banned)||String(a.name).localeCompare(String(b.name),"pt-BR"));
 }
 
-module.exports={BROWSER_COOKIE,BROWSER_MAX_AGE,IP_DAYS,IP_MAX_ACCOUNTS,record,linkedAccounts,newBrowserId,validBrowserId};
+/**
+ * Partida Valendo (dono, 27 Dez 2026): contas do mesmo aparelho não jogam valendo uma contra a outra. Recebe os times
+ * ([[ids],[ids],...]) e devolve o primeiro par de times DIFERENTES com o mesmo navegador ou o mesmo PC (só sinais
+ * fortes; mesma internet não conta, porque pode ser irmão ou lan house), ou null.
+ */
+function aparelhoEmComum(times){
+  const lado=new Map();
+  times.forEach((ids,i)=>ids.forEach(id=>{if(ID.test(String(id)))lado.set(String(id),i);}));
+  if(new Set(lado.values()).size<2)return null;
+  const ids=[...lado.keys()],q=ids.map(()=>"?").join(",");
+  const visto=new Map();
+  const acha=(chave,id)=>{
+    if(!visto.has(chave)){visto.set(chave,[id]);return null;}
+    const outro=visto.get(chave).find(x=>lado.get(x)!==lado.get(id));
+    visto.get(chave).push(id);
+    return outro?[outro,id]:null;
+  };
+  for(const r of store.all(`SELECT discord_id,value_hash FROM account_marks WHERE kind='browser' AND discord_id IN (${q})`,...ids)){
+    const par=acha("nav:"+r.value_hash,String(r.discord_id));if(par)return par;
+  }
+  for(const r of store.all(`SELECT discord_id,hw_machine,hw_board,hw_disk FROM hidra_devices WHERE discord_id IN (${q})`,...ids))
+    for(const part of Object.keys(PART_LABEL))if(r[part]&&String(r[part]).length>=16){
+      const par=acha(part+":"+r[part],String(r.discord_id));if(par)return par;
+    }
+  return null;
+}
+
+module.exports={aparelhoEmComum,BROWSER_COOKIE,BROWSER_MAX_AGE,IP_DAYS,IP_MAX_ACCOUNTS,record,linkedAccounts,newBrowserId,validBrowserId};

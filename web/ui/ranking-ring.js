@@ -7,8 +7,45 @@
  */
 (function(){
   "use strict";
+  // Celular (dono, 30 Dez 2026): setas, arrastar a faixa, a lista de jogos e Jogadores/Guildas trocam o ranking sem
+  // recarregar a página. Os vizinhos ficam prontos na memória; a escolha é gravada (cookie) quando a pessoa para de trocar.
+  (function(){
+    var faixa=document.querySelector(".bh-rk-faixa");if(!faixa||!faixa.offsetWidth)return;
+    var pronto={},vez=0,grava=0,pendente="";
+    function busca(u){
+      var m=pronto[u];if(m&&Date.now()-m.em<60000)return m.p;
+      var p=fetch(u,{credentials:"same-origin",headers:{"X-BH-Adiantar":"1"}}).then(function(r){if(!r.ok||r.redirected)throw 0;return r.text();});
+      pronto[u]={p:p,em:Date.now()};p.catch(function(){delete pronto[u];});return p;
+    }
+    function lembra(keep){if(!pendente)return;var u=pendente;pendente="";fetch(u,{credentials:"same-origin",cache:"no-store",keepalive:!!keep}).then(function(){document.dispatchEvent(new Event("bh:renova"));}).catch(function(){});}
+    function troca(u,foco){
+      var n=++vez,velho=document.querySelector(".bh-rk");velho.setAttribute("aria-busy","true");
+      busca(u).then(function(html){
+        if(n!==vez)return;
+        var novo=new DOMParser().parseFromString(html,"text/html").querySelector(".bh-rk");if(!novo)throw 0;
+        velho.replaceWith(document.importNode(novo,true));history.replaceState(null,"",u);
+        var f=foco&&document.querySelector(foco);if(f)f.focus({preventScroll:true});
+        pendente=u;clearTimeout(grava);grava=setTimeout(lembra,1200);vizinhos();
+      }).catch(function(){location.href=u;});
+    }
+    function vizinhos(){document.querySelectorAll(".bh-rk-faixa a,.bh-rk-switch a").forEach(function(a){if(a.getAttribute("aria-current")!=="page")busca(a.pathname+a.search).catch(function(){});});}
+    document.addEventListener("click",function(e){
+      var a=e.target.closest&&e.target.closest(".bh-rk-faixa a,.bh-rk-switch a");if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;
+      e.preventDefault();if(a.getAttribute("aria-current")!=="page")troca(a.pathname+a.search,a.className?".bh-rk-faixa ."+a.className:'.bh-rk-switch [aria-current="page"]');
+    });
+    document.addEventListener("change",function(e){if(e.target.matches&&e.target.matches("[data-rk-jogo]"))troca(e.target.value,"[data-rk-jogo]");});
+    var x0=null,y0=0;
+    document.addEventListener("touchstart",function(e){x0=null;if(e.touches.length===1&&e.target.closest&&e.target.closest(".bh-rk-faixa")){x0=e.touches[0].clientX;y0=e.touches[0].clientY;}},{passive:true});
+    document.addEventListener("touchend",function(e){
+      if(x0===null)return;var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+      if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.4)return;
+      if(e.cancelable)e.preventDefault();var a=document.querySelector(".bh-rk-faixa "+(dx<0?".is-vai":".is-volta"));troca(a.pathname+a.search);
+    });
+    window.addEventListener("pagehide",function(){clearTimeout(grava);lembra(true);});
+    window.addEventListener("load",function(){setTimeout(vizinhos,500);});
+  })();
   var stage=document.querySelector("[data-rk-ring]");
-  if(!stage)return;
+  if(!stage||!stage.offsetWidth)return;   // no celular a roda não aparece
   var ring=stage.querySelector(".bh-rk-ring");
   var slots=[].slice.call(ring.children);
   if(!slots.length)return;

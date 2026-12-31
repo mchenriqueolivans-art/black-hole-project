@@ -92,6 +92,7 @@ async function enroll(session,form) {
   let organiza=false;
   try{organiza=Boolean(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=? AND owner_id=?",Number(event.id),String(session.userId)));}catch{organiza=false;}
   if(organiza)throw new Error("Você organiza este campeonato e não pode jogar nele.");
+  require("./situacoes").exigePodeJogar(session.userId);
   const user=community.account(session.userId);
   const captain=captainName(user);
   // Só o líder inscreve, e sempre a guilda que ele lidera neste jogo.

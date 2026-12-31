@@ -16,7 +16,7 @@ function perksHtml({rate,tone="roxo"}){
   const fee=String(r.withdrawalFeePct()).replace(".",",");
   const top=[
     ["pct",`Comiss\u00e3o de ${rate}`,"Em cada venda feita com o seu c\u00f3digo ou link. Quem compra ainda ganha 5% de desconto."],
-    ["wallet","Saque sem burocracia",`Comiss\u00e3o liberada 7 dias depois da venda. Saque no Pix a partir de ${min} (taxa de ${fee}%), pago em at\u00e9 ${r.PAYOUT_DAYS}.`],
+    ["wallet","Saque sem burocracia",`Comiss\u00e3o liberada 7 dias depois da venda. Saque no Pix a partir de ${min} (${fee==="0"?"sem taxa":"taxa de "+fee+"%"}), pago em at\u00e9 ${r.PAYOUT_DAYS}.`],
     ["target","Sem meta de venda","A gente n\u00e3o cobra resultado. Voc\u00ea divulga quando e como quiser."]
   ];
   const low=[

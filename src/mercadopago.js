@@ -111,4 +111,4 @@ async function searchByReference(ref) {
   const data=await request("GET","/v1/payments/search?"+q);
   return Array.isArray(data.results)?data.results:[];
 }
-module.exports={buildPreference,checkoutUrl,resourceId,checkout,checkoutOrder,buildOrderPreference,buildDepositPreference,checkoutDeposit,payment,order,searchByReference};
+module.exports={request,buildPreference,checkoutUrl,resourceId,checkout,checkoutOrder,buildOrderPreference,buildDepositPreference,checkoutDeposit,payment,order,searchByReference};

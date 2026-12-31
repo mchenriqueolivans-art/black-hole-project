@@ -270,3 +270,56 @@
   });
   applyFormat();applyBanner();show(1);
 })();
+
+// Aviso de prejuízo ao vivo (dono, 22 Dez 2026): "se o prêmio passar do que as inscrições pagam, aparece 'este
+// campeonato pode dar prejuízo de R$ X'". Soma os prêmios em reais pela mesma regra do pagamento pela carteira
+// (o primeiro valor do texto: "R$ 1.000,50", "100"; "A definir" não conta) e compara com inscrição × vagas.
+(function(){
+  "use strict";
+  var form=document.querySelector("form[data-camp-form]");
+  if(!form)return;
+  var boxes=[].slice.call(form.querySelectorAll("[data-camp-loss]"));
+  if(!boxes.length)return;
+  var el=function(n){return form.elements[n]||null;};
+  function cents(text){
+    var s=String(text||"").trim();
+    if(!s||s==="-"||/^a definir$/i.test(s))return 0;
+    var m=/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/.exec(s);
+    if(!m)return 0;
+    return Number(m[1].replace(/\./g,""))*100+Number(((m[2]||"0")+"0").slice(0,2));
+  }
+  function money(c){
+    var v=(Number(c)||0)/100;
+    try{return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}catch(e){return "R$ "+v.toFixed(2).replace(".",",");}
+  }
+  function feeCents(){
+    var f=el("fee");if(!f)return 0;
+    var n=Number(String(f.value||"0").replace(",","."));
+    return isFinite(n)&&n>0?Math.round(n*100):0;
+  }
+  function render(){
+    var premio=["first","second","third","mvp"].reduce(function(s,n){var i=el(n);return s+(i?cents(i.value):0);},0);
+    var fee=feeCents(),cap=el("capacity")?Math.max(0,Math.floor(Number(el("capacity").value)||0)):0,max=fee*cap;
+    boxes.forEach(function(b){
+      var entrou=Number(b.getAttribute("data-entrou"))||0,txt="",warn=false;
+      if(premio>0&&premio>max){
+        warn=true;
+        txt=fee>0
+          ?"Este campeonato pode dar prejuízo de "+money(premio-max)+": os prêmios somam "+money(premio)+" e, com as "+cap+" vagas pagas, as inscrições dão "+money(max)+"."
+          :"Este campeonato pode dar prejuízo de "+money(premio)+": a inscrição é grátis e os prêmios em dinheiro somam "+money(premio)+".";
+      }else if(premio>0&&fee>0){
+        var min=Math.ceil(premio/fee);
+        txt="Prêmios "+money(premio)+" · com as "+cap+" vagas pagas entram "+money(max)+"."+(min>1?" Precisa de pelo menos "+min+" inscrições pagas para não dar prejuízo.":"");
+        if(entrou>0)txt+=" Até agora entraram "+money(entrou)+".";
+      }
+      b.hidden=!txt;
+      b.classList.toggle("bh-adm-note--info",!!txt&&!warn);
+      // Só regrava quando muda (role=status: leitores de tela releriam a cada tecla).
+      var out=(warn?"⚠ ":"")+txt;
+      if(b.textContent!==out)b.textContent=out;
+    });
+  }
+  form.addEventListener("input",render);
+  form.addEventListener("change",render);
+  render();
+})();

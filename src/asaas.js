@@ -38,6 +38,14 @@ function issues(){
   return out;
 }
 const ready=()=>issues().length===0;
+/** Saque automático pelo Asaas (dono, 29 Dez 2026): SAQUE_AUTOMATICO_ASAAS=1. Ambiente de teste nunca paga saque de verdade. */
+const saqueLigado=()=>String(process.env.SAQUE_AUTOMATICO_ASAAS||"").trim()==="1"&&ready()&&!(env()==="sandbox"&&config.mpCredentialMode==="production");
+/** Saldo da conta do Asaas em centavos (confere antes de mandar o Pix sozinho). */
+async function saldoCents(opts={}){
+  const v=cents((await request("GET","/finance/balance",null,opts))?.balance);
+  if(!Number.isSafeInteger(v))throw new AsaasError("Asaas não informou o saldo.");
+  return v;
+}
 
 class AsaasError extends Error{constructor(message,{status=0,uncertain=false}={}){super(message);this.status=status;this.uncertain=uncertain;}}
 
@@ -124,7 +132,7 @@ const UNDO=new Set(["REFUNDED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED","CHAR
 function applyVerifiedPayment(pay){
   const licensing=require("./licensing");
   const m=ORDER_REF.exec(String(pay?.externalReference||""));
-  if(!m)return {kind:"ignored",reason:"unknown-reference"};
+  if(!m)return require("./asaas-carteira").aplicar(pay); // Pix de depósito da carteira (29 Dez 2026)
   const o=licensing.order(Number(m[1]));
   if(!o)return {kind:"review",reason:"unknown-order"};
   const pid="asaas-"+String(pay.id);
@@ -264,6 +272,12 @@ function applyVerifiedTransfer(t){
   if(t.status==="FAILED"||t.status==="CANCELLED"){
     delSetting(resKey(wid));
     store.audit("asaas.saque.falhou",null,"asaas",JSON.stringify({id:wid,status:t.status,motivo:String(t.failReason||"").slice(0,120)}));
+    // O saque continua travado no Cofre, com o motivo à vista, e a equipe é avisada (29 Dez 2026).
+    const motivo=String(t.failReason||t.status).slice(0,120);
+    store.run("UPDATE referral_withdrawals SET revisao=? WHERE id=? AND status='requested'",JSON.stringify(["O Pix pelo Asaas falhou: "+motivo]),wid);
+    try{const w=store.row("SELECT discord_id FROM referral_withdrawals WHERE id=?",wid);
+      const u=w&&store.row("SELECT display_name,username FROM user_accounts WHERE discord_id=?",w.discord_id);
+      const p=require("./discord").notifyPayment({kind:"saque-mp-falhou",id:wid,nome:u&&(u.display_name||u.username),motivo});if(p&&p.catch)p.catch(()=>{});}catch{/* bot fora do ar */}
     return {kind:"payout-failed",wid,reason:String(t.failReason||t.status).slice(0,120)};
   }
   return {kind:"unchanged",wid};
@@ -301,6 +315,30 @@ function firstTime(eventId){
  * a cada 5 minutos pelos pedidos de cartão abertos (3 dias) e pelos saques enviados; a cada hora, pelos pedidos
  * pagos no cartão nos últimos 120 dias (estorno/contestação). Tudo lido na API oficial, nunca do navegador.
  */
+/*
+ * Envio sem resposta clara (29 Dez 2026): procura no Asaas a transferência com a referência do saque. Achou uma só, nova,
+ * Pix e do mesmo valor: liga ao saque e a conferência segue. Não achou: continua incerto (nunca libera por conta própria,
+ * porque liberar um Pix que saiu pagaria duas vezes).
+ */
+async function acharIncerto(r,opts={}){
+  const dia=new Date(Number(r.at||Date.now())-27*3600000).toISOString().slice(0,10);
+  const achadas=new Map();
+  for(let offset=0;offset<500;offset+=100){
+    const l=await request("GET","/transfers?dateCreated%5Bge%5D="+dia+"&limit=100&offset="+offset,null,opts);
+    const data=Array.isArray(l?.data)?l.data:[];
+    for(const t of data)if(String(t?.externalReference||"")==="wc-saque-"+Number(r.wid)&&TRANSFER_ID.test(String(t.id||""))&&!setting(tidKey(t.id)))achadas.set(String(t.id),t);
+    if(!l?.hasMore||!data.length)break;
+  }
+  if(achadas.size!==1)return null;
+  const t=[...achadas.values()][0];
+  if(cents(t.value)!==r.cents||(t.operationType&&t.operationType!=="PIX"))return null;
+  const atual=setting(resKey(r.wid));
+  if(!atual||atual.state!=="incerto")return null;
+  putSetting(resKey(r.wid),{...atual,tid:String(t.id),state:"enviado"},"asaas");
+  putSetting(tidKey(t.id),{wid:Number(r.wid)},"asaas");
+  store.audit("asaas.saque.achado",null,"asaas",JSON.stringify({id:Number(r.wid),transferencia:String(t.id)}));
+  return String(t.id);
+}
 async function reconcile({full=false,opts={}}={}){
   if(!ready())return {skipped:true};
   const out=[];
@@ -324,10 +362,17 @@ async function reconcile({full=false,opts={}}={}){
   const sent=store.all("SELECT value FROM hidra_settings WHERE key LIKE 'asaas:saque:%'");
   for(const s of sent){
     let r;try{r=JSON.parse(s.value);}catch{continue;}
+    // Site caiu no meio do envio: depois de 2 minutos ninguém mais está enviando, então o resultado é incerto.
+    if(r&&r.state==="enviando"&&Date.now()-Number(r.at||0)>120000){r={...r,state:"incerto"};putSetting(resKey(r.wid),r,"asaas");store.audit("asaas.saque.incerto",null,"asaas",JSON.stringify({id:Number(r.wid)}));}
+    if(r&&r.state==="incerto"){
+      try{const tid=await acharIncerto(r,opts);if(tid)r={...r,tid,state:"enviado"};}
+      catch(e){console.error("[Asaas] procurar saque",r.wid,String(e&&e.message||e).slice(0,120));}
+    }
     if(!r||r.state!=="enviado"||!r.tid||!TRANSFER_ID.test(String(r.tid)))continue;
     try{const t=await request("GET","/transfers/"+String(r.tid),null,opts);if(["DONE","FAILED","CANCELLED"].includes(t.status))out.push(applyVerifiedTransfer(t));}
     catch(e){console.error("[Asaas] conferir saque",r.wid,String(e&&e.message||e).slice(0,120));}
   }
+  out.push(...await require("./asaas-carteira").reconcile({full,opts}));
   return {results:out.filter(Boolean)};
 }
 let timers=null;
@@ -339,7 +384,7 @@ function startReconcile(notify){
     try{
       const {results=[]}=await reconcile({full:n++%12===0});
       for(const r of results){
-        if(r.order&&["code-issued","revoked","review"].includes(r.kind)&&notify)await notify(r).catch(()=>{});
+        if((r.order&&["code-issued","revoked","review"].includes(r.kind)||r.kind==="deposit-reversed")&&notify)await notify(r).catch(()=>{});
         if(String(r.kind||"").startsWith("payout-"))console.info("[Asaas] saque",r.wid,r.kind);
       }
     }catch(e){console.error("[Asaas] conferência",String(e&&e.message||e).slice(0,160));}
@@ -353,5 +398,5 @@ function startReconcile(notify){
 /** Falhou ao processar: esquece o evento para o reenvio do Asaas rodar de novo. */
 function forget(eventId){seen.delete(String(eventId||""));}
 
-module.exports={issues,ready,request,checkoutOrderCard,tokenOk,applyVerifiedPayment,reservePayout,sendPayout,payoutState,
+module.exports={issues,ready,saqueLigado,saldoCents,request,checkoutOrderCard,tokenOk,applyVerifiedPayment,reservePayout,sendPayout,payoutState,
   validateWithdrawal,applyVerifiedTransfer,processEvent,firstTime,forget,reconcile,startReconcile,AsaasError,_test:{today,cpfDigits,cents}};

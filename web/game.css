@@ -851,7 +851,8 @@
 .bh-lv img{display:block}
 .bh-lv-unit{--r:-5deg;position:relative;align-self:center;--h:clamp(90px,calc(100vh - 46.5rem),240px);width:max(150px,calc(var(--h) * .75));border-radius:12px;overflow:hidden;border:2px solid var(--ga-accent);
   box-shadow:0 18px 40px -12px var(--ga-accent);animation:bh-lv-fl5 4s ease-in-out infinite;transition:transform .45s cubic-bezier(.2,1.4,.4,1),box-shadow .45s,border-color .45s}
-.bh-lv-unit>img{width:100%;height:var(--h);object-fit:cover;object-position:50% 30%;transition:transform .6s ease}
+.bh-lv-unit picture{display:contents}
+.bh-lv-unit img{width:100%;height:var(--h);object-fit:cover;object-position:50% 30%;transition:transform .6s ease}
 .bh-lv-tag{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 8px;background:linear-gradient(90deg,color-mix(in srgb,var(--ga-accent) 32%,#120e1d),#120e1d)}
 .bh-lv-tag h1{margin:0;font-size:.8rem;font-weight:900;font-stretch:100%;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bh-lv-tag span{flex:none;font-size:.5rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--ga-accent)}
@@ -867,28 +868,50 @@
 .bh-lv-unit:hover{animation:bh-hv-pulo .5s ease-out forwards;box-shadow:0 0 0 3px color-mix(in srgb,var(--ga-accent) 40%,transparent),0 0 60px var(--ga-accent)}
 .bh:has(.bh-gx) .bh-footer{display:none}
 
-/* Escolha do módulo após selecionar um jogo na vitrine. */
-.bh-game-choose{min-height:calc(100vh - 64px);padding:30px 0 76px;background:radial-gradient(70% 65% at 50% 12%,rgba(74,29,123,.23),transparent 72%),#050409;color:#fff}
-.bh-game-choose .bh-wrap{max-width:1080px}
+/* Escolha do módulo após selecionar um jogo na vitrine (dono, 27 Dez 2026: layout 9, "Placas cortadas").
+   Placas inclinadas no estilo do lobby da Partida Valendo, uma cor para cada módulo. Todas as medidas saem
+   de --w (largura da placa), então elas crescem e encolhem juntas e cabem na tela sem rolar. */
+@font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
+.bh-game-choose{display:flex;flex-direction:column;min-height:calc(100svh - 64px);padding:20px 0 28px;overflow:hidden;background:radial-gradient(60% 60% at 50% 50%,#1c1036,#05030a 75%);color:#fff}
+.bh-game-choose>.bh-wrap{flex:1;display:flex;flex-direction:column;align-self:stretch}
+.bh-game-choose-back{align-self:flex-start}
+.bh-game-modules{--w:min(560px,calc((100svh - 64px - 112px)*.665),calc((100vw - 56px)/1.86));--f:var(--w);display:flex;align-self:center;margin:auto 0}
+.bh-game-modules.is-3{--w:min(560px,calc((100svh - 64px - 112px)*.665),calc((100vw - 56px)/2.72))}
+.bh-game-module{--c:#fbbf24;--k:#1c1002;position:relative;isolation:isolate;flex:none;width:var(--w);aspect-ratio:452/680;color:#fff;text-decoration:none;pointer-events:none;font-family:"BH Barlow C","Arial Narrow",sans-serif;font-style:italic;font-weight:900;transition:transform .3s}
+/* O recorte diagonal fica só na .bh-game-module-face e NADA dentro dela pode se mexer (sem zoom, sem brilho):
+   com algo animado dentro, o navegador recorta por uma máscara à parte na placa de vídeo e, de vez em quando,
+   uma tira da foto escapava pela borda (dono, 27 Dez 2026). O clique vale só na forma da placa. */
+.bh-game-module-face{position:absolute;inset:0;overflow:hidden;clip-path:polygon(20.35% 0,100% 0,79.65% 100%,0 100%);background:#0b0714;pointer-events:auto}
+.bh-game-module:nth-child(2){--c:#a78bfa;--k:#150a30}
+.bh-game-module:nth-child(3){--c:#fb7a3c;--k:#220b00}
+.bh-game-module+.bh-game-module{margin-left:calc(var(--w)*-.1415)}
+.bh-game-module-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.bh-game-module-shade{position:absolute;inset:0;background:linear-gradient(0deg,var(--c) 2.1%,transparent 2.1%),linear-gradient(180deg,rgba(5,3,10,0) 52%,rgba(5,3,10,.82) 76%)}
+.bh-game-module-copy{position:absolute;z-index:1;left:11.5%;right:22%;bottom:8.5%;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--f)*.022)}
+.bh-game-module-copy strong{font-size:calc(var(--f)*.128);line-height:.9}
+.bh-game-module-copy small{font-size:max(14px,calc(var(--f)*.042));font-weight:800;line-height:1.25;color:#e6e0f4}
+.bh-game-module-go{display:inline-flex;align-items:center;gap:.55em;min-height:max(34px,calc(var(--f)*.102));margin-top:calc(var(--f)*.018);padding:0 calc(var(--f)*.044);background:var(--c);color:var(--k);font-size:max(15px,calc(var(--f)*.044));line-height:1;text-transform:uppercase;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% 70%,calc(100% - 14px) 100%,0 100%)}
+.bh-game-module-go svg{width:1.1em;height:1.1em}
+@media (hover:hover){.bh-game-module:hover{transform:translateY(-10px)}}
+/* Contorno retangular não combina com a placa inclinada: no teclado, a placa sobe e o botão fica branco. */
+.bh .bh-game-modules .bh-game-module:focus-visible{outline:none;box-shadow:none;transform:translateY(-10px)}
+.bh-game-module:focus-visible .bh-game-module-go{background:#fff;color:#0b0714}
+/* Celular: as placas viram faixas cortadas na diagonal, uma embaixo da outra; o texto à esquerda, a arte à direita. */
+@media (max-width:719px){
+  .bh-game-choose{padding:16px 0 24px}
+  .bh-game-modules,.bh-game-modules.is-3{--w:100%;--f:290px;--cut:26px;flex-direction:column;align-self:stretch;margin:14px 0 auto}
+  .bh-game-module{width:100%;height:clamp(200px,31svh,300px);aspect-ratio:auto}
+  .bh-game-module-face{clip-path:polygon(0 var(--cut),100% 0,100% calc(100% - var(--cut)),0 100%)}
+  .is-3 .bh-game-module{height:clamp(190px,27svh,260px)}
+  .bh-game-module+.bh-game-module{margin:calc(var(--cut)*-1 + 8px) 0 0}
+  .bh-game-module-art{left:auto;right:0;width:68%;object-position:50% 6%}
+  .bh-game-module-shade{background:linear-gradient(90deg,var(--c) 6px,transparent 6px),linear-gradient(90deg,#0b0714 32.5%,rgba(11,7,20,.5) 45%,rgba(11,7,20,0) 60%),linear-gradient(180deg,rgba(5,3,10,0) 50%,rgba(5,3,10,.6))}
+  .bh-game-module-copy strong,.bh-game-module-copy small{text-shadow:0 1px 3px rgba(5,3,10,.95),0 0 14px rgba(5,3,10,.9)}
+  .bh-game-module-copy{left:24px;right:34%;bottom:26px;gap:6px}
+  .bh-game-module-go{margin-top:5px;padding:0 14px}
+}
 .bh-game-choose-back,.bh-gx-back{display:inline-flex;align-items:center;color:#b9a9d6;text-decoration:none;font-size:.82rem;font-weight:700}
 .bh-game-choose-back:hover,.bh-gx-back:hover{color:#fff}
-.bh-game-choose-head{text-align:center;margin:34px 0 30px}
-.bh-game-choose-head p{margin:0;color:#bdb3d2;font-size:1rem}
-.bh-game-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:920px;margin:auto}
-.bh-game-module{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-width:0;min-height:430px;padding:24px;border:1px solid rgba(196,181,253,.3);border-radius:24px;overflow:hidden;background:#100a1b;color:#fff;text-decoration:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 32px 60px -42px #8b5cf6;transition:transform .25s,border-color .25s,box-shadow .25s}
-.bh-game-module:hover{transform:translateY(-5px);border-color:#c4b5fd;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 38px 70px -35px #8b5cf6}
-.bh-game-module:focus-visible{outline:2px solid #d8c7ff;outline-offset:4px}
-.bh-game-module-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;z-index:-2;opacity:.78;transition:transform .5s}
-.bh-game-module:nth-child(2) .bh-game-module-art{object-position:65% 28%;filter:saturate(.8)}
-.bh-game-module:hover .bh-game-module-art{transform:scale(1.04)}
-.bh-game-module-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(9,5,17,.2),rgba(9,5,17,.05) 32%,rgba(9,5,17,.9) 73%,#090511),linear-gradient(90deg,rgba(68,31,122,.23),transparent)}
-.bh-game-module-icon{display:grid;place-items:center;width:48px;height:48px;border:1px solid rgba(221,209,255,.42);border-radius:14px;background:rgba(18,11,34,.66);backdrop-filter:blur(12px);color:#e2d4ff}
-.bh-game-module-icon svg{width:26px;height:26px}
-.bh-game-module-copy{display:grid;gap:8px;max-width:31ch}
-.bh-game-module-copy strong{font-size:clamp(1.6rem,3vw,2.15rem);letter-spacing:.03em;line-height:1}
-.bh-game-module-copy small{color:#d1c7e6;font-size:.94rem;line-height:1.4}
-.bh-game-module-go{display:flex;align-items:center;justify-content:space-between;margin-top:15px;padding-top:15px;border-top:1px solid rgba(221,209,255,.24);font-size:.9rem;font-weight:700;color:#e2d4ff}
-.bh-game-module-go i{font-style:normal;font-size:1.25rem}
 .bh-gx-back{flex:none;margin:9px 20px 0}
 
 /* Diretório de guildas: vidro preto e roxo em todos os jogos. */
@@ -915,9 +938,8 @@
 .bh-gg-mine span:last-child{margin-left:auto;color:#d6c5ff;font-weight:700;font-size:.84rem;white-space:nowrap}
 .bh-gg-mine:hover{border-color:#c4b5fd;background:rgba(74,38,121,.38)}
 .bh-gg-limit{margin:14px 0 0;color:#a99ec2;font-size:.82rem}
-@media(max-width:719px){.bh-game-choose{padding:22px 0 50px}.bh-game-choose-head{margin:24px 0}.bh-game-modules{gap:12px}.bh-game-module{min-height:330px;padding:16px}.bh-game-module-icon{width:38px;height:38px}.bh-game-module-icon svg{width:21px;height:21px}.bh-game-module-copy strong{font-size:1.2rem}.bh-game-module-copy small{font-size:.78rem}.bh-game-module-go{font-size:.75rem}.bh-ga-guild-view .bh-gg-top{padding-top:20px}.bh-ga-guild-view .bh-gg-head{padding:18px;gap:14px}.bh-ga-guild-view .bh-gg-cover{width:56px;height:74px}.bh-ga-guild-view .bh-gg-title h1{font-size:1.55rem}.bh-gg-mine{flex-wrap:wrap}.bh-gg-mine span:last-child{margin-left:0}}
-@media(max-width:420px){.bh-game-modules{grid-template-columns:1fr}.bh-game-module{min-height:280px}.bh-game-module-art{object-position:center 40%}}
-@media(prefers-reduced-motion:reduce){.bh-game-module,.bh-game-module-art{transition:none}}
+@media(max-width:719px){.bh-ga-guild-view .bh-gg-top{padding-top:20px}.bh-ga-guild-view .bh-gg-head{padding:18px;gap:14px}.bh-ga-guild-view .bh-gg-cover{width:56px;height:74px}.bh-ga-guild-view .bh-gg-title h1{font-size:1.55rem}.bh-gg-mine{flex-wrap:wrap}.bh-gg-mine span:last-child{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.bh-game-module{transition:none}}
 /* Próxima copa (dono, 2026-12-07): cartão na cor do jogo, ponto pulsando e o tempo em destaque */
 .bh-gx-side .bh-gx-next{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:3px;
   margin:auto 14px 0;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ga-accent) 55%,transparent);
@@ -950,29 +972,6 @@
 .bh-gx-side .bh-gx-next::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(6,4,11,.96) 30%,rgba(6,4,11,.55) 75%,rgba(6,4,11,.25))}
 @media (max-width:899px){.bh-gx-foot{padding-bottom:76px}}
 
-/* Escolha do módulo (dono, 2026-12-11): os dois cards no meio da tela, em retrato 4:5, do tamanho que cabe
-   na tela sem rolar (monitor grande, notebook e celular). Arte própria de cada módulo (images/modulo-*.webp). */
-.bh-game-choose{display:flex;flex-direction:column;min-height:calc(100svh - 64px);padding:22px 0 28px}
-.bh-game-choose>.bh-wrap{flex:1;display:flex;flex-direction:column;align-self:stretch}
-.bh-game-choose-back{align-self:flex-start}
-.bh-game-choose-head{align-self:center;width:100%}
-.bh-game-choose-head p{margin-inline:auto}
-.bh-game-choose-head{margin:clamp(8px,2.2vh,26px) 0 clamp(14px,2.6vh,28px)}
-.bh-game-modules{--card-w:min(400px,calc((100svh - 64px - 190px)*.8));grid-template-columns:repeat(2,var(--card-w));justify-content:center;gap:clamp(14px,1.6vw,24px);max-width:none;margin:auto;padding-bottom:clamp(0px,4vh,48px)}
-.bh-game-module{aspect-ratio:4/5;min-height:0;width:100%;padding:clamp(18px,1.8vw,26px)}
-.bh-game-module-art,.bh-game-module:nth-child(2) .bh-game-module-art{object-position:center 30%;filter:none;opacity:.92}
-.bh-game-module-shade{background:linear-gradient(180deg,rgba(9,5,17,.25),rgba(9,5,17,0) 26%,rgba(9,5,17,.55) 56%,rgba(9,5,17,.94) 78%,#090511)}
-@media (max-height:640px) and (min-width:720px){.bh-game-modules{--card-w:min(400px,calc((100svh - 64px - 150px)*.8))}}
-@media (max-width:719px){
-  .bh-game-modules{--card-w:auto;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
-  .bh-game-module{aspect-ratio:3/4;padding:14px}
-}
-@media (max-width:420px){
-  .bh-game-modules{grid-template-columns:1fr;max-width:340px}
-  .bh-game-module{aspect-ratio:16/11}
-  .bh-game-module-art{object-position:center 35%}
-}
-
 /* Lateral dos campeonatos em qualquer monitor (dono, 2026-12-11): a capa ocupa só o espaço que sobra
    (de 96 px a 300 px de altura), então a lista, a Próxima copa e "Entrar com convite" sempre cabem
    inteiros. Em tela baixa demais a lateral rola, com a barrinha fina visível. */
@@ -982,7 +981,7 @@
   .bh-gx-side::-webkit-scrollbar-thumb{background:rgba(167,139,250,.35)}
   .bh-gx-side>.bh-lv{flex:1 1 0;min-height:118px;padding:12px 0 6px;justify-content:center}
   .bh-lv-unit{display:flex;flex-direction:column;height:100%;max-height:300px;width:auto;aspect-ratio:3/4.1}
-  .bh-lv-unit>img{flex:1 1 0;min-height:0;height:auto;width:100%}
+  .bh-lv-unit img{flex:1 1 0;min-height:0;height:auto;width:100%}
   .bh-gx-side .bh-gx-next{margin-top:8px}
   .bh-gx-actions{margin-top:0;padding:8px 14px 12px}
   .bh-gx-actions .bh-btn{min-height:38px;white-space:nowrap}
@@ -991,13 +990,16 @@
   .bh-gx-side>.bh-lv{min-height:96px}
   .bh-gx-actions .bh-btn{min-height:34px}
 }
-/* Brilho passando no card do módulo, igual à carta da frente da lista de jogos (dono, 2026-12-11). */
-.bh-game-module::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-70%;width:60%;z-index:3;pointer-events:none;
-  background:linear-gradient(100deg,transparent 0,rgba(255,255,255,.07) 30%,rgba(255,255,255,.38) 50%,rgba(255,255,255,.07) 70%,transparent 100%);
-  mix-blend-mode:screen;transform:translateX(0) skewX(-14deg);animation:bh-gm-sweep 4s ease-in-out infinite}
+/* Brilho passando na placa (dono, 2026-12-11). Fica por cima dela, inclinado igual à borda, e nunca passa da
+   placa: nasce e some dentro, com as beiradas já transparentes. Assim não precisa de recorte nem de máscara. */
+.bh-game-module::after{content:"";position:absolute;top:0;bottom:0;left:10.175%;width:36%;pointer-events:none;
+  background:radial-gradient(50% 50% at 50% 42%,rgba(255,255,255,.24),rgba(255,255,255,.1) 45%,transparent 100%);
+  opacity:0;transform:skewX(-7.7deg);animation:bh-gm-sweep 4s ease-in-out infinite}
 .bh-game-module:nth-child(2)::after{animation-delay:-2s}
+.bh-game-module:nth-child(3)::after{animation-delay:-1.3s}
 .bh-game-module:hover::after{animation-duration:2s}
-@keyframes bh-gm-sweep{0%,35%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(300%) skewX(-14deg)}}
+@keyframes bh-gm-sweep{0%,35%{opacity:0;transform:skewX(-7.7deg) translateX(0)}50%,82%{opacity:1}100%{opacity:0;transform:skewX(-7.7deg) translateX(121%)}}
+@media (max-width:719px){.bh-game-module::after{top:var(--cut);bottom:var(--cut);left:20%;width:40%}}
 /* Fica ligado mesmo com "animações do Windows" desativadas: é só uma faixa de luz lenta (dono pediu, 2026-12-11). */
 /* Ver chave ao lado do inscrever (dono, 17 Dez 2026) */
 .bh-gt-ctas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -1263,10 +1265,69 @@
 .bh-gx-nx-go{flex:none;color:#a49cba;transition:transform .2s,color .2s}
 .bh-gx-nx:hover .bh-gx-nx-go{transform:translateX(2px);color:#fff}
 @media(prefers-reduced-motion:reduce){.bh-gx-nx-k i{animation:none}}
-/* Terceiro card (Partida Valendo, dono 20 Dez 2026): os três cabem lado a lado no PC; no celular, um embaixo do outro. */
-.bh-game-modules.is-3{--card-w:min(360px,calc((100svh - 64px - 190px)*.8),calc((100vw - 120px)/3));grid-template-columns:repeat(3,var(--card-w))}
-.bh-game-module:nth-child(3)::after{animation-delay:-1.3s}
-.bh-game-modules.is-3 .bh-game-module:nth-child(3){border-color:rgba(250,204,21,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 32px 60px -42px #facc15}
-.bh-game-modules.is-3 .bh-game-module:nth-child(3):hover{border-color:#facc15}
-@media (max-width:719px){.bh-game-modules.is-3{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-game-modules.is-3 .bh-game-module:nth-child(3){grid-column:1/-1;aspect-ratio:16/9}}
-@media (max-width:420px){.bh-game-modules.is-3{grid-template-columns:1fr}.bh-game-modules.is-3 .bh-game-module:nth-child(3){aspect-ratio:16/11}}
+
+/* ---------- campeonatos do jogo no celular (dono, 30 Dez 2026, layout 2 "Próximo em destaque") ---------- */
+.bh-cm,.bh-cm-mais,.bh-gt-curto,.bh-gt-lado,.bh-gt-empty.is-nada img{display:none}
+.bh-gt-empty .bh-cm-bt{display:inline-block;margin-top:12px;color:#c4b5fd;font-weight:700}
+@media (max-width:899px){
+  .bh-gx{--bar:"BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;--placa:polygon(var(--k,12px) 0,100% 0,calc(100% - var(--k,12px)) 100%,0 100%);max-width:640px;margin-inline:auto}
+  .bh-gx .bh-gx-side,.bh-gx .bh-gx-head,.bh-gx .bh-gx-fx,.bh-gf-bar>:not(form){display:none}
+  .bh-cm{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:10px 16px 0}
+  .bh-ga[data-game="valorant"] .bh-gx{--ga-accent:#ff5462;--ga-bright:#ff8a93;--ga-on:#1c0205}   /* a mesma cor da aba Jogos */
+  /* título: voltar, "Campeonatos" e o nome do jogo na placa da cor dele */
+  .bh-cm-top{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;padding-inline:34px 0}
+  .bh .bh-cm-top a{position:absolute;left:-10px;top:0;display:grid;place-items:center;width:44px;height:44px;color:#fff}.bh-cm-top svg{width:24px;height:24px}
+  .bh .bh-cm-top p{display:flex;align-items:center;gap:.28em;margin:0;color:#fff;font:italic 900 clamp(1.3rem,7.2vw,2.3rem)/1 var(--bar);letter-spacing:.01em;text-transform:uppercase;white-space:nowrap}
+  .bh-cm-top b{--k:.32em;padding:.06em .56em .13em .5em;background:var(--ga-accent);color:var(--ga-on);font-weight:900;clip-path:var(--placa)}
+  /* destaque */
+  .bh-cm-dest{--c1:32px;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;min-height:clamp(214px,32svh,300px);padding:78px 24px 18px 18px;background:var(--ga-accent);clip-path:polygon(var(--c1) 0,100% 0,100% calc(100% - var(--c1)),calc(100% - var(--c1)) 100%,0 100%,0 var(--c1))}
+  .bh-cm-dest>img,.bh-cm-dest:before{position:absolute;inset:3px;z-index:-1;width:calc(100% - 6px);height:calc(100% - 6px);clip-path:polygon(30.7px 0,100% 0,100% calc(100% - 30.7px),calc(100% - 30.7px) 100%,0 100%,0 30.7px)}
+  .bh-cm-dest>img{object-fit:cover;object-position:50% 22%;background:#0b0716}.bh-cm-dest:before{content:"";z-index:0;background:linear-gradient(0deg,rgba(5,3,10,.97) 26%,rgba(5,3,10,.5) 58%,rgba(5,3,10,.04))}
+  .bh-cm-dest>*:not(img){z-index:1}
+  .bh-cm-rel{position:absolute;right:16px;top:14px;padding:6px 13px 8px 19px;background:rgba(5,3,10,.86);color:#fff;text-align:right;clip-path:polygon(12px 0,100% 0,100% 100%,0 100%)}
+  .bh-cm-rel small{display:block;color:#e6dff5;font-size:.86rem;line-height:1.25}.bh-cm-rel b{display:block;color:var(--ga-bright);font:italic 900 1.7rem/1 var(--bar);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bh-cm-rel.is-live{padding-block:9px 10px;background:#dc1f3a;font:italic 900 1.3rem/1 var(--bar);text-transform:uppercase}
+  .bh .bh-cm-tx h2{margin:0;font:italic 900 clamp(1.7rem,8.6vw,2.6rem)/.98 var(--bar);letter-spacing:.005em;text-transform:uppercase;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-right:.08em}
+  .bh .bh-cm-tx h2 a{color:#fff;text-decoration:none}.bh-cm-tx h2 a:after{content:"";position:absolute;inset:0}
+  .bh .bh-cm-tx p{margin:4px 0 0;color:#e6dff5;font-size:.95rem;line-height:1.35}
+  .bh-cm-pe{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:9px}
+  .bh .bh-cm-pr{min-width:0;margin:0;color:#e6dff5}.bh-cm-pr small{display:block;font-size:.86rem;line-height:1.2}.bh-cm-pr b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:.1em;color:#ffd34d;font:italic 900 1.8rem/1.05 var(--bar)}
+  .bh .bh-gx .bh-cm-bt{position:relative;z-index:2;--k:14px;display:grid;place-items:center;flex:none;height:48px;padding:0 27px 3px 25px;background:var(--ga-accent);color:var(--ga-on);font:italic 900 1.7rem/1 var(--bar);text-transform:uppercase;text-decoration:none;white-space:nowrap;clip-path:var(--placa);transition:transform .15s ease}
+  .bh .bh-gx .bh-cm-bt.is-sala{background:#1ee08a;color:#03230f}.bh-cm-bt:active{transform:scale(.96)}
+  /* filtros numa fila só, que corre para o lado */
+  .bh-cm-fila{display:flex;margin-inline:-16px;padding-inline:12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.bh-cm-fila::-webkit-scrollbar{display:none}
+  .bh .bh-cm-fila a{flex:none;display:flex;align-items:center;gap:.4em;height:44px;margin-right:-6px;padding:0 21px 2px 19px;background:#1f1438;color:#d9cff0;font:italic 900 1.32rem/1 var(--bar);text-transform:uppercase;text-decoration:none;white-space:nowrap;clip-path:var(--placa)}
+  .bh-cm-fila em{color:#a996d2}.bh-cm-fila a.is-live:before{content:"";width:9px;height:9px;border-radius:50%;background:#ff4d5e}
+  .bh .bh-cm-fila a.is-on{background:linear-gradient(100deg,#6d28d9,#8b5cf6);color:#fff}.bh-cm-fila .is-on em{color:#e2d6ff}
+  .bh-cm-fila.is-tipos{margin-top:-4px}.bh .bh-cm-fila.is-tipos a{height:40px;background:#150d29;font-size:1.12rem}.bh .bh-cm-fila.is-tipos a.is-on{background:#3b2a6b}
+  .bh-cm a:focus-visible,.bh-cm-mais>*:focus-visible{outline:3px solid #fff;outline-offset:-4px}
+  /* os outros campeonatos em linhas */
+  .bh-gx .bh-gx-main{overflow:visible}.bh-gx .bh-gx-in{min-height:0;gap:12px;padding:10px 16px 22px}
+  .bh-gx .bh-gt-cards{grid-template-columns:minmax(0,1fr);gap:8px}.bh-gx .bh-gt-cards>li.is-dest,.bh-gx .bh-gt-cards:not(:has(>li:not(.is-dest))){display:none}
+  .bh-gx .bh-gt-card,.bh-gx .bh-gt-card.is-hot{display:grid;grid-template-columns:clamp(70px,22vw,112px) minmax(0,1fr) auto;align-items:center;gap:clamp(8px,2.8vw,12px);height:auto;min-height:88px;padding-right:20px;border:0;border-radius:0;background:#120b22;box-shadow:none;clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);transition:none}
+  .bh-gx .bh-gt-card:before{content:none}.bh-gx .bh-gt-card:hover{transform:none;box-shadow:none}.bh-gx .bh-gt-card:active{background:#1c1235}.bh-gx .bh-gt-card:has(h3 a:focus-visible){background:#2a1c4d}
+  .bh-gx .bh-gt-card-art{position:relative;inset:auto;z-index:0;align-self:stretch;height:auto;clip-path:polygon(0 0,100% 0,calc(100% - 15px) 100%,0 100%)}.bh-gx .bh-gt-card-art img{position:absolute;inset:0;object-position:50% 28%}.bh-gx .bh-gt-card:hover .bh-gt-card-art img{transform:none}
+  .bh-gx .bh-gt-tag{display:none}.bh-gx .bh-gt-excl{left:4px;right:auto;top:4px}
+  .bh-gx .bh-gt-card-body{display:block;padding:10px 0}.bh-gx .bh-gt-card-body>:not(h3,.bh-gt-curto){display:none}
+  .bh .bh-gx .bh-gt-card h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:1.02rem;font-weight:700;font-stretch:100%;letter-spacing:0;line-height:1.2}.bh-gx .bh-gt-card h3 a:after{content:"";position:absolute;inset:0}
+  .bh .bh-gx .bh-gt-curto{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:4px 0 0;color:#cbbfe4;font-size:.9rem;line-height:1.35}.bh-gt-curto b{display:block;font-weight:600}.bh-gt-curto b.is-live{color:#ff7583;font-weight:700}
+  .bh-gt-lado{display:grid;justify-items:end;gap:4px;max-width:112px;color:#b1a5cc;font-size:.86rem;line-height:1.2;white-space:nowrap}
+  .bh-gt-lado b{max-width:100%;overflow:hidden;text-overflow:ellipsis;padding-right:.1em;color:#ffd34d;font:italic 900 1.45rem/1 var(--bar)}.bh-gt-lado b small{color:#b1a5cc;font:500 .84rem/1 var(--bh-font,inherit)}
+  .bh .bh-gt-lado a{position:relative;z-index:1;display:grid;place-items:center;--k:8px;height:36px;padding:0 12px 2px 11px;background:#1ee08a;color:#03230f;font:italic 900 1.08rem/1 var(--bar);text-transform:uppercase;text-decoration:none;clip-path:var(--placa)}
+  /* ver mais, código da sala e convite */
+  .bh .bh-gx .bh-gx-more{align-self:stretch;flex-direction:row;justify-content:center;gap:8px;min-height:46px;margin:0;padding:0 16px 2px;background:#1f1438;color:#e2d6ff;font:italic 900 1.32rem/1 var(--bar);text-transform:uppercase;clip-path:var(--placa)}.bh-gx .bh-gx-more[hidden]{display:none}.bh-gx .bh-gx-more svg{width:20px;height:20px;padding:0;border:0;background:none;animation:none}
+  .bh-cm-mais{display:flex;flex-wrap:wrap;gap:8px 0}
+  .bh .bh-cm-mais>*{--k:14px;flex:1 1 44%;display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;margin-right:-6px;padding:0 14px;border:0;background:#150d29;color:#fff;font:inherit;font-size:1rem;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer;clip-path:var(--placa)}.bh .bh-cm-mais>:last-child{margin-right:0}.bh .bh-cm-mais>:nth-last-child(3){flex-basis:100%;margin-right:0}
+  .bh-cm-mais svg{flex:none;color:#a78bfa}.bh .bh-cm-mais [aria-expanded="true"]{background:#2a1c4d}
+  .bh-gx .bh-gf-bar{display:block;order:5;margin:0;padding:0}body:has(.bh-gt-code.is-on) .bh-chat-bubble{visibility:hidden}.bh-gx .bh-gf-bar:not(:has(form.is-on)){display:none}
+  .bh .bh-gt-code.is-bar{display:none}.bh .bh-gf-bar .bh-gt-code.is-bar.is-on{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:auto;margin:0;padding:14px;border:0;border-radius:0;background:#150d29}
+  .bh .bh-gf-bar .bh-gt-code.is-bar .bh-gt-code-text{display:none}.bh .bh-gf-bar .bh-gt-code.is-bar .bh-gt-code-error{position:static}.bh-gt-code.is-bar div{flex:none;max-width:none;min-width:0}.bh .bh-gx .bh-gf-bar .bh-gt-code.is-bar input{width:auto;min-width:0;min-height:48px;border-radius:0;font-size:1.05rem}.bh .bh-gx .bh-gf-bar .bh-gt-code.is-bar .bh-btn{flex:none;min-height:48px;border-radius:0}
+  /* sem campeonato: arte do jogo, uma frase e um botão */
+  .bh-gt-empty.is-nada{--c1:32px;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:clamp(270px,46svh,400px);padding:0 16px 26px;border:0;border-radius:0;background:var(--ga-accent);text-align:center;clip-path:polygon(var(--c1) 0,100% 0,100% calc(100% - var(--c1)),calc(100% - var(--c1)) 100%,0 100%,0 var(--c1))}
+  .bh-gt-empty.is-nada img,.bh-gt-empty.is-nada:before{position:absolute;inset:3px;display:block;width:calc(100% - 6px);height:calc(100% - 6px);clip-path:polygon(30.7px 0,100% 0,100% calc(100% - 30.7px),calc(100% - 30.7px) 100%,0 100%,0 30.7px)}
+  .bh-gt-empty.is-nada img{z-index:-2;object-fit:cover;object-position:50% 20%}.bh-gt-empty.is-nada:before{content:"";z-index:-1;background:linear-gradient(0deg,rgba(5,3,10,.97) 34%,rgba(5,3,10,.3) 78%,rgba(5,3,10,.1))}
+  .bh-gt-empty.is-nada strong{max-width:8.6em;margin:0;font:italic 900 clamp(2rem,10.6vw,3.2rem)/.95 var(--bar);text-transform:uppercase;text-wrap:balance}.bh .bh-gt-empty.is-nada p{margin:9px 0 17px;color:#e6dff5;font-size:1.05rem}.bh .bh-gt-empty.is-nada .bh-cm-bt{margin:0}
+  .bh-gt-empty.is-filtro{padding:26px 16px;border:0;border-radius:0;background:#120b22;text-align:center;clip-path:var(--placa)}.bh-gt-empty.is-filtro strong{font:italic 900 1.7rem/1 var(--bar);text-transform:uppercase}.bh .bh-gt-empty.is-filtro a{display:inline-block;padding:8px;color:#c4b5fd;font-weight:700}
+  /* o balão do chat fica à esquerda, sobre a foto: à direita ele cobria o prêmio e o botão Minha sala */
+  .bh:has(.bh-gx) .bh-barra~.bh-chat-bubble{bottom:86px;left:14px;right:auto}.bh:has(.bh-gx) .bh-barra~.bh-chat-win{bottom:164px;height:min(540px,calc(100vh - 240px))}
+}

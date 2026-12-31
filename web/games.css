@@ -1,6 +1,6 @@
 /*
  * BLACK HOLE — vitrine de jogos (/jogos).
- * Base (sem script, tela estreita): grade simples de cartões.
+ * Base (sem script): grade simples de cartões. No celular, destaque e grade (fim do arquivo).
  * Com a classe .is-live (posta por ui/games-ring.js em telas largas): palco fixo na
  * tela, cartas de vidro sobre um arco em 3D que gira com a rolagem.
  */
@@ -18,7 +18,7 @@
 html.bh-gs-lock .bh-footer{display:none}
 .bh-gs.is-live{padding-block:0}
 .bh-gs.is-live .bh-gs-pin{position:sticky;top:0;height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:clip;padding-top:5.5rem;padding-bottom:1.4rem}
-.bh-gs.is-live .bh-gs-head{margin:0;text-align:center}
+.bh-gs.is-live .bh-gs-head{margin:0 auto;text-align:center}
 .bh-gs.is-live .bh-gs-head h1{font-size:clamp(1.7rem,1.1rem + 2vw,2.9rem);max-width:none;margin-inline:auto;text-align:center}
 .bh-gs.is-live .bh-gs-head p{font-size:var(--bh-text-md);max-width:none;margin-inline:auto;text-align:center}
 .bh-gs.is-live .bh-gs-stage{position:relative;display:grid;place-items:center;min-height:0;perspective:1500px;perspective-origin:50% 42%}
@@ -72,3 +72,30 @@ html.bh-gs-rolling .bh-gs.is-live .bh-gs-slot.is-front .bh-gc::after{animation-p
 .bh-gs-hint{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bh-violet-mute)}
 
 /* A carta do jogo (.bh-gc) mora em ui.css: é a mesma no /ranking e em Minhas guildas. */
+.bh-gc-go em{font-style:normal}
+
+/* ---------- celular (dono, 30 Dez 2026, layout 2 "Destaque e grade"): o mais jogado grande e seis em grade, numa tela só ---------- */
+@font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
+@media (max-width:899px){
+  .bh-gs:not(.is-live){--sobra:calc(100svh - 61px - 74px - 108px);padding-block:14px 12px}
+  .bh-gs:not(.is-live) .bh-gs-head{margin-block:0 14px;text-align:center}.bh-gs:not(.is-live) .bh-gs-head p{display:none}
+  .bh .bh-gs:not(.is-live) .bh-gs-head h1{display:flex;align-items:center;justify-content:center;gap:.26em;max-width:none;margin:0;font:italic 900 clamp(1.45rem,7.8vw,2.6rem)/1 "BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;text-transform:uppercase;white-space:nowrap}
+  .bh-gs:not(.is-live) .bh-gs-head h1 span{padding:.04em .58em .12em .5em;background:linear-gradient(100deg,#6d28d9,#8b5cf6);clip-path:polygon(.32em 0,100% 0,calc(100% - .32em) 100%,0 100%)}
+  .bh-gs:not(.is-live) .bh-gs-ring{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:620px}.bh-gs:not(.is-live) .bh-gs-slot:first-child{grid-column:1/-1}
+  .bh-gs:not(.is-live) .bh-gc{height:clamp(116px,calc(var(--sobra)*.31),250px);min-height:0;justify-content:flex-end;padding:0;border:0;border-radius:14px;box-shadow:0 0 0 2px rgba(var(--gc),.6);transform:none}
+  .bh-gs:not(.is-live) .bh-gc-art{object-position:50% 14%;transform:none}.bh-gs:not(.is-live) .bh-gc-shade{background:linear-gradient(0deg,rgba(5,3,10,.95) 12%,rgba(5,3,10,0) 56%)}
+  .bh-gs:not(.is-live) .bh-gc-top,.bh-gs:not(.is-live) .bh-gc-intro,.bh-gs:not(.is-live) .bh-gc:not(.bh-gc--um) .bh-gc-live,.bh-gs:not(.is-live) .bh-gc:not(.bh-gc--um) .bh-gc-go,.bh-gs:not(.is-live) .bh-gc-go em,.bh-gs:not(.is-live) .bh-gc-go i{display:none}
+  .bh-gs:not(.is-live) .bh-gc-body{padding:0 4px 11px;align-items:center;text-align:center}
+  .bh-gs:not(.is-live) .bh-gc-body strong{font:italic 900 clamp(1.15rem,5.7vw,1.9rem)/1 "BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;text-transform:uppercase;white-space:nowrap}.bh-gs:not(.is-live) .bh-gc--longo strong{font-size:clamp(1.05rem,5.1vw,1.75rem)}
+  .bh-gs:not(.is-live) .bh-gc:active{transform:scale(.97)}
+  /* a tela não rola: o balão do chat sai de cima da última capa e vai para o canto do destaque, onde só há desenho */
+  main:has(.bh-gs)~.bh-chat-bubble{top:136px;bottom:auto;right:28px;width:48px;height:48px}main:has(.bh-gs)~.bh-chat-bubble[aria-expanded="true"]{visibility:hidden}
+  /* o mais jogado: moldura cortada na cor do jogo e o botão Entrar */
+  .bh-gs:not(.is-live) .bh-gc--um{height:clamp(148px,calc(var(--sobra)*.38),330px);border-radius:0;background:none;box-shadow:none;clip-path:polygon(34px 0,100% 0,100% calc(100% - 34px),calc(100% - 34px) 100%,0 100%,0 34px)}
+  .bh-gs:not(.is-live) .bh-gc--um:before{content:"";position:absolute;inset:0;z-index:-4;background:rgb(var(--gc))}
+  .bh-gs:not(.is-live) .bh-gc--um .bh-gc-art,.bh-gs:not(.is-live) .bh-gc--um .bh-gc-shade{inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);clip-path:polygon(32.5px 0,100% 0,100% calc(100% - 32.5px),calc(100% - 32.5px) 100%,0 100%,0 32.5px)}.bh-gs:not(.is-live) .bh-gc--um .bh-gc-art{object-position:50% 30%}
+  .bh-gs:not(.is-live) .bh-gc--um .bh-gc-body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 12px;padding:0 26px 18px 20px;text-align:left}
+  .bh-gs:not(.is-live) .bh-gc--um .bh-gc-live{grid-column:1/-1;gap:7px;padding:0;border:0;background:none;color:#8df0b0;font-size:.94rem;letter-spacing:0;text-shadow:0 1px 6px #000}
+  .bh-gs:not(.is-live) .bh-gc--um strong{font-size:clamp(2.1rem,11vw,3.4rem)}.bh-gs:not(.is-live) .bh-gc--um.bh-gc--longo strong{font-size:clamp(1.7rem,9vw,3rem)}
+  .bh-gs:not(.is-live) .bh-gc--um .bh-gc-go{display:grid;place-items:center;height:44px;margin:0;padding:0 25px 3px 23px;background:rgb(var(--gc));color:#140a02;font:italic 900 1.65rem/1 "BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+}

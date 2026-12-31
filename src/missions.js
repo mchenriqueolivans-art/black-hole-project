@@ -281,6 +281,7 @@ function comprarElite(discordId){
       throw fail(`Saldo insuficiente: o Passe Elite custa ${referrals.money(ELITE_PRECO)}. Deposite pela carteira e tente de novo.`);
     const id=Number(store.run("INSERT INTO passe_elite(discord_id,temporada,amount_cents) VALUES(?,?,?)",String(discordId),TEMPORADA,ELITE_PRECO).lastInsertRowid);
     store.audit("passe.elite.compra",id,String(discordId),JSON.stringify({temporada:TEMPORADA,amount_cents:ELITE_PRECO}));
+    referrals.syncPlayer(String(discordId)); // gasto no site: confere o bônus de quem convidou (21 Dez 2026)
     resumos.delete(String(discordId));
     return {id,amount:ELITE_PRECO};
   });

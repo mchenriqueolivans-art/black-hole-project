@@ -19,6 +19,7 @@ const hp=require("./hole-profile");
 const doar=require("./doar");
 const hubData=require("../../src/player-hub");
 
+const {assetUrl}=require("../../src/static-assets");
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(value,label,sel)=>`<option value="${h(value)}"${sel===value?" selected":""}>${h(label)}</option>`;
 const SOCIALS=[["youtube","YouTube"],["tiktok","TikTok"],["twitch","Twitch"],["instagram","Instagram"],["livepix","LivePix"],["discord","Discord"]];
@@ -101,6 +102,18 @@ function configForm(session,account,{page=false}={}){
     <div class="bh-dash-form-actions${page?" bh-set-save":""}">${c.button({label:page?"Salvar alterações":"Salvar",type:"submit"})}
       ${page?"":'<button class="bh-btn" data-variant="ghost" type="button" data-bh-close>Cancelar</button>'}</div>
     ${datalistOf("cfg-aparelhos",DEVICE_SUGGESTIONS)}${datalistOf("cfg-paises",COUNTRIES)}${datalistOf("cfg-estados",UF_STATES)}</form>`;
+}
+
+/** Jogo padrão (dono, 29 Dez 2026): cada cartão é um botão de envio, então um clique já salva (e funciona sem JS). */
+function jogoPadraoForm(session,atual){
+  const cartao=(id,nome,capa,texto)=>{
+    const on=id===atual;
+    return `<button class="bh-set-jogo" type="submit" name="jogo" value="${h(id)}" aria-pressed="${on}">${capa}<span><b>${h(nome)}</b><small>${h(on&&id?"É o seu padrão":texto)}</small></span></button>`;
+  };
+  const inicio='<span class="bh-set-jogo-ini" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 9.5V21h14V9.5"/></svg></span>';
+  return `<form class="bh-set-jogos" method="post" action="/perfil/jogo-padrao">${csrf(session)}
+    ${GAMES.map(g=>cartao(g.id,g.name,`<img src="${assetUrl("images/jogo-"+g.id+"-chip.webp")}" alt="" width="56" height="56" loading="lazy">`,"Abrir direto aqui")).join("")}
+    ${cartao("","Nenhum",inicio,"Abrir no Início")}</form>`;
 }
 
 /** Professional facts keep their existing config.js update hooks. */
@@ -256,7 +269,7 @@ function settingsPage(session,{careerError="",hubSaved="",hubError=""}={}){
   const id=h(account.discord_id);
   const head=(anchor,title,text)=>`<header class="bh-set-h" id="${anchor}"><h2>${h(title)}</h2><p>${h(text)}</p></header>`;
   const flash=hubError?`<p class="bh-set-flash is-error" role="alert">${h(hubError)}</p>`:hubSaved?'<p class="bh-set-flash" role="status">Salvo.</p>':"";
-  const nav=[["sobre","Sobre você"],["atuacao","Atuação"],["setup","Setup"],["redes","Redes"],["highlights","Highlights"],["time","Funções"],["links","Página de links"],["carreira","Carreira"],["compartilhar","Compartilhar"],["conta","Conta"]];
+  const nav=[["padrao","Jogo padrão"],["sobre","Sobre você"],["atuacao","Atuação"],["setup","Setup"],["redes","Redes"],["highlights","Highlights"],["time","Funções"],["links","Página de links"],["carreira","Carreira"],["compartilhar","Compartilhar"],["conta","Conta"]];
   const body=`<div class="bh-set">
     <div class="bh-wrap bh-set-wrap">
       <a class="bh-set-back" href="/minha-conta">← Voltar ao meu perfil</a>
@@ -264,6 +277,10 @@ function settingsPage(session,{careerError="",hubSaved="",hubError=""}={}){
       <p class="bh-set-lead">Preencha com calma: tudo o que você salvar aqui aparece no seu perfil.</p>
       <nav class="bh-set-nav" aria-label="Categorias">${nav.map(([a,t])=>`<a href="#${a}">${h(t)}</a>`).join("")}</nav>
       ${flash}
+      <section class="bh-set-sec" aria-labelledby="padrao-t">
+        <header class="bh-set-h" id="padrao"><h2 id="padrao-t">Jogo padrão</h2><p>Toda vez que você abrir a BLACK HOLE, vai direto para este jogo. Toque em um para escolher.</p></header>
+        ${jogoPadraoForm(session,hub.jogo)}
+      </section>
       ${configForm(session,account,{page:true})}
       <section class="bh-set-sec" aria-labelledby="time-t">
         <header class="bh-set-h" id="time"><h2 id="time-t">Funções e horários</h2><p>Como você joga no time.</p></header>

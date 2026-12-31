@@ -21,8 +21,10 @@ const avatar128=p=>community.avatarUrl(p).replace(/\?size=256$/,"?size=128");
 // O coverCard sai sempre com loading="lazy". Na roda, a carta da frente é a imagem principal da página:
 // pede prioridade alta; as duas vizinhas inclinadas também aparecem na primeira tela e só perdem o lazy.
 const LAZY_IMG=' loading="lazy" decoding="async"';
-const ringImg=(html,front,near)=>front?html.replace(LAZY_IMG,' fetchpriority="high" decoding="async"')
-  :near?html.replace(LAZY_IMG,' decoding="async"'):html;
+// No celular a roda não aparece (dono, 30 Dez 2026): a imagem vazia do <source> evita baixar as três cartas da frente.
+const SO_PC=html=>html.replace(/<img class="bh-gc-art"[^>]*>/,m=>`<picture><source media="(max-width:760px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">${m}</picture>`);
+const ringImg=(html,front,near)=>SO_PC(front?html.replace(LAZY_IMG,' fetchpriority="high" decoding="async"')
+  :near?html.replace(LAZY_IMG,' decoding="async"'):html);
 
 /*
  * Seletor de jogo em RODA (dono, 2026-11-24): as cartas da aba Jogos num arco em 3D, 3 à
@@ -51,6 +53,21 @@ function gameStage(kind,game){
         <span class="bh-rk-ring-title" data-rk-title aria-live="polite">${h(first.name)}</span>
         ${arrow("next","Próximo jogo","M9 5l7 7-7 7")}</div>
     </div>`;
+}
+
+// Celular (dono, 30 Dez 2026, layout 2 "Jogo em destaque"): o jogo escolhido numa faixa grande, com a lista logo embaixo.
+// As setas passam para o jogo do lado; tocar na faixa abre a lista de jogos do próprio celular. A troca acontece sem
+// recarregar a página (ui/ranking-ring.js); sem script, são links comuns.
+function faixaDoJogo(kind,game){
+  const url=id=>"/ranking?tipo="+kind+"&jogo="+encodeURIComponent(id||"todos");
+  const lista=[{id:"",name:"Todos os jogos"},...GAMES],n=lista.length,i=Math.max(0,lista.findIndex(g=>g.id===(game||""))),g=lista[i];
+  const seta=(d,cls,rotulo,desenho)=>{const x=lista[(i+d+n)%n];return `<a class="${cls}" href="${h(url(x.id))}" aria-label="${rotulo}: ${h(x.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${desenho}"/></svg></a>`;};
+  return `<div class="bh-rk-faixa" data-game="${h(g.id||"todos")}" role="group" aria-label="Jogo do ranking">
+        <img src="${assetUrl(g.id?`images/jogo-${g.id}-faixa.webp`:"images/inicio-campeonatos.webp")}" alt="" width="760" height="250" decoding="async">
+        <span aria-hidden="true"><b>${h(g.name)}</b><small>${i?`${i} de ${GAMES.length}`:"Ranking geral"}</small></span>
+        <select aria-label="Escolher o jogo" autocomplete="off" data-rk-jogo>${lista.map(x=>`<option value="${h(url(x.id))}"${x===g?" selected":""}>${h(x.name)}</option>`).join("")}</select>
+        ${seta(-1,"is-volta","Jogo anterior","M15 5l-7 7 7 7")}${seta(1,"is-vai","Próximo jogo","M9 5l7 7-7 7")}
+      </div>`;
 }
 
 function playerRow(p){
@@ -128,14 +145,16 @@ function rankingPage(selectedGame="",selectedKind=""){
   return shell(`<section class="bh-rk-hero" id="ranking-jogos" aria-labelledby="ranking-titulo">
       <div class="bh-rk-intro">
         <span class="bh-rk-eyebrow">Ranking · BLACK HOLE ESPORTS</span>
-        <h1 id="ranking-titulo">${isGuilds?"Top 100 guildas":"Top 100 jogadores"}</h1>
+        <h1 id="ranking-titulo">Top 100 <span>${isGuilds?"guildas":"jogadores"}</span></h1>
         <p>${h(note)}</p>
         ${switcher}
       </div>
       ${gameStage(kind,game)}
+      ${faixaDoJogo(kind,game)}
     </section>
     ${isGuilds?premiosTopo():""}
     <p class="bh-rk-showing"><span class="bh-rk-showing-dot" aria-hidden="true"></span>Mostrando <b>${h(gameName||"Geral")}</b> · ${isGuilds?"guildas":"jogadores"}</p>
-    <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 100 guildas":"Top 100 jogadores",game);
+    <section class="bh-rk-panel" aria-label="Classificação">${list}</section>
+    <p class="bh-rk-nota">${h(note)}</p>`,isGuilds?"Top 100 guildas":"Top 100 jogadores",game);
 }
 module.exports={rankingPage};
