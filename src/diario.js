@@ -475,7 +475,7 @@ function ver(userId,gameId){
   }
   return {game:String(gameId),agora:now,tela,partida:partidaV,terminou:terminou&&temFinal,final:tela==="final"?resultadoFinal(me,gameId):null,
     temFinal:Boolean(store.row(`SELECT 1 x FROM di_partidas WHERE game_id=? AND status='finalizada' AND dia${terminou?"<=":"<"}? LIMIT 1`,String(gameId),diaDe(now))),
-    horarios,dia,dias:dia?edicaoAtual(gameId,now).dias.filter(d=>d>=hoje):[],proxima:prox?prox.inicio:null,
+    horarios,dia,dias:dia?edicaoAtual(gameId,now).dias.filter(d=>d>=hoje&&!soCancelado(gameId,d,now)):[],proxima:prox?prox.inicio:null,
     marcado:Boolean(s&&abertas(s.id).some(i=>fase(partida(i.partida_id))==="aberta")),
     squad:s?{nome:s.nome,capitao:s.capitao_id===me,membros:membros(s.id).map(m=>({...pessoa(m.discord_id,gameId),eu:m.discord_id===me,capitao:m.discord_id===s.capitao_id}))}:null};
 }

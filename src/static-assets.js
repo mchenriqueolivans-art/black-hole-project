@@ -307,7 +307,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/sala-superhero-3.webp":"image/webp",
   "images/sala-superhero-4.webp":"image/webp",
   "images/rank-sem.webp":"image/webp","images/rank-ferro.webp":"image/webp","images/rank-bronze.webp":"image/webp","images/rank-prata.webp":"image/webp","images/rank-esmeralda.webp":"image/webp","images/rank-diamante.webp":"image/webp","images/rank-imortal.webp":"image/webp","images/rank-radiante.webp":"image/webp",
-  "images/diario-vidro.webp":"image/webp","images/diario-p1.webp":"image/webp","images/diario-p2.webp":"image/webp","images/diario-p3.webp":"image/webp","images/diario-p4.webp":"image/webp","images/diario-p5.webp":"image/webp",
+  "images/diario-noite.webp":"image/webp","images/diario-noite-vidro.webp":"image/webp","images/diario-p1.webp":"image/webp","images/diario-p2.webp":"image/webp","images/diario-p3.webp":"image/webp","images/diario-p4.webp":"image/webp","images/diario-p5.webp":"image/webp",
   "images/valendo-p1.webp":"image/webp",
   "images/valendo-p2.webp":"image/webp",
   "images/valendo-p3.webp":"image/webp",

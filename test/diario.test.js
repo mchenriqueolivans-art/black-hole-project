@@ -283,7 +283,8 @@ test("mediador: cancelar todos os horários desliga o dia, e o botão cancela o 
   marca(3);assert.ok(ps().every(p=>p.status==="aberta"&&!p.sala_id&&!di.inscritos(p.id).length));
   // Estado antigo do site: as seis canceladas e o dia ainda marcado. Aparece livre no calendário.
   store.run("UPDATE di_partidas SET status='cancelada' WHERE dia=?",data());assert.match(tela("?ver=dias"),/Desligar o Diário/);
-  {const c=di.mediar(CHEFE,J).calendario.find(d=>d.hoje);assert.deepEqual([c.marcado,c.livre],[false,true]);}
+  {const c=di.mediar(CHEFE,J).calendario.find(d=>d.hoje);assert.deepEqual([c.marcado,c.livre],[false,true]);
+   assert.deepEqual(di.ver(t[0],J).dias,[data(1),data(2)],"o jogador não vê o dia cancelado");}
   marca(3);assert.ok(ps().every(p=>p.status==="aberta"),"marcou de novo");
   assert.match(medPost("cancelar-dia",{jogo:J,dia:data(1)},CHEFE),/ok=Dia cancelado/);assert.deepEqual(di.edicaoAtual(J).dias,[data(),data(2)]);
   assert.match(medPost("cancelar-dia",{jogo:J},CHEFE),/ok=Diário desligado/);assert.equal(di.diaMostrado(J),null);
