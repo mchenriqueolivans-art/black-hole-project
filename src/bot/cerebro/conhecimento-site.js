@@ -275,8 +275,8 @@ module.exports=({SITE,TAXA,DIAS_PRESO,BANCO,TICKET})=>[
   t("afil.regras","afiliados","Regras do afiliado","regras proibido propria spam anuncio","afiliado posso codigo comprar","posso comprar com meu próprio código|o que não pode no afiliado|posso fazer anúncio com meu código de afiliado|paga pra ser afiliado",
     "É **grátis** para participar; se alguém cobrar, é golpe. Não pode: comprar com o próprio código, spam, conta falsa e anúncio pago usando a nossa marca. Para sacar precisa ter 18 anos ou um responsável, com Pix no próprio CPF.",
     "Grátis. Sem autocompra, spam, conta falsa ou anúncio com a marca.",{link:SITE+"/afiliados"}),
-  t("site.elo","conta","Rank do jogador","elo rank ferro bronze prata esmeralda diamante vazio imortal radiante","subir meu como jogador","como subo de elo|o que é o elo do perfil|como chego no diamante|qual a diferença de elo e nível",
-    "O **rank** sobe jogando, não pagando: **Ferro** com 1 partida, **Bronze** com 2 e **Prata** com 4. Do Prata em diante cada vitória vale **+30** e cada derrota **-30**, passando por **Esmeralda**, **Diamante**, **Vazio** e **Radiante**. É diferente do **nível** do passe, que sobe com XP das missões.",
+  t("site.elo","conta","Rank do jogador","elo rank ferro bronze prata esmeralda diamante vazio imortal radiante antimateria","subir meu como jogador","como subo de elo|o que é o elo do perfil|como chego no diamante|qual a diferença de elo e nível",
+    "O **rank** sobe jogando, não pagando: **Ferro** com 1 partida, **Bronze** com 2 e **Prata** com 4. Do Prata em diante cada vitória vale **+30** e cada derrota **-30**, passando por **Esmeralda**, **Diamante**, **Vazio** e **Antimatéria**. É diferente do **nível** do passe, que sobe com XP das missões.",
     "1 partida Ferro, 2 Bronze, 4 Prata; depois +30 por vitória e -30 por derrota.",{}),
 
   // ===== Conduta e segurança =====

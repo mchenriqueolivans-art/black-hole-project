@@ -13,7 +13,7 @@ const view=require("../../web/components/valendo");
 const HUB_RE=/^\/jogo\/([a-z0-9-]{2,30})\/valendo$/;
 const PARTIDA_RE=/^\/valendo\/(\d{1,9})$/;
 const POSTS=new Set(["/valendo/criar","/valendo/entrar","/valendo/pagar","/valendo/pix","/valendo/sair","/valendo/resultado","/valendo/negar",
-  "/valendo/squad","/valendo/squad/entrar","/valendo/squad/sair","/valendo/squad/expulsar","/valendo/convite/cancelar","/valendo/procurar","/valendo/parar",
+  "/valendo/squad","/valendo/squad/entrar","/valendo/squad/sair","/valendo/squad/expulsar","/valendo/convite/cancelar","/valendo/procurar","/valendo/pronto","/valendo/parar",
   "/valendo/mudar","/valendo/convidar","/valendo/amigo","/valendo/codigo",
   "/valendo/iniciar","/valendo/trocar","/valendo/remover","/valendo/lider","/valendo/editar","/valendo/cancelar","/valendo/assistir","/valendo/assistir/sair","/valendo/sala/convidar"]);
 const isPath=path=>HUB_RE.test(path)||PARTIDA_RE.test(path)||POSTS.has(path);
@@ -25,7 +25,7 @@ const msg=error=>{
   return "Não foi possível concluir agora. Tente de novo em instantes.";
 };
 // A primeira frase de cada aviso vira o título (web/components/valendo.js), então ela precisa ser curta.
-const PROCURANDO="Procurando adversário. A gente avisa quando achar, mesmo em outra aba.",ACHOU="Partida encontrada! Pague a sua parte para confirmar.";
+const PROCURANDO="Procurando adversário. A gente avisa quando achar, mesmo em outra aba.",ACHOU="Partida encontrada! Quem deu Pronto e tem saldo já pagou.";
 const q=(ok,erro)=>(ok?"?ok="+encodeURIComponent(ok):"")+(erro?(ok?"&":"?")+"erro="+encodeURIComponent(erro):"");
 
 async function get(res,path,u,session,{send,errorPage}){
@@ -113,12 +113,13 @@ async function post(res,path,form,session,{redirect,payHandoff}){
     if(path==="/valendo/squad/expulsar"){const r=pv.expulsarDoSquad(me,form.get("alvo"));redirect(res,hub+q(r.alvo.name+" saiu do squad. A vaga está livre de novo."));return true;}
     if(path==="/valendo/convite/cancelar"){const r=pv.cancelarConvite(me,form.get("para"));redirect(res,hub+q("Convite cancelado. "+r.para.name+" não vai mais ver o seu chamado."));return true;}
     if(path==="/valendo/procurar"){const f=pv.procurar(me,id);redirect(res,hub+q(f&&f.status==="achou"?ACHOU:PROCURANDO));return true;}
+    if(path==="/valendo/pronto"){const sim=form.get("sim")!=="0";pv.marcarPronto(me,id,sim);redirect(res,hub+q(sim?"Você está pronto.":"Pronto retirado."));return true;}
     if(path==="/valendo/parar"){pv.pararBusca(me);redirect(res,hub+q("Busca parada."));return true;}
   }catch(error){
     const where=path==="/valendo/criar"?hub+"?modo=sala&abrir=criar":path==="/valendo/editar"?back(id)+"?abrir=editar"
       :path==="/valendo/sala/convidar"?back(id)+"?abrir=amigos":path==="/valendo/codigo"?hub+"?modo=sala"
       :path==="/valendo/amigo"||path==="/valendo/convidar"?hubModo+(hubModo.includes("?")?"&":"?")+"abrir=amigos"
-      :path==="/valendo/squad"?hubModo:path.startsWith("/valendo/squad")||path==="/valendo/convite/cancelar"||["/valendo/procurar","/valendo/parar","/valendo/mudar"].includes(path)||!id?hub:back(id);
+      :path==="/valendo/squad"?hubModo:path.startsWith("/valendo/squad")||path==="/valendo/convite/cancelar"||["/valendo/procurar","/valendo/pronto","/valendo/parar","/valendo/mudar"].includes(path)||!id?hub:back(id);
     redirect(res,where+(where.includes("?")?"&":"?")+"erro="+encodeURIComponent(msg(error)));return true;
   }
   return false;

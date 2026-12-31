@@ -280,7 +280,7 @@ const TOPICOS=[
   {id:"valendo.valor",ent:"valendo",titulo:"Valores e prêmio da partida",
     chave:["valor","valores","custa","taxa","premio","ganha","ganho","quanto","porcentagem"],apoio:["fila","partida","valendo","jogar"],
     exemplos:["quanto custa entrar na fila","quanto ganho na partida valendo","qual a taxa da partida","quais os valores da fila"],
-    resp:[`Na fila, cada jogador paga **R$ 2, 5, 10, 20 ou 50**. O time que vence leva tudo que os dois times pagaram, menos a taxa de **${TAXA}%** da BLACK HOLE. O prêmio aparece antes de você pagar. Você só paga depois de achar adversário.`],
+    resp:[`Na fila, cada jogador paga **R$ 2, 5, 10, 20 ou 50**. O time que vence leva tudo que os dois times pagaram, menos a taxa de **${TAXA}%** da BLACK HOLE. O prêmio aparece antes de você pagar. O valor só sai da sua carteira quando a fila acha adversário.`],
     curta:`R$ 2, 5, 10, 20 ou 50 por jogador; taxa de ${TAXA}%.`,oferta:"os valores e o prêmio",segue:["valendo.entrar","valendo.salacriar"]},
   {id:"valendo.sair",ent:"valendo",titulo:"Sair da fila",
     chave:["sair","saio","cancelar","cancelo","desistir","parar"],apoio:["fila","partida","busca","valendo"],

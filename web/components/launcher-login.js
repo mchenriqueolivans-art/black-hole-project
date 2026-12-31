@@ -19,4 +19,8 @@ function confirmar({session,alvo}){
 }
 const voltar=url=>tela(`<h1>Voltando para o launcher…</h1><p>Se ele não abrir sozinho, clique abaixo.</p><a class="bh-ll-btn" href="${h(url)}">Voltar para o launcher</a>`,
   `<meta http-equiv="refresh" content="0;url=${h(url)}">`);
-module.exports={erro,confirmar,voltar};
+/** Botão de fila do Discord: abre o launcher ou, sem ele, segue para a fila no site (web/ui/abrir-launcher.js). */
+const abrirFila=({app,site})=>c.page({title:"Entrar na fila",description:"Abre a fila no launcher BLACK HOLE ou no site.",motion:false,styles:["launcher-login.css"],scripts:["ui/abrir-launcher.js"],
+  body:`<main class="bh-ll"><section class="bh-ll-card" data-abrir="${h(app)}" data-site="${h(site)}"><h1>Abrindo a fila…</h1><p>Se você tem o launcher, ela abre nele.</p>
+    <a class="bh-ll-btn" data-de-novo href="${h(app)}">Abrir no launcher</a><p class="bh-ll-nota"><a href="${h(site)}">Continuar no site</a> · <a href="/launcher">Baixar o launcher</a></p></section></main>`});
+module.exports={erro,confirmar,voltar,abrirFila};

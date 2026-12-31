@@ -15,14 +15,14 @@ let g=0;const time=nome=>{const r=[user(),user(),user(),user()],id=community.cre
   di.criarSquad(r[0],{gameId:J,nome});r.slice(1).forEach(u=>di.puxar(r[0],u));return r;};
 const lanca=(p,t)=>di.lancarVencedor("m",p.id,di.inscritos(p.id).find(i=>i.squad_id===di.squadDe(t[0]).id).id);
 
-test("fila encontrada: avisa os dois lados até pagar ou o prazo acabar; na busca pergunta mais rápido",()=>{
+test("fila encontrada: avisa os dois lados; quem já pagou, só no primeiro minuto; na busca pergunta mais rápido",()=>{
   as(1,12);const [a,b,c]=[user(),user(),user()];
-  for(const u of [a,b])store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,5000,'approved',CURRENT_TIMESTAMP)",u);
+  for(const u of [a])store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,5000,'approved',CURRENT_TIMESTAMP)",u);
   const busca=u=>pv.montarSquad(u,{gameId:J,porTime:1,valor:VALOR});
   assert.deepEqual(av.para(a,J),{avisos:[],em:30});busca(a);assert.deepEqual(av.para(a,J),{avisos:[],em:5});busca(b);
-  for(const u of [a,b]){const x=av.para(u,J).avisos;assert.equal(x.length,1);assert.equal(x[0].tipo,"fila");assert.match(x[0].texto,/por jogador\. Você tem 5 minutos/);assert.equal(x[0].url,"/jogo/el-rush/valendo");}
+  for(const u of [a,b]){const x=av.para(u,J).avisos;assert.equal(x.length,1);assert.equal(x[0].tipo,"fila");assert.match(x[0].texto,u===a?/já está paga/:/por jogador\. Você tem 5 minutos/);assert.equal(x[0].url,"/jogo/el-rush/valendo");}
   assert.equal(av.para(a,J).avisos[0].id,av.para(b,"valorant").avisos[0].id,"a fila avisa em qualquer jogo escolhido");
-  assert.deepEqual(av.para(c,J).avisos,[]);const p=pv.ativaDe(a);pv.pagar(a,p.id);assert.deepEqual(av.para(a,J).avisos,[]);assert.equal(av.para(b,J).avisos.length,1);
+  assert.deepEqual(av.para(c,J).avisos,[]);const p=pv.ativaDe(a);store.run("UPDATE pv_partidas SET criado_em=datetime('now','-2 minutes') WHERE id=?",p.id);assert.deepEqual(av.para(a,J).avisos,[]);assert.equal(av.para(b,J).avisos.length,1);
   store.run("UPDATE pv_partidas SET prazo_pagar=datetime('now','-1 minutes') WHERE id=?",p.id);assert.deepEqual(av.para(b,J).avisos,[]);
 });
 test("diária: avisa todo mundo só quando o dia acaba, uma vez por resultado, e some no dia seguinte",()=>{

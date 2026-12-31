@@ -15,9 +15,9 @@ test("até o Prata só sobe, mesmo perdendo: 1 Ferro, 2 Bronze, 4 Prata",()=>{
   assert.equal(nome(),"Sem classificação");assert.equal(nome(D),"Ferro");assert.equal(nome(D,D),"Bronze");
   assert.equal(nome(r(D,3)),"Bronze");assert.equal(nome(r(D,4)),"Prata");assert.equal(nome(r(V,4)),"Prata");
 });
-test("do Prata em diante: 3 vitórias Esmeralda, +5 Diamante, +5 Vazio, +10 Radiante",()=>{
+test("do Prata em diante: 3 vitórias Esmeralda, +5 Diamante, +5 Vazio, +10 Antimatéria",()=>{
   const p=n=>nome(r(D,4),r(V,n));
-  assert.deepEqual([2,3,7,8,12,13,22,23,40].map(p),["Prata","Esmeralda","Esmeralda","Diamante","Diamante","Vazio","Vazio","Radiante","Radiante"]);
+  assert.deepEqual([2,3,7,8,12,13,22,23,40].map(p),["Prata","Esmeralda","Esmeralda","Diamante","Diamante","Vazio","Vazio","Antimatéria","Antimatéria"]);
 });
 test("derrota tira 30, pode cair de rank e nunca passa do Prata para baixo",()=>{
   const c=(...l)=>rank.calcula([...r(D,4),...l.flat()]);

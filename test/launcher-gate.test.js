@@ -156,3 +156,10 @@ test("só no launcher: assinatura de outra página, repetida ou cookie forjado n
 test("só no launcher: com a trava desligada, /criar abre normal",()=>com({LAUNCHER_OBRIGATORIO:"off",LAUNCHER_CHAVE:KEY},async()=>{
   assert.equal((await run(req("/criar",{"sec-fetch-mode":"navigate"}))).done,false);
 }));
+
+test("botão de fila do Discord: Windows tenta o app; celular e launcher vão direto ao site",async()=>{
+  const win={"user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},a=await run(req(gate.FILA,win));
+  assert.equal(a.res.status,200);assert.match(a.res.body,/data-abrir="blackhole-launcher:\/\/fila"/);assert.match(a.res.body,/data-site="\/jogo\/el-rush\/valendo"/);
+  assert.equal((await run(req(gate.FILA,{"user-agent":"Mozilla/5.0 (Linux; Android 15)"}))).res.status,302);
+  assert.equal((await run(req(gate.FILA,win,"POST"))).res.status,405);
+});

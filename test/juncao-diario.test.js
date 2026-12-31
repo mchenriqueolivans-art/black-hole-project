@@ -20,6 +20,7 @@ test("banco do ar (até a 80) recebe só o Diário (81) e nenhuma linha antiga m
   const db=new DatabaseSync(":memory:");
   const fonte=new DatabaseSync(process.env.DB_PATH);
   for(const t of fonte.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'di_%' AND name NOT IN ('schema_migrations','elo_visto') AND type='table'").all())db.exec(t.sql);
+  db.exec("ALTER TABLE pv_fila_membros DROP COLUMN pronto_em");   // veio depois da 80
   db.exec("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
   for(const m of MIGRATIONS.filter(m=>m.version<=80))db.prepare("INSERT INTO schema_migrations(version,name) VALUES(?,?)").run(m.version,m.name);
   db.prepare("INSERT INTO wallet_deposits(discord_id,amount_cents,status,payment_id,approved_at) VALUES('980000000000000999',12345,'approved','x1','2026-12-01')").run();
@@ -56,11 +57,11 @@ test("suspenso ou banido não entra no Diário, nem levado pelo time",()=>{
   store.run("DELETE FROM pv_punicoes");assert.equal(di.inscrever(a[0],[p.id]).dentro.length,1);
 });
 test("partida achada na fila: ninguém cancela, só o estorno do Pix, e todos recebem de volta",()=>{
-  const a=user(),a2=user(),b=user(),b2=user();[a,a2,b,b2].forEach(u=>dep(u,5000));
+  const a=user(),a2=user(),b=user(),b2=user();[a,a2,b].forEach(u=>dep(u,5000));   // b2 sem saldo: a partida fica esperando
   const s1=pv.montarSquad(a,{gameId:J,porTime:2,valor:"10"}),s2=pv.montarSquad(b,{gameId:J,porTime:2,valor:"10"});
-  pv.entrarSquad(a2,s1.codigo);pv.entrarSquad(b2,s2.codigo);pv.procurar(a,s1.id);assert.equal(pv.procurar(b,s2.id).status,"achou");
+  pv.entrarSquad(a2,s1.codigo);pv.entrarSquad(b2,s2.codigo);pv.marcarPronto(a2,s1.id);pv.marcarPronto(b2,s2.id);pv.procurar(a,s1.id);assert.equal(pv.procurar(b,s2.id).status,"achou");
   const id=pv.ativaDe(a).id;
-  pv.pagar(a,id);assert.equal(referrals.balance(a).available,4000);
+  assert.equal(referrals.balance(a).available,4000);
   assert.throws(()=>pv.sair(a,id),/não pode ser cancelada/);assert.throws(()=>pv.sair(b,id),/não pode ser cancelada/);
   assert.equal(pv.partida(id).status,"pagando");
   pv.sair(b,id,{estorno:true});assert.equal(pv.partida(id).status,"cancelada");assert.equal(referrals.balance(a).available,5000);

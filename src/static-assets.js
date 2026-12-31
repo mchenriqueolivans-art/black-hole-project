@@ -254,7 +254,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/afiliados.js":JS,
   "ui/doar.js":JS,
   "ui/convites.js":JS,
-  "ui/carteira.js":JS,
+  "ui/carteira.js":JS,"ui/abrir-launcher.js":JS,
   "ui/cofre.js":JS,
   "ui/chat.js":JS,
   "ui/launcher-guilda.js":JS,

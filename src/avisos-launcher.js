@@ -2,7 +2,7 @@
 /*
  * Avisos do launcher (dono, 30 Dez 2026): a janelinha de 10 s no canto direito da tela, por cima do jogo.
  * O launcher pergunta em GET /conta/avisos.json?jogo=<id> e mostra cada aviso (id) uma vez só neste PC.
- *  fila    Partida Valendo: a fila achou adversário e a pessoa ainda não pagou a parte dela.
+ *  fila    Partida Valendo: a fila achou adversário e a pessoa ainda não pagou (ou já pagou pelo Pronto: avisa por 1 minuto).
  *  diario  acabou o dia do Diário: quem venceu, com o botão VER (Resultado Final).
  * em = segundos até o launcher perguntar de novo: rápido só para quem está procurando partida.
  */
@@ -13,13 +13,15 @@ const PARADO=30,NA_FILA=5,GUARDA_MS=10000;
 
 function fila(userId){
   const p=pv.ativaDe(userId);
-  if(!p||p.origem!=="fila"||p.status!=="pagando")return null;
+  if(!p||p.origem!=="fila"||!["pagando","liberada"].includes(p.status))return null;
   const eu=store.row("SELECT pago_em FROM pv_jogadores WHERE partida_id=? AND discord_id=? AND saiu_em IS NULL",p.id,String(userId));
-  if(!eu||eu.pago_em)return null;
+  if(!eu)return null;
+  const aviso=texto=>({id:"fila-"+p.id,tipo:"fila",titulo:"Fila encontrada",texto:`${pv.NOME_FILA[p.por_time]}, ${reais(p.valor_cents)} por jogador. ${texto}`,
+    logo:"",botao:"ENTRAR",jogo:p.game_id,aba:"valendo",url:`/jogo/${p.game_id}/valendo`});
+  if(eu.pago_em)return store.row("SELECT 1 x FROM pv_partidas WHERE id=? AND criado_em>=datetime('now','-1 minutes')",p.id)?aviso("A sua parte já está paga."):null;
   const s=Number(store.row("SELECT CAST(strftime('%s',?) AS INTEGER)-CAST(strftime('%s','now') AS INTEGER) v",p.prazo_pagar).v);
   if(!(s>0))return null;
-  return {id:"fila-"+p.id,tipo:"fila",titulo:"Fila encontrada",texto:`${pv.NOME_FILA[p.por_time]}, ${reais(p.valor_cents)} por jogador. Você tem ${plural(Math.max(1,Math.round(s/60)),"minuto","minutos")} para entrar.`,
-    logo:"",botao:"ENTRAR",jogo:p.game_id,aba:"valendo",url:`/jogo/${p.game_id}/valendo`};
+  return aviso(`Você tem ${plural(Math.max(1,Math.round(s/60)),"minuto","minutos")} para entrar.`);
 }
 /** Igual para todo mundo: a conta do dia é feita no máximo uma vez a cada 10 s por jogo. */
 const guardado=new Map();

@@ -252,7 +252,7 @@
     if(!novo||!ant||novo===ant)return "";
     var fora=document.querySelector("[data-pv-tirado]");   // só o servidor sabe se foi o capitão ou se o squad acabou
     if(novo==="lobby"&&fora&&/^(squad|procurando):/.test(ant)&&!minha)avisoErro("Você saiu do squad",fora.getAttribute("data-pv-tirado")+" tirou você. Dá para montar outro.");
-    var a=ant.split(":"),n=novo.split(":"),som=n[0]==="pagando"&&/^(lobby|squad|procurando)$/.test(a[0])?"achou":n[0]==="liberada"&&a[1]===n[1]&&/^(aberta|pagando)$/.test(a[0])?"comeca":"";
+    var a=ant.split(":"),n=novo.split(":"),som=/^(pagando|liberada)$/.test(n[0])&&/^(lobby|squad|procurando)$/.test(a[0])?"achou":n[0]==="liberada"&&a[1]===n[1]&&/^(aberta|pagando)$/.test(a[0])?"comeca":"";
     if(!som)return "";
     if(som==="comeca"&&!document.hidden&&!document.querySelector("dialog[open]"))contagem();
     else if(window.BHSom)window.BHSom.toca(som,document.hidden);

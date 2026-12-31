@@ -5,7 +5,7 @@
  * conta como visto: tenta de novo na próxima página. Nomes e ordem iguais aos de src/rank.js (há teste). */
 (function(){
   "use strict";
-  var RANKS=[["sem","Sem classificação","170,178,189"],["ferro","Ferro","185,188,198"],["bronze","Bronze","221,160,121"],["prata","Prata","230,237,244"],["esmeralda","Esmeralda","79,224,180"],["diamante","Diamante","180,140,255"],["imortal","Vazio","255,92,147"],["radiante","Radiante","243,200,113"]];
+  var RANKS=[["sem","Sem classificação","170,178,189"],["ferro","Ferro","185,188,198"],["bronze","Bronze","221,160,121"],["prata","Prata","230,237,244"],["esmeralda","Esmeralda","79,224,180"],["diamante","Diamante","180,140,255"],["imortal","Vazio","255,92,147"],["radiante","Antimatéria","243,200,113"]];
   // Ranks com filme próprio (Dreamina, 30 Dez 2026): quando o emblema assenta e quando a tela fecha.
   // O som sai do próprio filme, em sons/elo-<rank>.wav.
   var FILMES={ferro:{pronto:4350,fim:9000},bronze:{pronto:4350,fim:9000},prata:{pronto:4350,fim:9000},esmeralda:{pronto:4350,fim:9000},diamante:{pronto:4350,fim:9000},imortal:{pronto:4350,fim:9000},radiante:{pronto:4350,fim:10500}};

@@ -17,7 +17,7 @@ const canalFila=()=>String(process.env.FILA_CHANNEL_ID??"").trim();
 const servidor=()=>String(process.env.CARTEIRA_GUILD_ID??"1543646911444291637").trim();
 const canalBanco=()=>String(process.env.CARTEIRA_CHANNEL_ID??"1587655900422995969").trim();
 const ESPERA_S=4;            // entrou e saiu na hora: nem aparece
-const REPETE_MS=60_000;      // o mesmo capitão entrando e saindo não enche o canal
+const REPETE_MS=10_000;      // o mesmo capitão entrando e saindo não enche o canal
 const VOLTA_MS=4000;
 const mudo={parse:[]};
 const site=()=>String(config.publicBaseUrl||"https://blackholecup.com.br").replace(/\/$/,"");
@@ -63,7 +63,7 @@ async function tela(client,d){
   const files=[];
   try{files.push(new AttachmentBuilder(await imagem(client,d),{name:"fila.png"}));e.setImage("attachment://fila.png");}
   catch(error){console.warn("[fila discord] desenho:",error.message);}
-  return {embeds:[e],files,allowedMentions:mudo,components:procurando?[new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Jogar contra").setEmoji("🎮").setURL(`${site()}/jogo/${d.jogo}/valendo`))]:[]};
+  return {embeds:[e],files,allowedMentions:mudo,components:procurando?[new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Jogar contra").setEmoji("🎮").setURL(site()+(d.jogo==="el-rush"?"/launcher/fila":`/jogo/${d.jogo}/valendo`)))]:[]};
 }
 
 const ultimoPost=new Map();
@@ -75,7 +75,7 @@ async function volta(client,{agora=Date.now()}={}){
   try{
     const esperando=store.all("SELECT * FROM pv_fila WHERE status='procurando' AND procurando_em<=datetime('now',?) ORDER BY id LIMIT 20",`-${ESPERA_S} seconds`);
     const achadas=store.all(`SELECT MIN(f.id) id,f.partida_id FROM pv_fila f JOIN pv_partidas p ON p.id=f.partida_id
-      WHERE f.status='achou' AND p.status='pagando' AND p.criado_em>=datetime('now','-2 minutes') GROUP BY f.partida_id LIMIT 20`);
+      WHERE f.status='achou' AND p.status IN ('pagando','liberada') AND p.criado_em>=datetime('now','-2 minutes') GROUP BY f.partida_id LIMIT 20`);
     const cards=lidos();
     if(!cards.length&&!esperando.length&&!achadas.length)return;
     const ch=await client.channels.fetch(canalFila());
@@ -109,7 +109,7 @@ async function volta(client,{agora=Date.now()}={}){
     const tem=new Set(cards.map(c=>c.id));
     for(const x of achadas){
       if(comPartida.has(x.partida_id))continue;
-      try{const p=pv.partida(x.partida_id);if(p&&p.status==="pagando")await postar(pv.fila(x.id),p);}catch(error){avisa(error);}
+      try{const p=pv.partida(x.partida_id);if(p&&["pagando","liberada"].includes(p.status))await postar(pv.fila(x.id),p);}catch(error){avisa(error);}
     }
     for(const x of esperando){
       if(tem.has(x.id)||agora-(ultimoPost.get(x.capitao_id)||0)<REPETE_MS)continue;

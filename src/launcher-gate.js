@@ -23,6 +23,7 @@ const {send,errorPage,headers,clientIp,ipKey,streamFiles,cookie,cookies}=require
 const {createLimiter}=require("./rate-limit");
 
 const HEADER="x-blackhole-launcher";
+const FILA="/launcher/fila";
 const JANELA=900; // segundos (15 min: relógio do PC um pouco errado não pode travar o download)
 // Rotas que entregam instalador (não as de atualização dos apps).
 const INSTALADORES=new Set(["/otimizador/baixar/arquivo","/hermes/baixar/arquivo","/otimizador/teste/baixar","/hermes/teste/baixar","/hidra-core/baixar","/hidra/arquivo"]);
@@ -239,6 +240,14 @@ async function handle(req,res,u){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
     paginaBaixeOLauncher(res,200);return true;
   }
+  // Botões de fila do Discord: no Windows a página tenta abrir o launcher (1.0.30 ou mais novo); celular vai direto ao site.
+  if(p===FILA){
+    if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+    const site="/jogo/el-rush/valendo",semCache={"Cache-Control":"no-store","X-Robots-Tag":"noindex"};
+    if(!/Windows NT/.test(String(req.headers["user-agent"]||""))||doApp(req)){res.writeHead(302,headers({Location:site,...semCache}));res.end();return true;}
+    send(res,200,require("../web/components/launcher-login").abrirFila({app:"blackhole-launcher://fila",site}),undefined,semCache);
+    return true;
+  }
   if(p==="/launcher/baixar"){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
     const s=setupFile();
@@ -272,4 +281,4 @@ async function handle(req,res,u){
 
 /** Pedido feito de dentro do launcher (cookie bh_app válido). Só muda o visual; não dá acesso a nada. */
 function doApp(req){try{return marcaValida(cookies(req)[APP_COOKIE]);}catch{return false;}}
-module.exports={assinaturaApp,handle,INSTALADORES,versoes,soNoLauncher,doApp,motivoRecusa,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};
+module.exports={FILA,assinaturaApp,handle,INSTALADORES,versoes,soNoLauncher,doApp,motivoRecusa,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};

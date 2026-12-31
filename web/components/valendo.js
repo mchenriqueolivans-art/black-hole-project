@@ -47,7 +47,7 @@ function nivelOf(id){try{return require("../../src/missions").nivelAtual(String(
 function card(p,{me=false,cap=false,status=""}={}){
   const nv=nivelOf(p.id);
   return `<div class="bh-lob-card${me?" is-me":""}" data-pv-k="${h(p.id)}"><img src="${h(artOf(p.id))}" alt="" loading="lazy" decoding="async">
-    ${status?`<span class="bh-lob-ready${status==="falta"?" is-wait":""}">${status==="falta"?"FALTA PAGAR":status==="pago"?"PAGO ✓":"PRONTO"}</span>`:""}${cap?'<span class="bh-lob-crown" aria-label="Capitão">♛</span>':""}
+    ${status?`<span class="bh-lob-ready${status==="falta"||status==="espera"?" is-wait":""}">${status==="falta"?"FALTA PAGAR":status==="espera"?"NÃO PRONTO":status==="pago"?"PAGO ✓":"PRONTO"}</span>`:""}${cap?'<span class="bh-lob-crown" aria-label="Capitão">♛</span>':""}
     <div class="bh-lob-nick">${p.avatar?`<img class="bh-lob-av" src="${h(p.avatar)}" alt="" referrerpolicy="no-referrer">`:""}<b>${h(p.name||"Jogador")}</b><small>${nv?`Nível ${nv}`:""}${cap?(nv?" · ":"")+"Capitão":""}</small></div></div>`;
 }
 /** Cartão com um botão embaixo: Sair do squad (você), Expulsar e Cancelar convite (dono, 30 Dez 2026: só o capitão). */
@@ -191,9 +191,11 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     const N=Number(n),nome=pv.NOME_FILA[N];
     const podeChamar=!sq||capMonta;
     const membros=sq?sq.membros:[{...eu,capitao:true}];
-    const meuCard=card(membros.find(m=>m.id===me)||eu,{me:true,cap:sq?sq.capitao:true,status:"pronto"});
+    // O selo só diz o que a pessoa apertou. Capitão montando o squad fica sem selo: o Jogar é o pronto dele.
+    const selo=m=>m&&m.pronto?"pronto":m&&!m.capitao?"espera":"";
+    const meuCard=card(membros.find(m=>m.id===me)||eu,{me:true,cap:sq?sq.capitao:true,status:selo(membros.find(m=>m.id===me))});
     const outros=membros.filter(m=>m.id!==me).map(m=>{
-      const c=card(m,{cap:m.capitao,status:"pronto"});
+      const c=card(m,{cap:m.capitao,status:selo(m)});
       return capMonta?comBotao(session,gameId,c,{k:m.id,action:"/valendo/squad/expulsar",campos:{alvo:m.id},txt:"Expulsar",rotulo:`Expulsar ${m.name} do squad`,certeza:"Expulsar mesmo?"}):c;
     });
     for(const id of pend)if(outros.length<N-1){
@@ -228,9 +230,12 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     if(sq&&sq.status==="procurando"){
       // Sozinho nesta fila, mas tem gente em outra: diz qual (modo e valor), no lugar de "você é o primeiro".
       const outra=sq.naFila<=1&&sq.outras[0];
-      const fila=sq.naFila>1?`${sq.naFila} squads na fila`:outra?`tem gente no <b>${h(outra.nome)} de ${h(reais(outra.valor))}</b>${sq.outras.length>1?` e em mais ${sq.outras.length-1}`:""}`:"você é o primeiro na fila";
+      const fila=sq.barrados&&sq.naFila<=1?"só tem conta do mesmo aparelho que a sua":sq.naFila>1?`${sq.naFila} squads na fila`:outra?`tem gente no <b>${h(outra.nome)} de ${h(reais(outra.valor))}</b>${sq.outras.length>1?` e em mais ${sq.outras.length-1}`:""}`:"você é o primeiro na fila";
       play=`<div class="bh-lob-play is-search" role="status"><span data-pv-since="${Number(sq.procurandoDesde)||Date.now()}">00:00</span><small>Procurando adversário · ${fila}<br>Pode fechar o site: avisamos no seu Discord</small></div>
         ${sq.capitao?`<form method="post" action="/valendo/parar">${csrf(session)}${hid()}<button class="bh-lob-box is-btn is-cancel" type="submit"><b>Cancelar</b></button></form>`:""}`;
+    }else if(sq&&!sq.capitao){
+      const pronto=sq.membros.find(m=>m.id===me)?.pronto;
+      play=`<form method="post" action="/valendo/pronto">${csrf(session)}${hid()}<input type="hidden" name="id" value="${sq.id}"><input type="hidden" name="sim" value="${pronto?0:1}"><button class="bh-lob-play${pronto?" is-wait":""}" type="submit"><span>${pronto?"Pronto ✓":"Pronto"}</span><small>${pronto?"Esperando o capitão · aperte para desfazer":saldo<v?`Falta saldo: você paga ${h(reais(v))} com Pix ao achar partida`:`${h(reais(v))} sai da sua carteira ao achar partida`}</small></button></form>`;
     }else if(faltam>0&&pend.length>=faltam){
       const txt=`<span>Jogar</span><small>Esperando ${pend.length>1?"os amigos aceitarem":"o amigo aceitar"} o convite${podeChamar?" · chamar mais":""}</small>`;
       play=podeChamar?`<button class="bh-lob-play is-wait" type="button" data-pv-open="pv-amigos" aria-haspopup="dialog">${txt}</button>`:`<div class="bh-lob-play is-wait">${txt}</div>`;
@@ -238,6 +243,9 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
       const resta=faltam-pend.length;
       play=podeChamar?`<button class="bh-lob-play" type="button" data-pv-open="pv-amigos" aria-haspopup="dialog"><span>Jogar</span><small>Chame mais ${resta} amigo${resta>1?"s":""} para jogar</small></button>`
         :`<div class="bh-lob-play is-wait"><span>Jogar</span><small>Falta${faltam>1?"m":""} ${faltam} no squad</small></div>`;
+    }else if(sq&&sq.membros.some(m=>!m.capitao&&!m.pronto)){
+      const falta=sq.membros.filter(m=>!m.capitao&&!m.pronto);
+      play=`<div class="bh-lob-play is-wait"><span>Jogar</span><small>${falta.length>1?`Faltam ${falta.length} jogadores apertarem`:`Falta ${h(falta[0].name)} apertar`} Pronto</small></div>`;
     }else if(sq){
       play=sq.capitao?`<form method="post" action="/valendo/procurar">${csrf(session)}${hid()}<input type="hidden" name="id" value="${sq.id}"><button class="bh-lob-play" type="submit"><span>Jogar</span><small>${h(reais(v))} por jogador · procurar partida</small></button></form>`
         :`<div class="bh-lob-play is-wait"><span>Jogar</span><small>Esperando o capitão apertar</small></div>`;
@@ -247,7 +255,7 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     bar=sqBox+play+valBox;
   }
   // Aviso curto, numa linha só (dono, 29 Dez 2026): o valor já está na caixa ao lado.
-  const hint=!achou?`<p class="bh-lob-hint">Só paga ao achar partida · ${pv.PRAZO_PAGAR_MIN} min para pagar · ${pv.taxaPct()?`taxa de ${pctTxt(pv.taxaPct())} no prêmio`:"sem taxa"}</p>`:"";
+  const hint=!achou?`<p class="bh-lob-hint">O valor sai da carteira ao achar partida · sem saldo, ${pv.PRAZO_PAGAR_MIN} min para pagar · ${pv.taxaPct()?`taxa de ${pctTxt(pv.taxaPct())} no prêmio`:"sem taxa"}</p>`:"";
   const estado=achou?"pagando:"+ativa.id:sq?`${sq.status==="procurando"?"procurando":"squad"}:${sq.id}`:"lobby";
   const tirado=estado==="lobby"?pv.foiTirado(me):null;
   const body=`<section class="bh-lob" data-pv-estado="${h(estado)}"${tirado?` data-pv-tirado="${h(tirado)}"`:""}${auto?" data-pv-auto":""}${achou?"":" data-pv-tutorial"}><div class="bh-lob-bg" aria-hidden="true"><i></i></div>

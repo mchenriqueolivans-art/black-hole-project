@@ -18,6 +18,8 @@ function user(saldo=2000){
   if(saldo)store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,created_at,approved_at) VALUES(?,?,'approved',datetime('now','-30 days'),datetime('now','-30 days'))",id,saldo);
   return id;
 }
+/** Pix que cai depois de a partida ser achada: quem estava sem saldo passa a ter. */
+const cai=(id,v=2000)=>store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,created_at,approved_at) VALUES(?,?,'approved',datetime('now','-30 days'),datetime('now','-30 days'))",id,v);
 const bal=id=>referrals.balance(id).available;
 
 test("sala Clash Duo: a parte sai na hora, o dono aperta JOGAR, a senha aparece e o vencedor leva tudo",()=>{
@@ -111,18 +113,19 @@ test("capitães discordam: vai para a staff, que decide ou cancela",()=>{
 });
 
 test("fila: duo precisa do squad completo, acha outro duo igual e tem 5 minutos para todos pagarem",()=>{
-  const [a,b,c,d,e]=[user(),user(),user(),user(),user()];
+  const [a,b,c,d,e]=[user(0),user(0),user(0),user(),user(0)];
   const s1=pv.montarSquad(a,{gameId:"el-rush",porTime:2,valor:"5"});
   assert.throws(()=>pv.procurar(a,s1.id),/Falta 1/);
-  pv.entrarSquad(b,s1.codigo);
+  pv.entrarSquad(b,s1.codigo);assert.throws(()=>pv.procurar(a,s1.id),/apertar Pronto/);pv.marcarPronto(b,s1.id);
   assert.equal(pv.procurar(a,s1.id).status,"procurando");
-  const s2=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,s2.codigo);
+  const s2=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,s2.codigo);pv.marcarPronto(d,s2.id);
   assert.equal(pv.procurar(c,s2.id).status,"procurando","valor diferente não casa");
   pv.sairSquad(c);
-  const s3=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"5"});pv.entrarSquad(e,s3.codigo);
+  const s3=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"5"});pv.entrarSquad(e,s3.codigo);pv.marcarPronto(e,s3.id);
   assert.equal(pv.procurar(c,s3.id).status,"achou");
   const m=pv.ativaDe(a);
   assert.equal(m.status,"pagando");assert.equal(m.origem,"fila");
+  for(const id of [a,b,c,e])cai(id);
   for(const id of [a,b,c])pv.pagar(id,m.id);
   assert.equal(pv.partida(m.id).status,"pagando");
   const lib=pv.pagar(e,m.id);
@@ -133,11 +136,11 @@ test("fila: duo precisa do squad completo, acha outro duo igual e tem 5 minutos 
 });
 
 test("fila: quem não paga no prazo cancela e devolve para quem pagou; o squad volta a montar",()=>{
-  const [a,b]=[user(),user()];
+  const [a,b]=[user(),user(0)];
   const s1=pv.montarSquad(a,{gameId:"el-rush",porTime:1,valor:"2"});
   const s2=pv.montarSquad(b,{gameId:"el-rush",porTime:1,valor:"2"});
   assert.equal(pv.fila(s2.id).status,"achou");
-  const m=pv.ativaDe(a);pv.pagar(a,m.id);assert.equal(bal(a),1800);
+  const m=pv.ativaDe(a);assert.equal(bal(a),1800,"quem tem saldo paga na hora");
   store.run("UPDATE pv_partidas SET prazo_pagar=datetime('now','-1 minutes') WHERE id=?",m.id);
   pv.expirar(true);
   assert.equal(pv.partida(m.id).status,"cancelada");
@@ -156,7 +159,7 @@ test("Pix da parte: o depósito cai e já entra na sala",()=>{
 
 test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mostra cada estado",()=>{
   const view=require("../web/components/valendo");
-  const t1=[user(),user(),user(),user()],t2=[user(),user(),user(),user()];
+  const t1=[user(0),user(0),user(0),user(0)],t2=[user(0),user(0),user(0),user(0)];
   const sess=id=>({userId:id,name:"Rush",csrf:"x"});
   const lobby=(id,q={})=>view.hubPage(sess(id),"el-rush",{saldo:2000,...q});
   let html=lobby(t1[0],{modo:"4",valor:"10"});
@@ -170,10 +173,11 @@ test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mos
   assert.match(html,new RegExp(s1.codigo),"a vaga mostra o código do squad");
   assert.equal((html.match(/class="bh-lob-card(?: is-me)?"/g)||[]).length,3,"quem entrou aparece no cartão");
   pv.entrarSquad(t1[3],s1.codigo);
+  for(const id of t1.slice(1))pv.marcarPronto(id,s1.id);
   assert.equal(pv.procurar(t1[0],s1.id).status,"procurando");
   assert.match(lobby(t1[0]),/data-pv-since=/,"procurando: o JOGAR vira contador");
   const s2=pv.montarSquad(t2[0],{gameId:"el-rush",porTime:4,valor:"10"});
-  for(const id of t2.slice(1))pv.entrarSquad(id,s2.codigo);
+  for(const id of t2.slice(1)){pv.entrarSquad(id,s2.codigo);pv.marcarPronto(id,s2.id);}
   assert.equal(pv.procurar(t2[0],s2.id).status,"achou");
   const m=pv.ativaDe(t1[2]);
   assert.equal(m.por_time,4);assert.equal(m.status,"pagando");
@@ -181,7 +185,7 @@ test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mos
   assert.match(html,/bh-lob-vs/,"achou: os dois times com VS");
   assert.equal((html.match(/FALTA PAGAR/g)||[]).length,8);
   assert.match(html,/action="\/valendo\/pagar"/);
-  for(const id of [...t1,...t2])pv.pagar(id,m.id);
+  for(const id of [...t1,...t2]){cai(id);pv.pagar(id,m.id);}
   assert.equal(pv.partida(m.id).status,"liberada");
   assert.equal(bal(t1[0]),1000);
 });
@@ -194,7 +198,7 @@ test("squad: o capitão troca Duo→Trio→Squad sem desfazer; menor só se coub
   assert.equal(pv.mudarSquad(a,{porTime:4,valor:"10"}).valor_cents,1000);
   assert.throws(()=>pv.mudarSquad(a,{porTime:1}),/já tem 2/);
   assert.equal(pv.mudarSquad(a,{porTime:2}).por_time,2);
-  assert.equal(pv.procurar(a,s.id).status,"procurando");
+  pv.marcarPronto(b,s.id);assert.equal(pv.procurar(a,s.id).status,"procurando");
   assert.throws(()=>pv.mudarSquad(a,{porTime:3}),/Cancele a busca/);
   pv.pararBusca(a);pv.sairSquad(a);
 });
@@ -266,10 +270,10 @@ test("tela da sala: dono, quem entra, espectador, valendo, fim e partida da fila
   assert.match(html,/id="pv-resultado"/);
   pv.reportar(a,p.id,4);pv.reportar(b,p.id,4);
   assert.match(view.partidaPage(sess(a),pv.ver(pv.partida(p.id),a),{saldo:2000}),/Time 04 venceu/);
-  const [c,d]=[user(),user()];
+  const [c,d]=[user(),user(0)];
   pv.montarSquad(c,{gameId:"el-rush",porTime:1,valor:"2"});pv.montarSquad(d,{gameId:"el-rush",porTime:1,valor:"2"});
   const f=pv.ativaDe(c);
-  html=view.partidaPage(sess(c),pv.ver(f,c),{saldo:2000});
+  html=view.partidaPage(sess(d),pv.ver(f,d),{saldo:2000});
   assert.match(html,/Time Azul/);assert.match(html,/action="\/valendo\/pagar"/);
   assert.doesNotMatch(html,/Desistir|valendo\/sair/);assert.doesNotMatch(view.hubPage(sess(c),"el-rush",{saldo:2000}),/Desistir|valendo\/sair/);
   pv.pagar(c,f.id);assert.throws(()=>pv.sair(c,f.id),/não pode ser cancelada/);assert.throws(()=>pv.sair(d,f.id),/não pode ser cancelada/);
@@ -306,7 +310,7 @@ test("criar sala estando no squad: montando sai sozinho; procurando só com conf
   assert.equal(p2.status,"aberta");assert.equal(pv.filaDe(a),null);
   pv.cancelarSala(a,p2.id);
   pv.montarSquad(c,{gameId:"el-rush",porTime:1,valor:"10"});pv.montarSquad(b,{gameId:"el-rush",porTime:1,valor:"10"});
-  assert.equal(pv.ativaDe(c).status,"pagando");
+  assert.equal(pv.ativaDe(c).status,"liberada");
   assert.throws(()=>pv.criarSala(c,{gameId:"el-rush",nome:"Achou",modoJogo:"clash",porTime:1,valor:"2"},{sairDaFila:true}),/Partida Valendo/);
   pv.cancelar(pv.ativaDe(c).id,null,"teste");
 });
@@ -326,4 +330,33 @@ test("fila: sozinho num valor, a tela diz em qual modo e valor tem gente esperan
   assert.match(tela(a),/e em mais 1/);
   pv.sairSquad(b);pv.sairSquad(c);assert.match(tela(a),/você é o primeiro na fila/);
   assert.equal(entra(d,"5").status,"achou","mesmo modo e valor continua achando na hora");
+});
+test("pronto (dono, 31 Dez 2026): chamar de novo não volta pronto; mudar o valor zera; achou, sai da carteira",()=>{
+  store.run("UPDATE pv_fila SET status='saiu' WHERE status IN ('procurando','montando')");
+  const tela=id=>require("../web/components/valendo").hubPage({userId:id,csrf:"c"},"el-rush",{saldo:bal(id)});
+  const [a,b,c,d]=[user(),user(),user(),user()],mk=()=>pv.montarSquad(a,{gameId:"el-rush",porTime:2,valor:"5"});
+  let s=mk();pv.entrarSquad(b,s.codigo);
+  assert.match(tela(a),/NÃO PRONTO/);assert.ok(!tela(a).includes('action="/valendo/procurar"'),"sem Jogar até o outro dar Pronto");
+  assert.match(tela(b),/action="\/valendo\/pronto"/);
+  assert.throws(()=>pv.marcarPronto(a,s.id),/capitão/);assert.throws(()=>pv.marcarPronto(c,s.id),/não está mais/);
+  pv.marcarPronto(b,s.id);assert.match(tela(a),/action="\/valendo\/procurar"/);
+  pv.marcarPronto(b,s.id,false);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);pv.marcarPronto(b,s.id);
+  // expulso e chamado de volta; squad desfeito e refeito: os dois começam sem pronto
+  pv.expulsarDoSquad(a,b);pv.entrarSquad(b,pv.fila(s.id).codigo);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);
+  pv.marcarPronto(b,s.id);pv.sairSquad(b);pv.sairSquad(a);s=mk();pv.entrarSquad(b,s.codigo);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);
+  pv.marcarPronto(b,s.id);pv.mudarSquad(a,{valor:"10"});assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/,"aceitou R$ 5, não R$ 10");
+  pv.marcarPronto(b,s.id);pv.procurar(a,s.id);assert.equal(bal(b),2000,"procurando ainda não cobra");
+  const o=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,o.codigo);pv.marcarPronto(d,o.id);
+  assert.equal(pv.procurar(c,o.id).status,"achou");
+  assert.equal(pv.ativaDe(a).status,"liberada");for(const id of [a,b,c,d])assert.equal(bal(id),1000,"cobrado uma vez");
+});
+test("mesmo aparelho: não casa e a tela diz o motivo, sem dizer quem é",()=>{
+  store.run("UPDATE pv_fila SET status='saiu' WHERE status IN ('procurando','montando')");
+  const tela=id=>require("../web/components/valendo").hubPage({userId:id,csrf:"c"},"el-rush",{});
+  const [a,b,c]=[user(),user(),user()],L=require("../src/contas-ligadas"),nav=L.newBrowserId();
+  for(const id of [a,b])L.record(id,{browserId:nav});
+  const entra=id=>pv.montarSquad(id,{gameId:"el-rush",porTime:1,valor:"2"}).status;
+  assert.equal(entra(a),"procurando");assert.equal(entra(b),"procurando");
+  assert.match(tela(a),/mesmo aparelho que a sua/);assert.ok(!tela(a).includes(b));
+  assert.equal(entra(c),"achou","quem é de outro aparelho entra normal");
 });

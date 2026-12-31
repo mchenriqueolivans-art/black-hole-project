@@ -446,6 +446,7 @@ function cancelar(partidaId,actor,motivo){
   devolveTodos(p.id);
   store.run("UPDATE pv_partidas SET status='cancelada',motivo=?,finalizada_em=CURRENT_TIMESTAMP WHERE id=?",clean(motivo,160)||null,p.id);
   // Squads da fila voltam a montar (o capitão procura de novo quando quiser).
+  store.run("UPDATE pv_fila_membros SET pronto_em=NULL WHERE fila_id IN (SELECT id FROM pv_fila WHERE partida_id=? AND status='achou')",p.id);
   store.run("UPDATE pv_fila SET status='montando',partida_id=NULL,procurando_em=NULL WHERE partida_id=? AND status='achou'",p.id);
   store.audit("valendo.cancelada",p.id,actor?String(actor):null,clean(motivo,160));
 }
@@ -540,6 +541,18 @@ function expulsarDoSquad(userId,alvoId){
   });
 }
 
+/** Pronto de verdade (dono, 31 Dez 2026): cada um aperta o seu. É o aceite para a parte sair da carteira quando a partida
+ *  for achada, então sair do squad, trocar o modo ou o valor, ou a partida cair, zera. */
+function marcarPronto(userId,filaId,sim=true){
+  return store.tx(()=>{
+    const f=filaDe(userId);
+    if(!f||f.id!==Number(filaId))fail("Você não está mais nesse squad.",404);
+    if(f.status!=="montando")fail("Esse squad já está procurando partida.",409);
+    if(f.capitao_id===String(userId))fail("O capitão confirma apertando Jogar.");
+    store.run("UPDATE pv_fila_membros SET pronto_em=CASE WHEN ? THEN CURRENT_TIMESTAMP END WHERE fila_id=? AND discord_id=?",sim?1:0,f.id,String(userId));
+    return fila(f.id);
+  });
+}
 function procurar(userId,filaId){
   return store.tx(()=>{
     const f=fila(filaId);
@@ -548,6 +561,9 @@ function procurar(userId,filaId){
     if(f.status!=="montando")fail("Esse squad não está montando.",409);
     const ms=membros(f.id);
     if(ms.length<f.por_time)fail(`Falta${f.por_time-ms.length>1?"m":""} ${f.por_time-ms.length} no squad. Mande o código ${f.codigo} para o seu time.`,409);
+    const falta=ms.filter(m=>m.discord_id!==f.capitao_id&&!m.pronto_em);
+    if(falta.length)fail(`Falta ${falta.map(m=>pessoa(m.discord_id,f.game_id).name).join(", ")} apertar Pronto.`,409);
+    store.run("UPDATE pv_fila_membros SET pronto_em=CURRENT_TIMESTAMP WHERE fila_id=? AND discord_id=?",f.id,String(userId)); // Jogar é o pronto do capitão
     store.run("UPDATE pv_fila SET status='procurando',procurando_em=CURRENT_TIMESTAMP WHERE id=?",f.id);
     store.audit("valendo.fila.procurando",f.id,String(userId),"");
     return casar(f.id);
@@ -570,6 +586,7 @@ function mudarSquad(userId,{porTime,valor}={}){
     const ms=membros(f.id).length;
     if(n<ms)fail(`O squad já tem ${ms} jogadores. Para ${NOME_FILA[n]}, alguém precisa sair antes.`,409);
     store.run("UPDATE pv_fila SET por_time=?,valor_cents=? WHERE id=?",n,v,f.id);
+    if(n!==f.por_time||v!==f.valor_cents)store.run("UPDATE pv_fila_membros SET pronto_em=NULL WHERE fila_id=?",f.id); // aceitaram outro valor
     if(n<=ms)store.run("UPDATE pv_convites SET status='cancelled' WHERE fila_id=? AND status='pending'",f.id);
     store.audit("valendo.fila.mudou",f.id,String(userId),JSON.stringify({por_time:n,valor_cents:v}));
     return fila(f.id);
@@ -738,6 +755,8 @@ function casar(filaId){
     store.run("UPDATE pv_fila SET status='achou',partida_id=? WHERE id=?",pid,sq.id);
   });
   store.audit("valendo.fila.achou",pid,null,JSON.stringify({squads:[o.id,f.id]}));
+  // Quem deu Pronto e tem saldo paga na hora (dono, 31 Dez 2026). Sem saldo, continua com o prazo para pagar ou fazer Pix.
+  for(const m of [...membros(o.id),...membros(f.id)])if(m.pronto_em&&saldo(m.discord_id)>=f.valor_cents)pagar(m.discord_id,pid);
   // Site fechado: avisa cada jogador no privado do Discord (depois de gravar; se a gravação falhar, não acha a partida e não envia).
   setImmediate(()=>{try{void require("./aviso-fila").avisar(pid);}catch(error){console.error("[fila] aviso no privado:",error.message);}});
   return fila(f.id);
@@ -911,13 +930,18 @@ function outrasFilas(f){
     GROUP BY por_time,valor_cents ORDER BY por_time<>?,ABS(por_time-?),ABS(valor_cents-?),valor_cents`,f.game_id,f.por_time,f.valor_cents,f.por_time,f.por_time,f.valor_cents)
     .map(o=>({nome:NOME_FILA[o.por_time],valor:o.valor_cents,n:o.n}));
 }
+/** Squads na MESMA fila que nunca vão casar com este por causa da trava de mesmo aparelho. */
+function barradosPorAparelho(f,ids){
+  return store.all("SELECT id FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando' AND id<>?",f.game_id,f.por_time,f.valor_cents,f.id)
+    .filter(x=>mesmoAparelho([ids,membros(x.id).map(m=>m.discord_id)])).length;
+}
 function verFila(f,viewerId){
   if(!f)return null;
-  const ms=membros(f.id);
+  const ms=membros(f.id),barrados=f.status==="procurando"?barradosPorAparelho(f,ms.map(m=>m.discord_id)):0;
   return {id:f.id,codigo:f.codigo,status:f.status,porTime:f.por_time,nome:NOME_FILA[f.por_time],valor:f.valor_cents,game:f.game_id,
-    capitao:f.capitao_id===String(viewerId),membros:ms.map(m=>({...pessoa(m.discord_id,f.game_id),id:m.discord_id,capitao:m.discord_id===f.capitao_id})),
+    capitao:f.capitao_id===String(viewerId),membros:ms.map(m=>({...pessoa(m.discord_id,f.game_id),id:m.discord_id,capitao:m.discord_id===f.capitao_id,pronto:m.discord_id===f.capitao_id?f.status==="procurando":Boolean(m.pronto_em)})),barrados,
     faltam:Math.max(0,f.por_time-ms.length),procurandoDesde:f.procurando_em?Date.parse(f.procurando_em.replace(" ","T")+"Z"):null,
-    naFila:sum("SELECT COUNT(*) v FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando'",f.game_id,f.por_time,f.valor_cents),
+    naFila:sum("SELECT COUNT(*) v FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando'",f.game_id,f.por_time,f.valor_cents)-barrados,
     outras:f.status==="procurando"?outrasFilas(f):[]};
 }
 /** Salas abertas esperando jogadores, para a página do jogo. */
@@ -952,5 +976,5 @@ function minhas(userId,limit=10){
 }
 
 module.exports={taxaPct,taxaDe,premioDe,estornarPremios,custoVaga,dividirPremio,QUEM_PAGA,PREMIO_MODOS,PATROCINIO_PCT,configSala,trocar,iniciar,podeIniciar,passarLideranca,remover,editarSala,cancelarSala,assistir,pararDeAssistir,convidarSala,MODOS_JOGO,EQUIPES,QTD_BR,OPCOES,OPCOES_DO,MAX_ESPECTADORES,mudarSquad,convidar,convitesPara,pendentesDoSquad,chamados,MAX_CHAMADOS,responderConvite,partidaPorCodigo,CONVITE_MS,JOGOS,MIN_CENTS,MAX_CENTS,VALORES_FILA,PRAZO_PAGAR_MIN,NOME_FORMATO,NOME_FILA,ValendoError,cents,
-  walletTotals,partida,ativaDe,filaDe,criarSala,entrar,sair,cancelar,montarSquad,entrarSquad,sairSquad,expulsarDoSquad,foiTirado,cancelarConvite,procurar,pararBusca,
+  walletTotals,partida,ativaDe,filaDe,criarSala,entrar,sair,cancelar,montarSquad,entrarSquad,sairSquad,expulsarDoSquad,foiTirado,cancelarConvite,marcarPronto,procurar,pararBusca,
   pagar,pagarDoDeposito,expirar,reportar,decidir,definirSenha,paraStaff,pendentesStaff,ver,verFila,abertas,minhas,fila};
