@@ -16,6 +16,7 @@ const time=()=>{const r=[user(),user(),user(),user()];const g=community.createGu
   di.criarSquad(r[0],{gameId:J,nome:"Junta "+n});r.slice(1).forEach(u=>di.puxar(r[0],u));return r;};
 const dep=(id,c)=>store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,payment_id,approved_at) VALUES(?,?,'approved',?,CURRENT_TIMESTAMP)",id,c,"jd"+(++n));
 
+const pronto=(id,fid)=>{const f=pv.fila(fid);return pv.marcarPronto(id,fid,true,{valor:f.valor_cents,porTime:f.por_time});};
 test("banco do ar (até a 80) recebe só o Diário (81) e nenhuma linha antiga muda",()=>{
   const db=new DatabaseSync(":memory:");
   const fonte=new DatabaseSync(process.env.DB_PATH);
@@ -59,7 +60,7 @@ test("suspenso ou banido não entra no Diário, nem levado pelo time",()=>{
 test("partida achada na fila: ninguém cancela, só o estorno do Pix, e todos recebem de volta",()=>{
   const a=user(),a2=user(),b=user(),b2=user();[a,a2,b].forEach(u=>dep(u,5000));   // b2 sem saldo: a partida fica esperando
   const s1=pv.montarSquad(a,{gameId:J,porTime:2,valor:"10"}),s2=pv.montarSquad(b,{gameId:J,porTime:2,valor:"10"});
-  pv.entrarSquad(a2,s1.codigo);pv.entrarSquad(b2,s2.codigo);pv.marcarPronto(a2,s1.id);pv.marcarPronto(b2,s2.id);pv.procurar(a,s1.id);assert.equal(pv.procurar(b,s2.id).status,"achou");
+  pv.entrarSquad(a2,s1.codigo);pv.entrarSquad(b2,s2.codigo);pronto(a2,s1.id);pronto(b2,s2.id);pv.procurar(a,s1.id);assert.equal(pv.procurar(b,s2.id).status,"achou");
   const id=pv.ativaDe(a).id;
   assert.equal(referrals.balance(a).available,4000);
   assert.throws(()=>pv.sair(a,id),/não pode ser cancelada/);assert.throws(()=>pv.sair(b,id),/não pode ser cancelada/);

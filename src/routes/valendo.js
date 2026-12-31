@@ -113,7 +113,7 @@ async function post(res,path,form,session,{redirect,payHandoff}){
     if(path==="/valendo/squad/expulsar"){const r=pv.expulsarDoSquad(me,form.get("alvo"));redirect(res,hub+q(r.alvo.name+" saiu do squad. A vaga está livre de novo."));return true;}
     if(path==="/valendo/convite/cancelar"){const r=pv.cancelarConvite(me,form.get("para"));redirect(res,hub+q("Convite cancelado. "+r.para.name+" não vai mais ver o seu chamado."));return true;}
     if(path==="/valendo/procurar"){const f=pv.procurar(me,id);redirect(res,hub+q(f&&f.status==="achou"?ACHOU:PROCURANDO));return true;}
-    if(path==="/valendo/pronto"){const sim=form.get("sim")!=="0";pv.marcarPronto(me,id,sim);redirect(res,hub+q(sim?"Você está pronto.":"Pronto retirado."));return true;}
+    if(path==="/valendo/pronto"){const sim=form.get("sim")!=="0";pv.marcarPronto(me,id,sim,{valor:form.get("valor_cents"),porTime:form.get("por_time")});redirect(res,hub+q(sim?"Você está pronto.":"Pronto retirado."));return true;}
     if(path==="/valendo/parar"){pv.pararBusca(me);redirect(res,hub+q("Busca parada."));return true;}
   }catch(error){
     const where=path==="/valendo/criar"?hub+"?modo=sala&abrir=criar":path==="/valendo/editar"?back(id)+"?abrir=editar"

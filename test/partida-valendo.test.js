@@ -20,6 +20,7 @@ function user(saldo=2000){
 }
 /** Pix que cai depois de a partida ser achada: quem estava sem saldo passa a ter. */
 const cai=(id,v=2000)=>store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,created_at,approved_at) VALUES(?,?,'approved',datetime('now','-30 days'),datetime('now','-30 days'))",id,v);
+const pronto=(id,fid)=>{const f=pv.fila(fid);return pv.marcarPronto(id,fid,true,{valor:f.valor_cents,porTime:f.por_time});};
 const bal=id=>referrals.balance(id).available;
 
 test("sala Clash Duo: a parte sai na hora, o dono aperta JOGAR, a senha aparece e o vencedor leva tudo",()=>{
@@ -116,12 +117,12 @@ test("fila: duo precisa do squad completo, acha outro duo igual e tem 5 minutos 
   const [a,b,c,d,e]=[user(0),user(0),user(0),user(),user(0)];
   const s1=pv.montarSquad(a,{gameId:"el-rush",porTime:2,valor:"5"});
   assert.throws(()=>pv.procurar(a,s1.id),/Falta 1/);
-  pv.entrarSquad(b,s1.codigo);assert.throws(()=>pv.procurar(a,s1.id),/apertar Pronto/);pv.marcarPronto(b,s1.id);
+  pv.entrarSquad(b,s1.codigo);assert.throws(()=>pv.procurar(a,s1.id),/apertar Pronto/);pronto(b,s1.id);
   assert.equal(pv.procurar(a,s1.id).status,"procurando");
-  const s2=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,s2.codigo);pv.marcarPronto(d,s2.id);
+  const s2=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,s2.codigo);pronto(d,s2.id);
   assert.equal(pv.procurar(c,s2.id).status,"procurando","valor diferente não casa");
   pv.sairSquad(c);
-  const s3=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"5"});pv.entrarSquad(e,s3.codigo);pv.marcarPronto(e,s3.id);
+  const s3=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"5"});pv.entrarSquad(e,s3.codigo);pronto(e,s3.id);
   assert.equal(pv.procurar(c,s3.id).status,"achou");
   const m=pv.ativaDe(a);
   assert.equal(m.status,"pagando");assert.equal(m.origem,"fila");
@@ -173,11 +174,11 @@ test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mos
   assert.match(html,new RegExp(s1.codigo),"a vaga mostra o código do squad");
   assert.equal((html.match(/class="bh-lob-card(?: is-me)?"/g)||[]).length,3,"quem entrou aparece no cartão");
   pv.entrarSquad(t1[3],s1.codigo);
-  for(const id of t1.slice(1))pv.marcarPronto(id,s1.id);
+  for(const id of t1.slice(1))pronto(id,s1.id);
   assert.equal(pv.procurar(t1[0],s1.id).status,"procurando");
   assert.match(lobby(t1[0]),/data-pv-since=/,"procurando: o JOGAR vira contador");
   const s2=pv.montarSquad(t2[0],{gameId:"el-rush",porTime:4,valor:"10"});
-  for(const id of t2.slice(1)){pv.entrarSquad(id,s2.codigo);pv.marcarPronto(id,s2.id);}
+  for(const id of t2.slice(1)){pv.entrarSquad(id,s2.codigo);pronto(id,s2.id);}
   assert.equal(pv.procurar(t2[0],s2.id).status,"achou");
   const m=pv.ativaDe(t1[2]);
   assert.equal(m.por_time,4);assert.equal(m.status,"pagando");
@@ -198,7 +199,7 @@ test("squad: o capitão troca Duo→Trio→Squad sem desfazer; menor só se coub
   assert.equal(pv.mudarSquad(a,{porTime:4,valor:"10"}).valor_cents,1000);
   assert.throws(()=>pv.mudarSquad(a,{porTime:1}),/já tem 2/);
   assert.equal(pv.mudarSquad(a,{porTime:2}).por_time,2);
-  pv.marcarPronto(b,s.id);assert.equal(pv.procurar(a,s.id).status,"procurando");
+  pronto(b,s.id);assert.equal(pv.procurar(a,s.id).status,"procurando");
   assert.throws(()=>pv.mudarSquad(a,{porTime:3}),/Cancele a busca/);
   pv.pararBusca(a);pv.sairSquad(a);
 });
@@ -338,15 +339,15 @@ test("pronto (dono, 31 Dez 2026): chamar de novo não volta pronto; mudar o valo
   let s=mk();pv.entrarSquad(b,s.codigo);
   assert.match(tela(a),/NÃO PRONTO/);assert.ok(!tela(a).includes('action="/valendo/procurar"'),"sem Jogar até o outro dar Pronto");
   assert.match(tela(b),/action="\/valendo\/pronto"/);
-  assert.throws(()=>pv.marcarPronto(a,s.id),/capitão/);assert.throws(()=>pv.marcarPronto(c,s.id),/não está mais/);
-  pv.marcarPronto(b,s.id);assert.match(tela(a),/action="\/valendo\/procurar"/);
-  pv.marcarPronto(b,s.id,false);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);pv.marcarPronto(b,s.id);
+  assert.throws(()=>pronto(a,s.id),/capitão/);assert.throws(()=>pronto(c,s.id),/não está mais/);
+  pronto(b,s.id);assert.match(tela(a),/action="\/valendo\/procurar"/);
+  pv.marcarPronto(b,s.id,false);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);pronto(b,s.id);
   // expulso e chamado de volta; squad desfeito e refeito: os dois começam sem pronto
   pv.expulsarDoSquad(a,b);pv.entrarSquad(b,pv.fila(s.id).codigo);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);
-  pv.marcarPronto(b,s.id);pv.sairSquad(b);pv.sairSquad(a);s=mk();pv.entrarSquad(b,s.codigo);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);
-  pv.marcarPronto(b,s.id);pv.mudarSquad(a,{valor:"10"});assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/,"aceitou R$ 5, não R$ 10");
-  pv.marcarPronto(b,s.id);pv.procurar(a,s.id);assert.equal(bal(b),2000,"procurando ainda não cobra");
-  const o=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,o.codigo);pv.marcarPronto(d,o.id);
+  pronto(b,s.id);pv.sairSquad(b);pv.sairSquad(a);s=mk();pv.entrarSquad(b,s.codigo);assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/);
+  pronto(b,s.id);pv.mudarSquad(a,{valor:"10"});assert.throws(()=>pv.procurar(a,s.id),/apertar Pronto/,"aceitou R$ 5, não R$ 10");
+  pronto(b,s.id);pv.procurar(a,s.id);assert.equal(bal(b),2000,"procurando ainda não cobra");
+  const o=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,o.codigo);pronto(d,o.id);
   assert.equal(pv.procurar(c,o.id).status,"achou");
   assert.equal(pv.ativaDe(a).status,"liberada");for(const id of [a,b,c,d])assert.equal(bal(id),1000,"cobrado uma vez");
 });
@@ -359,4 +360,17 @@ test("mesmo aparelho: não casa e a tela diz o motivo, sem dizer quem é",()=>{
   assert.equal(entra(a),"procurando");assert.equal(entra(b),"procurando");
   assert.match(tela(a),/mesmo aparelho que a sua/);assert.ok(!tela(a).includes(b));
   assert.equal(entra(c),"achou","quem é de outro aparelho entra normal");
+});
+test("pronto só vale para o valor que a tela mostrava; suspenso depois de entrar não procura, não casa e não é cobrado",()=>{
+  store.run("UPDATE pv_fila SET status='saiu' WHERE status IN ('procurando','montando')");
+  const [a,b,c]=[user(),user(),user()],s=pv.montarSquad(a,{gameId:"el-rush",porTime:2,valor:"2"});pv.entrarSquad(b,s.codigo);
+  const viu={valor:200,porTime:2};pv.mudarSquad(a,{valor:"50"});
+  assert.throws(()=>pv.marcarPronto(b,s.id,true,viu),/mudou o valor/);assert.throws(()=>pv.marcarPronto(b,s.id),/mudou o valor/);
+  pv.mudarSquad(a,{valor:"2"});pronto(b,s.id);
+  const pune=id=>store.run("INSERT INTO pv_punicoes(discord_id,tipo,ate,motivo,por) VALUES(?,'suspenso',?,'teste','m')",id,Date.now()+864e5);
+  pune(b);assert.throws(()=>pv.procurar(a,s.id),/não pode jogar/);assert.throws(()=>pronto(b,s.id),/não pode jogar/);
+  store.run("DELETE FROM pv_punicoes");pv.sairSquad(b);pv.sairSquad(a);
+  pv.montarSquad(a,{gameId:"el-rush",porTime:1,valor:"2"});pune(a);
+  assert.equal(pv.montarSquad(c,{gameId:"el-rush",porTime:1,valor:"2"}).status,"procurando","não casa com quem foi suspenso esperando");
+  assert.equal(bal(a),2000);store.run("DELETE FROM pv_punicoes");
 });

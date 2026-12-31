@@ -543,12 +543,17 @@ function expulsarDoSquad(userId,alvoId){
 
 /** Pronto de verdade (dono, 31 Dez 2026): cada um aperta o seu. É o aceite para a parte sair da carteira quando a partida
  *  for achada, então sair do squad, trocar o modo ou o valor, ou a partida cair, zera. */
-function marcarPronto(userId,filaId,sim=true){
+/** Suspenso, banido ou com partida na staff: não procura nem é cobrado, mesmo que já estivesse no squad. */
+function liberado(id){const sit=require("./situacoes");try{sit.exigePodeJogar(id);}catch(e){if(e&&(e.expose||e.status))return false;throw e;}return !sit.emSituacao(id);}
+/** `termos` = o que a tela mostrava ao apertar: se o capitão trocou nesse meio-tempo, não vale como aceite do valor novo. */
+function marcarPronto(userId,filaId,sim=true,termos=null){
   return store.tx(()=>{
     const f=filaDe(userId);
     if(!f||f.id!==Number(filaId))fail("Você não está mais nesse squad.",404);
     if(f.status!=="montando")fail("Esse squad já está procurando partida.",409);
     if(f.capitao_id===String(userId))fail("O capitão confirma apertando Jogar.");
+    if(sim&&!liberado(userId))fail("Você não pode jogar valendo agora.",403);
+    if(sim&&(!termos||Number(termos.valor)!==f.valor_cents||Number(termos.porTime)!==f.por_time))fail("O capitão mudou o valor ou o modo. Confira e aperte Pronto de novo.",409);
     store.run("UPDATE pv_fila_membros SET pronto_em=CASE WHEN ? THEN CURRENT_TIMESTAMP END WHERE fila_id=? AND discord_id=?",sim?1:0,f.id,String(userId));
     return fila(f.id);
   });
@@ -561,6 +566,8 @@ function procurar(userId,filaId){
     if(f.status!=="montando")fail("Esse squad não está montando.",409);
     const ms=membros(f.id);
     if(ms.length<f.por_time)fail(`Falta${f.por_time-ms.length>1?"m":""} ${f.por_time-ms.length} no squad. Mande o código ${f.codigo} para o seu time.`,409);
+    const preso=ms.find(m=>!liberado(m.discord_id));
+    if(preso)fail(`${pessoa(preso.discord_id,f.game_id).name} não pode jogar valendo agora.`,403);
     const falta=ms.filter(m=>m.discord_id!==f.capitao_id&&!m.pronto_em);
     if(falta.length)fail(`Falta ${falta.map(m=>pessoa(m.discord_id,f.game_id).name).join(", ")} apertar Pronto.`,409);
     store.run("UPDATE pv_fila_membros SET pronto_em=CURRENT_TIMESTAMP WHERE fila_id=? AND discord_id=?",f.id,String(userId)); // Jogar é o pronto do capitão
@@ -744,7 +751,7 @@ function casar(filaId){
   const outros=store.all(`SELECT * FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando' AND id<>? ORDER BY procurando_em,id`,
     f.game_id,f.por_time,f.valor_cents,f.id);
   // Nunca casa com um squad que tem conta do mesmo aparelho (seria a pessoa jogando contra ela mesma).
-  const o=outros.find(x=>{const deles=membros(x.id).map(m=>m.discord_id);return !deles.some(d=>meus.has(d))&&!mesmoAparelho([[...meus],deles]);});
+  const o=outros.find(x=>{const deles=membros(x.id).map(m=>m.discord_id);return !deles.some(d=>meus.has(d))&&deles.every(liberado)&&!mesmoAparelho([[...meus],deles]);});
   if(!o)return f;
   const pid=Number(store.run(`INSERT INTO pv_partidas(game_id,origem,criador_id,por_time,valor_cents,codigo,status,prazo_pagar,taxa_pct)
     VALUES(?,?,?,?,?,?,'pagando',datetime('now',?),?)`,f.game_id,"fila",null,f.por_time,f.valor_cents,codigo("PV"),`+${PRAZO_PAGAR_MIN} minutes`,taxaPct()).lastInsertRowid);
