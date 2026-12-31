@@ -10,7 +10,7 @@ const fake=(map)=>async url=>{const v=map[url];if(v===undefined)return {ok:false
 test("hidra-core: índice válido e download juntando pedaços",async()=>{
   core._resetCache();
   const B=core.BASE;
-  const f=fake({[B+"versao.json"]:{versao:"1.2.0",tamanho:6,sha256:"a".repeat(64),partes:["HIDRA-CORE-1.2.0.001","HIDRA-CORE-1.2.0.002"]},
+  const f=fake({[B+"versao.json"]:{versao:"1.2.0",tamanho:6,sha256:"a".repeat(64),assinatura:"b".repeat(128),partes:["HIDRA-CORE-1.2.0.001","HIDRA-CORE-1.2.0.002"]},
     [B+"HIDRA-CORE-1.2.0.001"]:Buffer.from("abc"),[B+"HIDRA-CORE-1.2.0.002"]:Buffer.from("def")});
   const inf=await core.info(f);
   assert.equal(inf.version,"1.2.0");
@@ -19,6 +19,7 @@ test("hidra-core: índice válido e download juntando pedaços",async()=>{
   await core.stream(res,inf,h=>h,f);
   assert.equal(Buffer.concat(out).toString(),"abcdef");
   assert.ok(ended);
+  assert.equal(head["X-BlackHole-App-Versao"],"1.2.0");assert.equal(head["X-BlackHole-App-Assinatura"],"b".repeat(128));
   assert.match(head["Content-Disposition"],/HIDRA-CORE-Setup-1\.2\.0\.exe/);
 });
 

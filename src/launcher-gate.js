@@ -201,6 +201,13 @@ function paginaBaixeOLauncher(res,status,{bloqueado=false,motivo="",texto=""}={}
 }
 
 /*
+ * Assinatura do dono que vai junto de cada instalador de app (dono, 30 Dez 2026). O launcher calcula o tamanho e o
+ * SHA-256 do arquivo que baixou e confere com a chave pública que está DENTRO dele: quem mexer só no site não consegue
+ * mandar um instalador falso. O site só repassa; nunca assina.
+ */
+const assinaturaApp=(versao,sig)=>versao&&sig?{"X-BlackHole-App-Versao":String(versao),"X-BlackHole-App-Assinatura":String(sig)}:{};
+
+/*
  * /launcher/versoes.json (aberto): o launcher confere aqui se ele mesmo ou algum app tem versão nova.
  * Só versões e o sha256 do instalador do launcher; nada de conta. O launcher se atualiza sozinho e atualiza o app
  * antes de abrir (os apps também seguem com a atualização automática deles).
@@ -265,4 +272,4 @@ async function handle(req,res,u){
 
 /** Pedido feito de dentro do launcher (cookie bh_app válido). Só muda o visual; não dá acesso a nada. */
 function doApp(req){try{return marcaValida(cookies(req)[APP_COOKIE]);}catch{return false;}}
-module.exports={handle,INSTALADORES,versoes,soNoLauncher,doApp,motivoRecusa,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};
+module.exports={assinaturaApp,handle,INSTALADORES,versoes,soNoLauncher,doApp,motivoRecusa,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};

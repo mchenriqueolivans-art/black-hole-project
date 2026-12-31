@@ -123,7 +123,8 @@ function offer(currentVersion,sign,base=dir()){
 function stream(res,p,headers,fileName=FILE_NAME){
   const name=/^[A-Za-z0-9._-]{1,80}$/.test(String(fileName))?fileName:FILE_NAME;
   res.writeHead(200,headers({"Content-Type":"application/zip","Content-Disposition":`attachment; filename="${name}"`,
-    "Content-Length":String(p.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex","X-Hermes-Versao":p.version}));
+    "Content-Length":String(p.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex","X-Hermes-Versao":p.version,
+    ...require("./launcher-gate").assinaturaApp(p.version,p.assinaturaPublicacao)}));
   // Fecha o arquivo se o download for cancelado (auditoria 2026-12-06).
   return require("./http-kit").streamFiles(res,p.files,"[HERMES-ATT] download:");
 }

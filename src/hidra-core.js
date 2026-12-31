@@ -26,7 +26,8 @@ async function info(fetchImpl=fetch){
       const size=Number(m.tamanho);
       const version=String(m.versao||"");
       if(parts.length&&parts.length<=80&&parts.every(p=>PART.test(p))&&Number.isInteger(size)&&size>0&&size<=MAX_SIZE&&/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version))
-        value={version,size,parts,sha256:/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):""};
+        value={version,size,parts,sha256:/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):"",
+          assinatura:/^[a-f0-9]{128}$/.test(String(m.assinatura))?String(m.assinatura):""};
     }
   }catch(error){console.warn("[HIDRA-CORE] versão:",error.message);}
   cache={at:Date.now(),value};
@@ -37,7 +38,8 @@ async function info(fetchImpl=fetch){
 async function stream(res,inf,headers,fetchImpl=fetch){
   res.writeHead(200,headers({"Content-Type":"application/octet-stream",
     "Content-Disposition":`attachment; filename="HIDRA-CORE-Setup-${inf.version}.exe"`,
-    "Content-Length":String(inf.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
+    "Content-Length":String(inf.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex",
+    ...require("./launcher-gate").assinaturaApp(inf.version,inf.assinatura)}));
   let sent=0;
   try{
     for(const p of inf.parts){

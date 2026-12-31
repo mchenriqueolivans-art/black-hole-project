@@ -279,6 +279,7 @@ test("instalador do site: página e termos abertos a todos; o arquivo pede login
   assert.match(await (await fetch(base+"/hermes/baixar",{headers:{Cookie:who.cookie}})).text(),/href="\/otimizador\/baixar\/arquivo"/);
   const got=await fetch(base+"/hermes/baixar/arquivo",{headers:{Cookie:who.cookie}});
   assert.equal(got.status,200);
+  assert.equal(got.headers.get("x-blackhole-app-versao"),"1.0.7");assert.equal(got.headers.get("x-blackhole-app-assinatura"),upd.pkg().assinaturaPublicacao);
   assert.match(got.headers.get("content-disposition"),/filename="HIDRA-Optimizer-1\.0\.7\.zip"/);
   assert.deepEqual(Buffer.from(await got.arrayBuffer()),whole,"mesmo arquivo da atualização automática");
   assert.equal((await fetch(base+"/hermes/baixar/arquivo",{method:"POST",headers:{Cookie:who.cookie}})).status,405);

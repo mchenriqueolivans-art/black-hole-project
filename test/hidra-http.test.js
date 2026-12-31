@@ -215,6 +215,8 @@ test("página única /hidra: botão Baixar com login, links antigos levam a ela 
     const ok=await get("/hidra/arquivo",sAna);
     assert.equal(ok.status,200);
     assert.equal(ok.headers.get("content-disposition"),'attachment; filename="HidraAC.exe"');
+    assert.equal(ok.headers.get("x-blackhole-app-versao"),up.installer(dir).version,"o launcher confere a assinatura");
+    assert.equal(ok.headers.get("x-blackhole-app-assinatura"),up.installer(dir).sig);
     assert.ok(Buffer.from(await ok.arrayBuffer()).equals(whole));
     assert.ok(require("../src/store").row("SELECT 1 x FROM audit_logs WHERE event='hidra.download'"),"download registrado");
   }finally{for(const f of ["HidraAC.exe.001","HidraAC.json"])fs.rmSync(path.join(dir,f));up.setTestPublicKey(null);}

@@ -383,6 +383,7 @@ async function handleMember(req,res,u,session){
     require("../store").audit("hidra.download",session.userId,session.userId,inst.version||"");
     res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
       ...(parear?{"X-Hidra-Parear":parear}:{}),
+      ...require("../launcher-gate").assinaturaApp(inst.version,inst.sig),
       "Content-Length":String(inst.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
     // Um arquivo só ou os pedaços em ordem, um depois do outro (a hospedagem aceita até 10 MB por arquivo).
     streamFiles(res,inst.files,"[HIDRA] download:");
