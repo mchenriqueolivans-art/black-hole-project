@@ -4,7 +4,7 @@
  *
  *  Até o Prata só sobe, ganhando ou perdendo: 1 partida = Ferro, 2 = Bronze, 4 = Prata.
  *  Do Prata em diante cada vitória vale +30 e cada derrota -30: Esmeralda com 3 vitórias, Diamante com mais 5,
- *  Imortal com mais 5 e Radiante com mais 10. Quem perde pontos pode cair de rank, mas nunca abaixo do Prata.
+ *  Vazio com mais 5 e Radiante com mais 10. Quem perde pontos pode cair de rank, mas nunca abaixo do Prata.
  *  No Diário, 2º e 3º lugar não ganham nem perdem pontos (até o Prata contam como partida jogada).
  *
  * O rank não é gravado (só o último comemorado, em elo_visto): ele sai das partidas encerradas do Diário, da Partida Valendo e dos campeonatos.
@@ -19,7 +19,7 @@ const RANKS=Object.freeze([
   {key:"prata",name:"Prata",partidas:4,pontos:0},
   {key:"esmeralda",name:"Esmeralda",pontos:3*PONTOS},
   {key:"diamante",name:"Diamante",pontos:8*PONTOS},
-  {key:"imortal",name:"Imortal",pontos:13*PONTOS},
+  {key:"imortal",name:"Vazio",pontos:13*PONTOS},      // chamava Imortal até 31 Dez 2026; a chave fica (imagens, som e filme)
   {key:"radiante",name:"Radiante",pontos:23*PONTOS},
 ]);
 const PRATA=3,ATE_PRATA=RANKS[PRATA].partidas;
