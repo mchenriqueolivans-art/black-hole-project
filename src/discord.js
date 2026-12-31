@@ -642,7 +642,7 @@ async function registerCommands(rest){
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await registerCommands(rest);
-  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void syncHidraCorePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);require("./bot/carteira").iniciar(bot);require("./bot/fila-discord").iniciar(bot);require("./bot/mediador").iniciar(bot);require("./bot/call-partida").iniciar(bot);});
+  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void syncHidraCorePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);require("./bot/carteira").iniciar(bot);require("./bot/fila-discord").iniciar(bot);require("./bot/mediador").iniciar(bot);require("./bot/call-partida").iniciar(bot);void require("./bot/anuncio-launcher").sincronizar(bot);});
   require("./bot/atendimento").iniciar(client,config,store);
   await client.login(config.botToken);
   return client;
