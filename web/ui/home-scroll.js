@@ -114,8 +114,9 @@
     for(i=0;i<Math.round((wide?170:70)*lv);i++)falls.push({g:Math.random()*TAU,d:Math.random(),z:Math.random()});
   }
   function dustDraw(dt){
+    // Limpa em pixels do canvas: com escala 125% a largura cai em meio pixel e a última coluna nunca apagava (linha branca).
+    dctx.setTransform(1,0,0,1,0,0);dctx.clearRect(0,0,dust.width,dust.height);
     dctx.setTransform(ddpr,0,0,ddpr,0,0);
-    dctx.clearRect(0,0,dw,dh);
     if(!stage)return;
     var cx=stage.x*dw,cy=stage.y*dh,R=stage.r*Math.min(dw,dh),e=stage.e;
     var squash=.2+stage.t*.5,roll=.13,cr=Math.cos(roll),sr=Math.sin(roll);

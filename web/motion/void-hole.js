@@ -718,7 +718,9 @@ function mount2D(container){
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.globalCompositeOperation="source-over";
     ctx.globalAlpha=1;
-    ctx.clearRect(0,0,W,H);   // o fundo preto vem do CSS por baixo; o canvas só acrescenta luz
+    // limpa em pixels do canvas (a última coluna podia ficar sem apagar na escala 125%)
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);   // o fundo preto vem do CSS por baixo; o canvas só acrescenta luz
+    ctx.setTransform(dpr,0,0,dpr,0,0);
 
     const ease=Math.min(1,dt*2.5);
     pointer.x+=(pointer.tx-pointer.x)*ease;

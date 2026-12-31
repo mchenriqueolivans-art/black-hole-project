@@ -24,6 +24,8 @@
     canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
   }
+  // Em pixels do canvas: na escala 125% a última coluna podia ficar sem apagar.
+  function limpa(){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.setTransform(dpr,0,0,dpr,0,0);}
   function spawn(n){
     for(var i=0;i<n&&parts.length<180;i++){
       var c=PAL[(Math.random()*PAL.length)|0];
@@ -51,7 +53,7 @@
   }
   function frame(now){
     var dt=Math.min(.05,(now-last)/1000||0);last=now;
-    ctx.clearRect(0,0,W,H);
+    limpa();
     ctx.globalCompositeOperation="lighter";ctx.lineCap="round";ctx.lineJoin="round";
     // Mesmo parado, o raio solta uma faísca de vez em quando.
     if(inside){idle+=dt;if(idle>.07){idle=0;spawn(2);}}
@@ -81,7 +83,7 @@
       ctx.fillStyle="rgba(167,139,250,"+(.3*pulse).toFixed(3)+")";ctx.beginPath();ctx.arc(mx,my,6,0,6.283);ctx.fill();
     }
     if(parts.length||bolts.length||inside)window.requestAnimationFrame(frame);
-    else{running=false;ctx.clearRect(0,0,W,H);}
+    else{running=false;limpa();}
   }
   function start(){if(!running){running=true;last=performance.now();window.requestAnimationFrame(frame);}}
   // O efeito vale na loja inteira (o cursor é o raio em toda a página).

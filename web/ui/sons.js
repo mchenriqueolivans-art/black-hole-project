@@ -1,5 +1,5 @@
 /* Sons da interface (dono, 30 Dez 2026): passar o mouse num botão, clicar e trocar de aba. Sem música.
- * Os arquivos ficam em web/sons e só baixam no primeiro uso. window.BHSom.toca("elo") serve às outras telas.
+ * Os arquivos ficam em web/sons e só baixam no primeiro uso. window.BHSom.toca("elo-ferro") serve às outras telas.
  * Desligar: botão no rodapé do site; no launcher, no menu do perfil (os dois guardam em localStorage "bh-som"). */
 (function(){
   "use strict";
