@@ -226,7 +226,10 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     const faltam=sq?sq.faltam:N-1;
     let play;
     if(sq&&sq.status==="procurando"){
-      play=`<div class="bh-lob-play is-search" role="status"><span data-pv-since="${Number(sq.procurandoDesde)||Date.now()}">00:00</span><small>Procurando adversário · ${sq.naFila>1?`${sq.naFila} squads na fila`:"você é o primeiro na fila"}<br>Pode fechar o site: avisamos no seu Discord</small></div>
+      // Sozinho nesta fila, mas tem gente em outra: diz qual (modo e valor), no lugar de "você é o primeiro".
+      const outra=sq.naFila<=1&&sq.outras[0];
+      const fila=sq.naFila>1?`${sq.naFila} squads na fila`:outra?`tem gente no <b>${h(outra.nome)} de ${h(reais(outra.valor))}</b>${sq.outras.length>1?` e em mais ${sq.outras.length-1}`:""}`:"você é o primeiro na fila";
+      play=`<div class="bh-lob-play is-search" role="status"><span data-pv-since="${Number(sq.procurandoDesde)||Date.now()}">00:00</span><small>Procurando adversário · ${fila}<br>Pode fechar o site: avisamos no seu Discord</small></div>
         ${sq.capitao?`<form method="post" action="/valendo/parar">${csrf(session)}${hid()}<button class="bh-lob-box is-btn is-cancel" type="submit"><b>Cancelar</b></button></form>`:""}`;
     }else if(faltam>0&&pend.length>=faltam){
       const txt=`<span>Jogar</span><small>Esperando ${pend.length>1?"os amigos aceitarem":"o amigo aceitar"} o convite${podeChamar?" · chamar mais":""}</small>`;

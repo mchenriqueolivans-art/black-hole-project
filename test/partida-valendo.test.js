@@ -310,3 +310,20 @@ test("criar sala estando no squad: montando sai sozinho; procurando só com conf
   assert.throws(()=>pv.criarSala(c,{gameId:"el-rush",nome:"Achou",modoJogo:"clash",porTime:1,valor:"2"},{sairDaFila:true}),/Partida Valendo/);
   pv.cancelar(pv.ativaDe(c).id,null,"teste");
 });
+
+test("fila: sozinho num valor, a tela diz em qual modo e valor tem gente esperando",()=>{
+  store.run("UPDATE pv_fila SET status='saiu' WHERE status='procurando'");
+  const tela=id=>require("../web/components/valendo").hubPage({userId:id,csrf:"c"},"el-rush",{});
+  const [a,b,c,d]=[user(),user(),user(),user()];
+  const entra=(id,valor)=>pv.montarSquad(id,{gameId:"el-rush",porTime:1,valor});
+  entra(a,"5");
+  assert.deepEqual(pv.verFila(pv.filaDe(a),a).outras,[]);assert.match(tela(a),/você é o primeiro na fila/);
+  entra(b,"50");
+  assert.match(tela(a),/tem gente no <b>X1 de R\$\s?50/);assert.match(tela(b),/tem gente no <b>X1 de R\$\s?5\b/);
+  assert.ok(!tela(a).includes(b),"não diz quem é");
+  entra(c,"10");
+  assert.deepEqual(pv.verFila(pv.filaDe(a),a).outras.map(o=>o.valor),[1000,5000],"o valor mais perto primeiro");
+  assert.match(tela(a),/e em mais 1/);
+  pv.sairSquad(b);pv.sairSquad(c);assert.match(tela(a),/você é o primeiro na fila/);
+  assert.equal(entra(d,"5").status,"achou","mesmo modo e valor continua achando na hora");
+});

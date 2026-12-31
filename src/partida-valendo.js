@@ -904,13 +904,21 @@ function ver(p,viewerId,{staff=false}={}){
       reportei:rs.find(r=>r.lado===eu.lado)||null}:null,
     resultados:rs,criadoEm:p.criado_em,negada:Boolean(require("./situacoes").aberta(p.id))};
 }
+/** Gente procurando em OUTRO modo ou valor do mesmo jogo (dono, 30 Dez 2026: "meus amigos não conseguem me ver na fila").
+ *  Mesmo modo primeiro, depois o valor mais perto. Só diz qual fila; nunca quem. */
+function outrasFilas(f){
+  return store.all(`SELECT por_time,valor_cents,COUNT(*) n FROM pv_fila WHERE game_id=? AND status='procurando' AND NOT (por_time=? AND valor_cents=?)
+    GROUP BY por_time,valor_cents ORDER BY por_time<>?,ABS(por_time-?),ABS(valor_cents-?),valor_cents`,f.game_id,f.por_time,f.valor_cents,f.por_time,f.por_time,f.valor_cents)
+    .map(o=>({nome:NOME_FILA[o.por_time],valor:o.valor_cents,n:o.n}));
+}
 function verFila(f,viewerId){
   if(!f)return null;
   const ms=membros(f.id);
   return {id:f.id,codigo:f.codigo,status:f.status,porTime:f.por_time,nome:NOME_FILA[f.por_time],valor:f.valor_cents,game:f.game_id,
     capitao:f.capitao_id===String(viewerId),membros:ms.map(m=>({...pessoa(m.discord_id,f.game_id),id:m.discord_id,capitao:m.discord_id===f.capitao_id})),
     faltam:Math.max(0,f.por_time-ms.length),procurandoDesde:f.procurando_em?Date.parse(f.procurando_em.replace(" ","T")+"Z"):null,
-    naFila:sum("SELECT COUNT(*) v FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando'",f.game_id,f.por_time,f.valor_cents)};
+    naFila:sum("SELECT COUNT(*) v FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando'",f.game_id,f.por_time,f.valor_cents),
+    outras:f.status==="procurando"?outrasFilas(f):[]};
 }
 /** Salas abertas esperando jogadores, para a página do jogo. */
 function abertas(gameId,limit=30){
