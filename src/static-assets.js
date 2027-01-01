@@ -200,7 +200,7 @@ const PUBLIC_FILES=Object.freeze({
   "sons/pv-clique.mp3":"audio/mpeg","sons/pv-achou.mp3":"audio/mpeg","sons/pv-comeca.mp3":"audio/mpeg","sons/pv-fundo.mp3":"audio/mpeg",
   "ui/valendo-cena.js":JS, // botão das animações e troca de modo em cubo (30 Dez 2026)
   "ui/valendo-vivo.js":JS, // personagem com vento no lobby (30 Dez 2026)
-  "ui/valendo.js":JS,"ui/diario.js":JS,
+  "ui/valendo.js":JS,"ui/diario.js":JS,"ui/diario-abertura.js":JS,
   // Sons da interface e subida de elo (dono, 30 Dez 2026).
   "ui/sons.js":JS,"ui/elo.js":JS,"elo.css":CSS,
   "sons/passa.wav":WAV,"sons/clica.wav":WAV,"sons/aba.wav":WAV,"sons/elo.wav":WAV,"sons/elo-ferro.wav":WAV,"sons/elo-bronze.wav":WAV,"sons/elo-prata.wav":WAV,"sons/elo-esmeralda.wav":WAV,"sons/elo-diamante.wav":WAV,"sons/elo-imortal.wav":WAV,"sons/elo-radiante.wav":WAV,
@@ -481,7 +481,7 @@ const PUBLIC_FILES=Object.freeze({
   "media/buraco-negro-roxo.webm":"video/webm",
   "media/buraco-negro-roxo.mp4":"video/mp4",
   // Subida de rank com filme próprio. Ver web/ui/elo.js.
-  "media/diario-tiroteio.mp4":"video/mp4","media/subida-ferro.mp4":"video/mp4","media/subida-bronze.mp4":"video/mp4","media/subida-prata.mp4":"video/mp4","media/subida-esmeralda.mp4":"video/mp4","media/subida-diamante.mp4":"video/mp4","media/subida-imortal.mp4":"video/mp4","media/subida-radiante.mp4":"video/mp4",
+  "media/diario-tiroteio.mp4":"video/mp4","media/diario-abertura.mp4":"video/mp4","media/subida-ferro.mp4":"video/mp4","media/subida-bronze.mp4":"video/mp4","media/subida-prata.mp4":"video/mp4","media/subida-esmeralda.mp4":"video/mp4","media/subida-diamante.mp4":"video/mp4","media/subida-imortal.mp4":"video/mp4","media/subida-radiante.mp4":"video/mp4",
   "media/blackhole-campeonato.gif":"image/gif",
   // Troféu oficial (arte do dono), usado no painel de campeonato da página do jogo.
   "media/trofeu-blackhole.webp":"image/webp",

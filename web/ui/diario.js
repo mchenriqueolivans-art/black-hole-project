@@ -55,7 +55,7 @@
       if(!j||j.v===v||el.dataset.foi)return;
       if(j.tela&&j.tela!==tela){sozinha();location.replace(base);return;}
       if(el.querySelector("[data-di-auto]"))return; // resultado: a contagem não recomeça
-      if(sujo)return;var a=document.activeElement;
+      if(sujo||el.dataset.abertura)return;var a=document.activeElement;
       if(marcadas()||(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=="checkbox"&&a.value!==a.defaultValue)||(dlg&&dlg.open))return; // não perde o que a pessoa está fazendo
       sozinha();location.reload();
     }).catch(function(){});
@@ -88,10 +88,10 @@
   // O filme da entrada: só em tela de computador; sem som; se não carregar, a foto continua lá.
   var filme=el.querySelector("[data-di-filme]");
   if(filme&&matchMedia("(min-width:821px)").matches){
-    var roda=function(){var p=filme.play();if(p&&p.catch)p.catch(function(){});};
+    var roda=function(){if(el.dataset.abertura)return;var p=filme.play();if(p&&p.catch)p.catch(function(){});};
     filme.muted=true;filme.addEventListener("playing",function(){filme.classList.add("anda");},{once:true});
     filme.src=filme.getAttribute("data-di-filme");roda();
-    addEventListener("blur",function(){filme.pause();});addEventListener("focus",roda);
+    addEventListener("blur",function(){filme.pause();});addEventListener("focus",roda);el.addEventListener("di-abertura-fim",roda);
   }
   if(el.classList.contains("di-modos")){addEventListener("blur",function(){el.classList.add("para");});addEventListener("focus",function(){el.classList.remove("para");});}
   var calmo=matchMedia("(prefers-reduced-motion:reduce)").matches;if(calmo&&!vivo)return;
