@@ -352,3 +352,142 @@
 
 /* fim da página: espaço abaixo do FAQ onde o buraco negro vem para o meio com "Continue explorando" (2026-12-08) */
 .bh-home-end{height:100vh;height:100dvh}
+
+/* ================== Celular e tablet: mesma cena, sem peso (dono, 30 Dez 2026: "muito lagado no celular") ==================
+   O buraco negro é um vídeo curto em loop (gravado de motion/void-hole.js) que só anda e muda de tamanho; nada de desfoque ao
+   vivo (o navegador refaria a cada quadro da rolagem). Mesma condição de ui/home-scroll.js (.is-leve). */
+.bh-home-void,.bh-home-frases,.bh-home-fim,.bh-home-find svg,.bh-home-cue b,.bh-home-cue i{display:none}
+.bh-home-cue em,.bh-home-inside i{font-style:normal}
+.bh-home h1 span{white-space:nowrap}
+@media (max-width:899px),(hover:none) and (pointer:coarse){
+  .bh-home-scene{height:100lvh;contain:strict}
+  .bh-home-dust{display:none}
+  .bh-home-hole{will-change:opacity}
+  .bh-home-void{display:block;position:absolute;left:0;top:0;width:627px;height:317px;transform-origin:0 0;will-change:transform;
+    transform:translate3d(calc(50vw - 313.5px),calc(28svh - 155px),0)}
+  .bh-home-void img,.bh-home-void video{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .bh-home-void video{opacity:0}.bh-home-void video.is-on{opacity:1}
+  /* estrelas: pontos parados em duas camadas que só piscam */
+  .bh-home-scene:before,.bh-home-scene:after{content:"";position:absolute;inset:0;background:
+    radial-gradient(1px 1px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 78% 9%,#d9ccff,transparent),radial-gradient(1.5px 1.5px at 91% 34%,#fff,transparent),
+    radial-gradient(1px 1px at 6% 52%,#c4b5fd,transparent),radial-gradient(1px 1px at 64% 58%,#fff,transparent),radial-gradient(1.5px 1.5px at 30% 71%,#d9ccff,transparent),
+    radial-gradient(1px 1px at 85% 76%,#fff,transparent),radial-gradient(1px 1px at 18% 90%,#fff,transparent),radial-gradient(1px 1px at 55% 94%,#c4b5fd,transparent);
+    animation:bh-home-pisca 5s ease-in-out infinite alternate}
+  .bh-home-scene:after{transform:rotate(180deg) scale(1.15);animation-duration:7s;animation-delay:-4s}
+  .bh-header,.bh .bh-footer,.bh-home *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .bh:has(.bh-home) .bh-header{background:rgba(4,2,10,.9)}.bh:has(.bh-home) .bh-footer{background:rgba(4,2,10,.94)}
+  .bh-home-faq-item,.bh-home-faq-item[open]{background:rgba(13,8,26,.94)}.bh-home-marquee{background:rgba(5,3,12,.86)}
+  .bh-home .bh-home-link{background:linear-gradient(135deg,#46318a,#2a1a55 60%,#241a44)}
+  .bh-home .bh-home-find li{background:#150c2a}
+  /* a altura das cenas presas não muda quando a barra de endereço some */
+  .bh-home.is-live .bh-home-hero .bh-home-pin{height:calc(100svh - 4.5rem)}
+  .bh-home-end{height:100svh}
+  .bh-home.is-live .bh-home-step{filter:none}
+  .bh-home.is-leve [data-chars]{opacity:0;transform:translate3d(0,14px,0);transition:opacity .45s ease,transform .55s var(--bh-ease-out)}
+  .bh-home.is-leve [data-chars].in{opacity:1;transform:none}
+  .bh-home.is-leve .bh-home-marquee-track{will-change:auto;animation:bh-home-faixa 26s linear infinite}
+  .bh-home-hole-cta:before{filter:none}.bh-home-hole-cta b{filter:none}
+}
+@keyframes bh-home-pisca{from{opacity:.35}to{opacity:.95}}
+@keyframes bh-home-faixa{to{transform:translate3d(var(--volta,-25%),0,0)}}
+/* Abertura no celular: título no meio, com o VOID na placa, e os dois botões em placas */
+@font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
+@media (max-width:899px){
+  .bh-home{--bar:"BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;--placa:polygon(var(--k,14px) 0,100% 0,calc(100% - var(--k,14px)) 100%,0 100%)}
+  .bh-home-hero .bh-home-pin{padding-bottom:clamp(4.6rem,13svh,7rem)}
+  .bh-home-hero-copy{max-width:none;display:grid;justify-items:center;text-align:center}
+  .bh .bh-home-hero-copy h1{max-width:none;margin:0;font:italic 900 clamp(2.1rem,12vw,4rem)/1 var(--bar);letter-spacing:.005em;text-transform:uppercase}
+  .bh-home-hero-copy h1 span{--k:.32em;display:table;margin:.1em auto 0;padding:.02em .7em .1em .64em;background:linear-gradient(100deg,#6d28d9,#8b5cf6);clip-path:var(--placa)}
+  .bh .bh-home .bh-home-hero-copy .bh-home-lead{margin:14px 0 20px;max-width:21em;font-size:1.05rem;line-height:1.4;text-wrap:balance}
+  .bh-home-hero-copy .bh-row{display:grid;gap:10px;width:min(100%,360px)}
+  .bh .bh-home .bh-home-hero-copy .bh-btn{width:100%;min-height:56px;padding:0 24px 3px;border:0;border-radius:0;box-shadow:none;background:linear-gradient(100deg,#6d28d9,#8b5cf6);color:#fff;font:italic 900 1.62rem/1 var(--bar);letter-spacing:.01em;text-transform:uppercase;clip-path:var(--placa)}
+  .bh .bh-home .bh-home-hero-copy .bh-btn[data-hero-explorar]{display:none}   /* no celular ele fica no fim da página */
+  .bh .bh-home .bh-home-hero-copy .bh-btn:active{transform:scale(.97)}
+}
+@media (max-width:899px) and (max-height:620px){.bh-home-hero .bh-home-pin{padding-bottom:5.2rem}.bh .bh-home .bh-home-hero-copy .bh-home-lead{margin:10px 0 16px;font-size:1rem}}
+@media (max-width:899px) and (max-height:480px){.bh .bh-home-hero-copy h1{display:flex;align-items:center;gap:.3em;font-size:2.1rem}.bh-home-hero-copy h1 span{margin:0}.bh-home-hero-copy .bh-row{margin-top:14px}}
+
+/* ================== Celular: textos e ritmo (dono, 31 Dez 2026) ================== */
+@media (max-width:899px){
+  /* títulos no meio, com uma parte na placa: o mesmo desenho em toda a página */
+  .bh .bh-home :is(.bh-home-welcome,.bh-home-story,.bh-home-community,.bh-home-faq) h2{max-width:none;margin:0;color:#fff;text-align:center;font:italic 900 clamp(1.9rem,10.4vw,3.2rem)/1 var(--bar);letter-spacing:.005em;text-transform:uppercase}
+  .bh-home :is(.bh-home-welcome,.bh-home-story,.bh-home-community,.bh-home-faq) h2>span{--k:.32em;display:table;margin:.1em auto 0;padding:.03em .66em .11em .6em;background:linear-gradient(100deg,#6d28d9,#8b5cf6);clip-path:var(--placa)}
+
+  /* dica de rolar: três setas que descem uma depois da outra */
+  .bh-home.is-live .bh-home-cue{bottom:.7rem;display:grid;justify-items:center;padding:.4rem 1.2rem;color:#cbbfe4;font-size:.95rem;white-space:nowrap}
+  .bh-home.is-live .bh-home-cue:after,.bh-home-cue em{display:none}
+  .bh-home-cue b{display:block;margin-bottom:3px;font-weight:600}
+  .bh-home-cue i{display:block;width:13px;height:13px;margin-top:-4px;border:solid #b79cff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);opacity:.2;animation:bh-home-desce 1.9s ease-in-out infinite}
+  .bh-home-cue i:nth-of-type(2){animation-delay:.18s}.bh-home-cue i:nth-of-type(3){animation-delay:.36s}
+  .bh-home-hero .bh-home-pin{padding-bottom:clamp(6.4rem,19svh,9.5rem)}
+
+  /* "Bem-vindo à BLACK HOLE": no centro do anel, com as letras saindo do buraco */
+  .bh-home.is-live .bh-home-inside{top:calc(54svh - 4.5rem);padding:3.2rem 2.6rem;text-shadow:none;background:radial-gradient(closest-side,rgba(0,0,0,.92) 45%,rgba(0,0,0,.6) 72%,transparent)}
+  .bh-home-inside:before{content:"";position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;border:2px solid #d8ccff;opacity:0;transform:scale(.1)}
+  .bh-home-inside>span{position:relative;color:#d8ccff;font:italic 900 clamp(1.4rem,6.8vw,2.3rem)/1 var(--bar);letter-spacing:.14em;text-transform:uppercase;opacity:0;transform:translate3d(0,14px,0)}
+  .bh .bh-home-inside strong{position:relative;margin:.1em 0 0;font:italic 900 clamp(4.4rem,25vw,8.4rem)/.86 var(--bar);letter-spacing:.01em;text-transform:uppercase}
+  .bh-home-inside .ln{display:block;color:#fff;font:inherit;letter-spacing:inherit}
+  .bh-home-inside .ln i{display:inline-block;font-style:inherit;opacity:0;transform:translate3d(var(--dx),var(--dy),0) scale(.12)}
+  .bh-home-inside .ln+.ln i{color:#b79cff}
+  .bh-home-inside.is-in:before{animation:bh-home-onda 1.1s cubic-bezier(.16,.8,.3,1) both}
+  .bh-home-inside.is-in .ln i{opacity:1;transform:none;transition:transform .75s cubic-bezier(.2,1.35,.35,1),opacity .3s ease;transition-delay:calc(.12s + var(--i)*55ms)}
+  .bh-home-inside.is-in>span{opacity:1;transform:none;transition:transform .5s ease,opacity .5s ease;transition-delay:.62s}
+
+  /* o que você encontra aqui: logo abaixo do buraco negro, em linhas grandes */
+  .bh-home.is-live .bh-home-welcome{inset:calc(20svh - 4.5rem + 13.5vw) 0 auto}
+  .bh .bh-home .bh-home-welcome h2{margin-bottom:clamp(12px,2.4svh,22px)}
+  .bh-home-find{grid-template-columns:minmax(0,1fr);gap:clamp(7px,1.2svh,11px)}
+  .bh-home .bh-home-find li{border:0;border-radius:0;background:#170e2e;box-shadow:none;clip-path:polygon(0 0,100% 0,calc(100% - 15px) 100%,0 100%)}
+  .bh .bh-home .bh-home-find a{display:grid;align-content:center;min-height:clamp(70px,11.6svh,92px);padding:8px 22px 9px 76px}
+  .bh-home-find a:before{display:none}
+  .bh-home-find svg{display:block;position:absolute;left:0;top:0;width:62px;height:100%;padding:0 21px 0 15px;color:#fff;background:linear-gradient(160deg,#7c3aed,#4c1d95);clip-path:polygon(0 0,100% 0,calc(100% - 13px) 100%,0 100%)}
+  .bh-home-find strong{align-self:end;font:italic 900 1.55rem/1 var(--bar);text-transform:uppercase}
+  .bh-home-find span{align-self:start;margin-top:3px;color:#d9cff0;font-size:.95rem;line-height:1.32}
+
+  /* três jeitos */
+  .bh-home-story .bh-home-pin{padding-block:2.6rem 2.2rem}.bh .bh-home .bh-home-story h2{margin-bottom:1.7rem}
+  .bh .bh-home .bh-home-step h3{font:italic 900 1.7rem/1 var(--bar);text-transform:uppercase}.bh .bh-home .bh-home-step p{margin-top:.5rem;color:#d9cff0}
+
+  /* manifesto: três frases curtas; as palavras aparecem devagar e ficam */
+  .bh-home .bh-home-fill{display:none}
+  .bh-home-manifesto{margin-top:-3rem;padding-block:1.6rem 2.2rem}
+  .bh-home-frases{display:grid;gap:1.25rem;justify-items:center;text-align:center}
+  .bh .bh-home-frases p{margin:0;max-width:20.5em;color:#d9cff0;font-size:clamp(1.16rem,5.1vw,1.5rem);line-height:1.5;text-wrap:pretty}
+  .bh .bh-home-frases p:first-child{max-width:none;color:#fff;font:italic 900 clamp(2.2rem,12vw,3.7rem)/1 var(--bar);text-transform:uppercase}
+  .bh-home-frases p:first-child span{--k:.32em;display:block;width:max-content;margin:.1em auto 0;padding:.03em .66em .11em .6em;background:linear-gradient(100deg,#6d28d9,#8b5cf6);clip-path:var(--placa)}
+  .bh-home-frases b{color:#fff;font-weight:700}
+  .is-leve .bh-home-frases i{display:inline-block;font-style:inherit;opacity:0;transform:translate3d(0,9px,0)}
+  .is-leve .bh-home-frases p.is-on i{opacity:1;transform:none;transition:opacity .6s ease,transform .6s var(--bh-ease-out);transition-delay:calc(var(--i)*85ms)}
+  .is-leve .bh-home-frases p:first-child span{opacity:0;transition:opacity .5s ease .3s}.is-leve .bh-home-frases p:first-child.is-on span{opacity:1}
+
+  /* faixa dos jogos: fina e legível */
+  .bh-home-marquee{padding-block:.85rem}
+  .bh .bh-home .bh-home-marquee a{padding-inline:1.3rem;color:#cbbfe4;-webkit-text-stroke:0;font:italic 900 1.5rem/1 var(--bar);text-transform:uppercase}
+
+  /* pessoas reais: texto no meio e os números numa placa só */
+  .bh-home-community{padding-block:2.6rem 1.4rem;text-align:center}
+  .bh .bh-home-community .bh-home-empty{max-width:24em;margin:1rem auto 0;color:#d9cff0;font-size:1.05rem;line-height:1.5;text-wrap:balance}
+  .bh-home-stats{display:flex;flex-wrap:nowrap;gap:0;margin-top:1.5rem;padding:1.05rem .7rem 1.1rem;background:linear-gradient(120deg,#22123f,#170e2e);clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%)}
+  .bh-home-stat{flex:1 1 0;min-width:0;padding-inline:.1rem}.bh-home-stat.is-zero{display:none}.bh-home-stat+.bh-home-stat{border-left:1px solid rgba(183,156,255,.28)}.bh-home-stat.is-zero+.bh-home-stat{border-left:0}
+  .bh .bh-home-stat b{color:#fff;font:italic 900 clamp(2.7rem,14vw,4rem)/.95 var(--bar)}
+  .bh-home-stat span{max-width:7.8em;margin:.35rem auto 0;color:#cbbfe4;font-size:.88rem;line-height:1.25}
+
+  /* perguntas frequentes */
+  .bh-home-faq{padding-block:2.4rem 2rem}
+  .bh .bh-home .bh-home-faq-lead{max-width:21em;margin:.95rem auto 1.4rem;color:#d9cff0;text-align:center;font-size:1.05rem;line-height:1.5;text-wrap:balance}
+
+  /* fim: texto no centro exato do anel e o botão dos jogos embaixo */
+  .bh-home-end{position:relative;height:calc(100svh - 7rem)}
+  .bh .bh-home-fim{position:absolute;left:50%;bottom:1.6rem;display:grid;place-items:center;width:min(calc(100% - 32px),360px);height:58px;padding-bottom:3px;translate:-50% 0;background:linear-gradient(100deg,#6d28d9,#8b5cf6);color:#fff;font:italic 900 1.75rem/1 var(--bar);text-transform:uppercase;text-decoration:none;clip-path:var(--placa)}
+  .bh .bh-home-fim:active{transform:scale(.97)}.bh .bh-home-fim:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+  .bh-home-hole-cta,.bh-home-hole-cta:hover{gap:.3em;background:none}
+  .bh-home-hole-cta:after,.bh-home-hole-cta i{display:none}
+  .bh-home-hole-cta:before{inset:-14%;padding:0;-webkit-mask:none;mask:none;animation:none;background:radial-gradient(closest-side,rgba(0,0,0,.94) 62%,rgba(0,0,0,.6) 80%,transparent)}
+  .bh-home-hole-cta small{padding:0;color:#cbb8ff;font:italic 900 1.3em/1 var(--bar);letter-spacing:.12em}
+  .bh-home-hole-cta b{padding:0 .06em 0 0;font:italic 900 clamp(2.1rem,10.8vw,3.4rem)/.94 var(--bar);letter-spacing:.005em;color:#fff;background:none}
+  .bh-home-hole-cta b span+span{color:#b79cff}
+}
+@media (max-width:899px) and (max-height:620px){.bh .bh-home .bh-home-find a{min-height:58px;padding-block:5px 6px}.bh-home-find strong{font-size:1.3rem}.bh-home-find span{margin-top:1px;font-size:.86rem;line-height:1.24}.bh .bh-home .bh-home-welcome h2{font-size:1.75rem}}
+@media (max-width:899px) and (max-height:480px){.bh .bh-home .bh-home-hero-copy .bh-home-lead,.bh-home.is-live .bh-home-cue{display:none}.bh-home-hero .bh-home-pin{padding-bottom:2rem}}
+@keyframes bh-home-desce{0%,100%{opacity:.18;transform:translate3d(0,-3px,0) rotate(45deg)}45%{opacity:1;transform:translate3d(0,4px,0) rotate(45deg)}}
+@keyframes bh-home-onda{0%{opacity:.95;transform:scale(.1)}100%{opacity:0;transform:scale(1.12)}}

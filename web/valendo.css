@@ -273,14 +273,9 @@ button.bh-lob-play.is-wait{cursor:pointer}button.bh-lob-play.is-wait:hover small
 .bh-lob-toast.is-in{position:relative;top:auto;left:auto;transform:none;animation:none;width:auto;min-width:0;max-width:none;margin:14px 0;filter:none}
 .bh-lob-toast.is-in.is-out{opacity:0;transform:none}
 .bh-lob-dlg-note{margin:0 0 12px;padding:10px 12px;border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.08);font-size:.86rem;color:#fecdd3}
-/* o balão do chat vai para a esquerda aqui (o canto direito tem o Valor e o Criar sala) */
-@media (min-width:861px){body:has(.bh-salas) .bh-chat-bubble{right:auto;left:24px}body:has(.bh-salas) .bh-chat-win{right:auto;left:24px}}
-/* no lobby o balão do chat fica à direita (dono, 21 Dez 2026) */
-/* na sala os dois cantos de baixo têm botões: o balão do chat vai para o alto, ao lado do X */
-@media (min-width:1181px){
-  body:has(.bh-sala) .bh-chat-bubble{left:auto;bottom:auto;top:clamp(12px,2.2vh,22px);right:calc(clamp(20px,2.4vw,40px) + clamp(48px,7vh,76px) + 14px);width:clamp(48px,7vh,62px);height:clamp(48px,7vh,62px)}
-  body:has(.bh-sala) .bh-chat-win{left:auto;bottom:auto;top:calc(clamp(12px,2.2vh,22px) + clamp(48px,7vh,76px) + 10px);right:calc(clamp(20px,2.4vw,40px) + 14px)}
-}
+/* o balão do chat do site fica no canto de sempre, embaixo à direita (dono, 31 Dez 2026): o botão grande abre espaço para ele */
+@media (min-width:1101px){body:has(.bh-salas) .bh-chat-bubble{right:40px;bottom:calc(28px + (clamp(78px,10vh,110px) - 62px)/2)}.bh-salas-aside>.bh-salas-criar{margin-right:78px}}
+@media (min-width:1181px){body:has(.bh-sala) .bh-chat-bubble{right:clamp(20px,2.4vw,40px);bottom:calc(clamp(12px,2.2vh,26px) + (clamp(80px,10.5vh,110px) - 62px)/2)}.bh-sala-acao{margin-right:78px}}
 .bh-lob-frs{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:340px;overflow:auto}
 .bh-lob-fr{display:flex;align-items:center;gap:12px;padding:8px 10px;background:#1a150e;border:1px solid rgba(255,255,255,.08)}
 .bh-lob-fr[hidden]{display:none}
@@ -340,8 +335,8 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-salas-top{display:flex;align-items:center;gap:18px;margin-bottom:22px}
 .bh-salas-top h1{margin:0;font-family:var(--cd);font-weight:900;font-style:italic;font-size:2.6rem;line-height:1;text-transform:uppercase}
 .bh-salas-top>span{color:#a49c8b;font-size:1.05rem}
-.bh a.bh-salas-x{margin-left:auto;display:grid;place-items:center;width:76px;height:76px;background:#ecebe6;color:#111;font-size:2.4rem;font-weight:300;text-decoration:none;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
-.bh a.bh-salas-x:hover{background:var(--y)}
+.bh a.bh-salas-x,.bh button.bh-salas-x{margin-left:auto;padding:0;border:0;cursor:pointer;display:grid;place-items:center;width:76px;height:76px;background:#ecebe6;color:#111;font-size:2.4rem;font-weight:300;text-decoration:none;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+.bh a.bh-salas-x:hover,.bh button.bh-salas-x:hover{background:var(--y)}
 .bh-salas-grid>*{min-width:0}
 .bh-salas-grid{flex:1;display:grid;grid-template-columns:clamp(200px,20vw,340px) minmax(0,1fr) clamp(280px,28vw,520px);gap:clamp(14px,1.6vw,26px);align-items:start}
 .bh-salas-side{display:grid;gap:8px}
@@ -408,7 +403,7 @@ body:has(.bh-salas,.bh-sala){background:#050505}
   .bh-salas{padding-bottom:96px}
   .bh-salas-top h1{font-size:1.8rem}
   .bh-salas-top>span{display:none}
-  .bh a.bh-salas-x{width:52px;height:52px;font-size:1.8rem}
+  .bh a.bh-salas-x,.bh button.bh-salas-x{width:52px;height:52px;font-size:1.8rem}
   .bh-salas-empty{padding:40px 0}
   .bh-salas-row{grid-template-columns:auto 1fr auto;gap:10px}
   .bh-salas-t{grid-column:2;grid-row:2;flex-direction:row;gap:12px}
@@ -452,15 +447,10 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-cs-opt input:focus-visible+span{outline:2px solid #fff;outline-offset:-2px}
 .bh-cs-opt.is-off{opacity:.3}.bh-cs-opt.is-off input{cursor:not-allowed}
 /* Battle Royale mostra a quantidade; Clash mostra as rodadas e o Dinheiro 99.999 */
-.bh-cs:has(input[name=modo_jogo][value=br]:checked) .is-clash,.bh-cs:has(input[name=modo_jogo][value=clash]:checked) .is-br{display:none}
 .bh .bh-cs-resumo{margin:0;padding:16px 18px;background:#161616;font-weight:700;font-size:1.02rem;color:#eee}
-.bh .bh-cs-fixo{margin:0;padding:12px 14px;background:#161616;font-family:var(--cd);font-weight:800;font-style:italic;font-size:1.25rem;text-transform:uppercase}
-.bh-cs-fixo small{font-family:system-ui,sans-serif;font-style:normal;font-weight:600;font-size:.78rem;text-transform:none;color:#9a9a9a}
 .bh-salas-criar.a-btn{gap:1px}
 .bh-salas-criar.a-btn small{letter-spacing:.02em;text-transform:none;font-weight:800;font-size:.88rem}
 .bh-salas-criar:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
-.bh .bh-cs-cancel{margin:14px 0 0;text-align:center}
-.bh-cs-cancel button{border:0;background:none;color:#fb7185;font-family:var(--cd);font-weight:800;font-size:1.1rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:underline;cursor:pointer}
 .bh-cs-pay{display:grid;gap:10px}
 .bh-cs-pay form{margin:0;display:grid}
 .bh-cs-pay .bh-salas-criar.is-in{flex-direction:column;gap:2px}
@@ -538,7 +528,7 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-sala-time form{margin:0;display:grid}
 .bh-sala-free{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:62px;padding:0 14px;border:1px solid rgba(255,255,255,.22);background:#0a0a0a;color:#a3a3a3;text-align:left;font:inherit;cursor:pointer}
 .bh-sala-free span{font-family:var(--cd);font-weight:800;font-size:1.3rem}
-.bh-sala-free small{font-weight:700;font-size:.78rem;color:var(--y);opacity:0;transition:opacity .15s}
+.bh-sala-free small{font-weight:700;font-size:.78rem;color:var(--y);opacity:.85;transition:opacity .15s}
 .bh-sala-free:hover{border-color:var(--tc);color:#fff}
 .bh-sala-free:hover small,.bh-sala-free:focus-visible small{opacity:1}
 .bh-sala-free.is-static{cursor:default}
@@ -607,20 +597,6 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-cs .bh-salas-criar.is-in{min-height:clamp(52px,8vh,84px)}
 .bh-cs .bh-salas-criar.is-in b{font-size:clamp(1.7rem,4.2vh,2.4rem)}
 .bh-cs-pass button{width:36px;height:36px}
-@media (min-width:900px){
-  .bh-cs.is-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(14px,1.8vw,24px);align-items:start;
-    grid-template-areas:"nome senha" "modo equipe" "qtd ops" "valor resumo" "btn btn"}
-  .bh-cs.is-grid.is-edit{grid-template-areas:"nome senha" "fixo fixo" "qtd ops" "valor valor" "btn btn"}
-  .bh-cs.is-grid .a-nome{grid-area:nome}.bh-cs.is-grid .a-senha{grid-area:senha}.bh-cs.is-grid .a-modo{grid-area:modo}
-  .bh-cs.is-grid .a-equipe{grid-area:equipe}.bh-cs.is-grid .a-qtd{grid-area:qtd}.bh-cs.is-grid .a-ops{grid-area:ops}
-  .bh-cs.is-grid .a-valor{grid-area:valor}.bh-cs.is-grid .a-resumo{grid-area:resumo;align-self:end;min-height:clamp(40px,5.4vh,54px);display:flex;align-items:center}
-  .bh-cs.is-grid .a-fixo{grid-area:fixo}.bh-cs.is-grid .a-btn{grid-area:btn}
-  .bh-cs.is-grid .bh-cs-seg.is-ops{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .bh-cs.is-grid .bh-cs-seg.n6{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media (max-width:899px){
-  .bh-cs.is-grid .bh-cs-seg.is-ops{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 /* Negar partida (dono, 29 Dez 2026) */
 .bh-negar{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}
 .bh-negar>summary{display:grid;place-items:center;list-style:none}
@@ -647,7 +623,7 @@ body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-salas-criar{min-height:clamp(78px,10vh,110px)}
 .bh-salas-criar b{font-size:clamp(2.2rem,5vh,3rem)}
 .bh-salas-top h1,.bh .bh-sala-top h1{font-size:clamp(1.8rem,4.2vh,2.6rem)}
-.bh a.bh-salas-x{width:clamp(48px,7vh,76px);height:clamp(48px,7vh,76px);font-size:clamp(1.6rem,3.6vh,2.4rem)}
+.bh a.bh-salas-x,.bh button.bh-salas-x{width:clamp(48px,7vh,76px);height:clamp(48px,7vh,76px);font-size:clamp(1.6rem,3.6vh,2.4rem)}
 @media (min-width:1181px){
   /* a sala cabe na altura da tela; com muitos times, só o meio rola */
   .bh-sala{height:100svh;min-height:560px;padding:clamp(12px,2.2vh,22px) clamp(20px,2.4vw,40px) clamp(12px,2.2vh,26px)}
@@ -735,12 +711,6 @@ html .bh .bh-wallet-seg button.is-on,html .bh .bh-wallet-go.is-dep,html .bh .bh-
 .bh-cs:has(input[name=por_time][value="1"]:checked) .is-time,
 .bh-cs:has(input[name=paga][value=cada]:checked) .is-cap,.bh-cs:has(input[name=paga][value=capitao]:checked) .is-cada{display:none}
 .bh-cs .a-premio .bh-cs-opt span,.bh-cs .a-paga .bh-cs-opt span{font-size:clamp(.88rem,1.75vh,1.1rem)}
-@media (min-width:900px){
-  .bh-cs.is-grid:not(.is-edit):has(input[name=por_time][value="2"]:checked),.bh-cs.is-grid:not(.is-edit):has(input[name=por_time][value="4"]:checked){grid-template-areas:"nome senha" "modo equipe" "qtd ops" "paga premio" "valor resumo" "btn btn"}
-  .bh-cs.is-grid .a-paga{grid-area:paga}.bh-cs.is-grid .a-premio{grid-area:premio}
-  .bh-cs.is-grid p.a-premio{align-self:end;min-height:clamp(44px,6vh,62px);display:flex;align-items:center}
-  .bh-cs.is-grid:has(input[name=por_time][value="1"]:checked) p.a-premio,.bh-cs.is-grid:has(input[name=paga][value=capitao]:checked) p.a-premio{display:none}
-}
 .bh-sala-free.is-gratis{border-color:#4ade80}
 .bh-sala-free.is-gratis small,.bh-sala-free.is-static small{opacity:1}
 .bh-sala-free.is-gratis small{color:#86efac}
@@ -783,9 +753,9 @@ html .bh .bh-wallet-seg button.is-on,html .bh .bh-wallet-go.is-dep,html .bh .bh-
 .bh-lob-som.is-mov.is-chama svg{stroke:#facc15}.bh-lob-som.is-mov.is-chama .on{display:inline}.bh-lob-som.is-mov.is-chama .off{display:none}.bh-lob-som.is-mov.is-chama>span{display:block}
 @media (min-width:861px) and (max-width:1240px){.bh-lob-som.is-mov.is-chama{display:grid;width:38px;padding:0}.bh-lob-som.is-mov.is-chama>span{display:none}}
 .bh-lob-som:hover{border-color:#facc15}.bh-lob-som:focus-visible{outline:2px solid #facc15;outline-offset:2px}
-.bh-sala-top .bh-lob-sons,.bh-salas-top .bh-lob-sons{display:flex;margin-left:auto}.bh .bh-lob-sons+a.bh-salas-x{flex:none;margin-left:0}
+.bh-sala-top .bh-lob-sons,.bh-salas-top .bh-lob-sons{display:flex;margin-left:auto}.bh .bh-lob-sons+.bh-salas-x,.bh .bh-lob-sons+.bh-sala-xf{flex:none;margin-left:0}
 @media (max-width:480px){.bh-salas-cod,.bh-salas-cod input{min-width:0}.bh .bh-salas-top{gap:10px}.bh .bh-salas-top h1{font-size:1.45rem}}
-@media (min-width:1181px){.bh-sala-top .bh-lob-sons{margin-right:calc(clamp(48px,7vh,62px) + 14px)}}
+
 .bh-lob-menu{min-width:min(312px,calc(100vw - 32px))}
 .bh .bh-lob-menu a,.bh-lob-menu button{white-space:nowrap}
 @media (max-width:860px){.bh-lob-top .bh-lob-sons{position:absolute;top:0;right:0}.bh-lob-som{width:42px;height:42px}.bh-lob-hint{font-size:.7rem}}
@@ -848,3 +818,202 @@ body .bh-chat-bubble-ico{width:56%;height:56%}
 .bh-cena-fora .bh-lob-card,:root[data-entrou] .bh-lob-stage .bh-lob-card{animation:none!important}
 :root[data-mov="off"] .bh-lob-bg>i{animation:none!important}
 @media (prefers-reduced-motion:reduce){:root:not([data-mov]) .bh-lob-bg>i{animation:none!important}}
+
+/* Código da equipe no celular (dono, 31 Dez 2026): a janela abria para fora da tela à esquerda, presa ao botão. Agora ela se
+   prende ao topo do lobby e ocupa a largura dele; código numa linha e os dois botões grandes embaixo. */
+@media (max-width:860px){
+  .bh-lob-team{position:static}
+  .bh-lob-pop{left:auto;right:0;width:min(100%,420px);grid-template-columns:minmax(0,1fr);padding:18px 16px;gap:12px}
+  .bh-lob-pop small{font-size:.86rem;letter-spacing:.06em}.bh-lob-pop p{font-size:.95rem;line-height:1.45}
+  .bh-lob-code-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bh-lob-code-row code{grid-column:1/-1;padding:12px;text-align:center;font-size:1.7rem}
+  .bh-lob-code-row button,.bh-lob-code-in button{min-height:46px;font-size:1rem}
+  .bh-lob-code-in{gap:8px}.bh-lob-code-in button{padding:0 20px;background:var(--y);border-color:var(--y);color:#1a1405}
+  .bh-lob-code-in input{min-height:46px;font-size:1rem}
+  .bh-lob-box.is-dd>:not(summary){max-width:calc(100vw - 24px)}
+  /* topo: o código escondido fica curto numa linha só, e em telas de 320 px a palavra Carteira dá lugar ao botão Sacar */
+  .bh-lob-team>summary code{display:block;max-width:4.6em;overflow:hidden;white-space:nowrap}
+}
+@media (max-width:372px){.bh-lob-team>summary code{max-width:3.1em}.bh-lob-team>summary{padding-inline:8px}}
+@media (max-width:345px){.bh-lob-wallet-t{font-size:0}.bh-lob-wallet-t b{font-size:.8rem}}
+
+/* ================== Pagar para outro jogador e código da equipe (dono, 31 Dez 2026) ================== */
+.bh-lob-code-row code{white-space:nowrap}
+form.bh-lob-code-row button[aria-busy]{opacity:.7}
+.bh-lob-menu button.is-comb{align-items:center;margin-top:6px;padding:13px 12px;border-top:1px solid rgba(250,204,21,.35);background:linear-gradient(100deg,rgba(250,204,21,.2),rgba(250,204,21,.04));color:var(--y)}
+.bh-lob-menu button.is-comb span{display:grid;gap:3px}.bh-lob-menu button.is-comb small{color:#cfc6b8}
+.bh-lob-trato{display:flex;justify-content:center;flex-wrap:wrap;gap:0 10px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.18);font-size:.78rem;font-weight:700;line-height:1.3}
+.bh-lob-card.is-me .bh-lob-trato{border-color:rgba(26,19,0,.25)}
+.bh-lob-trato i{font-style:normal;white-space:nowrap}.bh-lob-nick .bh-lob-trato b{display:inline;font-family:inherit;font-style:normal;font-size:inherit;text-transform:none}
+/* barras de rolagem das janelas do lobby no tom da tela */
+.bh-lob-dlg,.bh-lob-frs{scrollbar-width:thin;scrollbar-color:#6b5a1c transparent}
+.bh-lob-frs{overscroll-behavior:contain;padding-right:4px}
+
+.bh-lob-dlg.is-comb{width:min(640px,calc(100vw - 24px));max-height:min(94vh,820px);padding:26px 28px 24px;background:linear-gradient(165deg,#1b150a,#0e0b07 60%)}
+.is-comb{--a:#facc15;--b:#fb923c;--c:#38bdf8;--d:#c084fc}
+.is-comb .is-a{--c1:var(--a)}.is-comb .is-b{--c1:var(--b)}.is-comb .is-c{--c1:var(--c)}.is-comb .is-d{--c1:var(--d)}
+.bh .bh-lob-dlg.is-comb h2{font-size:clamp(2rem,6vw,2.7rem)}.bh-lob-dlg.is-comb h2 em{display:inline-block;padding:.02em .42em .1em .36em;background:var(--y);color:#1a1300;font-style:inherit;clip-path:polygon(.2em 0,100% 0,calc(100% - .2em) 100%,0 100%)}
+.bh-comb-tot{display:flex;justify-content:space-between;gap:12px;margin:16px 0 14px;color:#d8cfbf;font-size:1rem}.bh-comb-tot b{color:#fff;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.5rem}.bh-comb-tot span+span b{color:#4ade80}
+.bh-comb-tabs{display:grid;grid-template-columns:1fr 1fr}
+.bh-comb-tabs button{min-height:52px;padding:4px 20px 6px;border:0;background:#2a2212;color:#d8cfbf;font-family:var(--cd);font-weight:900;font-style:italic;font-size:clamp(1.05rem,3.6vw,1.4rem);line-height:1;text-transform:uppercase;cursor:pointer;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.bh-comb-tabs button+button{margin-left:-6px}.bh-comb-tabs button:hover{background:#3a2f18}.bh-comb-tabs [aria-selected=true],.bh-comb-tabs [aria-selected=true]:hover{background:var(--y);color:#1a1300}
+.bh-comb-rap{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 14px}
+.bh-comb-rap button{min-height:42px;padding:0 16px;border:1px solid rgba(255,255,255,.22);background:none;color:#fff;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}.bh-comb-rap button:hover{border-color:var(--y)}
+.bh-comb-rap [aria-pressed=true]{border-color:var(--y);background:rgba(250,204,21,.16);color:var(--y)}
+.bh-comb-barra{display:flex;gap:3px;height:34px}.bh-comb-barra i{flex:1 1 0;min-width:0;display:grid;place-items:center;overflow:hidden;background:var(--c1);color:#140d02;font-style:normal;font-weight:800;font-size:.95rem;white-space:nowrap;transition:flex-grow .25s cubic-bezier(.2,.8,.2,1)}
+.bh-comb-ls{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.bh-comb-l{display:grid;grid-template-columns:minmax(0,1fr) 44px 5.6rem 44px;align-items:center;gap:4px 6px;padding:10px 12px 8px;background:#1f190e}
+.bh-comb-q{display:flex;align-items:center;gap:10px;min-width:0}.bh-comb-q>:first-child{flex:none;width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px var(--c1)}.bh-comb-q b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.02rem}
+.bh-comb-l>button{width:44px;height:44px;border:0;background:#33290f;color:#fff;font-size:1.5rem;font-weight:700;line-height:1;cursor:pointer}.bh-comb-l>button:hover:not(:disabled){background:var(--c1);color:#140d02}.bh-comb-l>button:disabled{opacity:.3;cursor:default}
+.bh-comb-l output{text-align:center;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.6rem;line-height:1;color:var(--c1)}
+.bh-comb-l input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;background:none;cursor:pointer;-webkit-appearance:none;appearance:none}
+.bh-comb-l input[type=range]::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--c1) var(--p,50%),#3b3320 var(--p,50%))}
+.bh-comb-l input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:28px;margin-top:-10px;border:0;background:#fff;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
+.bh-comb-l input[type=range]::-moz-range-track{height:8px;background:#3b3320}.bh-comb-l input[type=range]::-moz-range-progress{height:8px;background:var(--c1)}.bh-comb-l input[type=range]::-moz-range-thumb{width:18px;height:28px;border:0;border-radius:0;background:#fff}
+.bh-comb-fim{list-style:none;margin:16px 0 0;padding:12px 0 0;border-top:1px solid rgba(250,204,21,.3);display:grid;gap:7px}
+.bh-comb-fim li{display:grid;grid-template-columns:minmax(0,1fr) 8.6rem 10rem;gap:8px;color:#d8cfbf;font-size:1rem}.bh-comb-fim b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c1)}.bh-comb-fim i{font-style:normal;font-weight:800;color:#fff}.bh-comb-fim span:last-child i{color:#4ade80}.bh-comb-fim .is-zero span:last-child i{color:#fda4af}
+.bh-comb-acoes{display:flex;gap:10px;margin-top:18px}
+.bh-comb-ok{flex:1;min-height:56px;padding:0 24px 4px;border:0;background:var(--y);color:#1a1300;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.7rem;line-height:1;text-transform:uppercase;cursor:pointer;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}.bh-comb-ok:hover{filter:brightness(1.1)}
+.bh-comb-volta{min-height:56px;padding:0 18px;border:1px solid rgba(255,255,255,.28);background:none;color:#fff;font:inherit;font-weight:700;cursor:pointer}.bh-comb-volta:hover{border-color:#fff}
+.bh .bh-lob-dlg .bh-comb-nota{margin:12px 0 0;text-align:center;color:#bdb29c;font-size:.95rem}
+.bh-comb-vazio{display:grid;gap:14px;padding:22px;background:#1f190e;text-align:center}.bh-comb-vazio b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.7rem;text-transform:uppercase}
+.is-comb :focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* computador: cada jogador em uma linha só, para o Squad caber sem rolar */
+@media (min-width:561px){
+  .bh-comb-l{grid-template-columns:minmax(0,8.6rem) minmax(0,1fr) 40px 5.4rem 40px;gap:0 10px;padding:6px 10px}
+  .bh-comb-l input[type=range]{grid-column:2;grid-row:1}.bh-comb-l>button{width:40px;height:40px}
+}
+@media (min-width:561px) and (max-height:760px){
+  .bh-lob-dlg.is-comb{max-height:96vh;padding:16px 24px 14px}.bh .bh-lob-dlg.is-comb h2{font-size:2.1rem}
+  .bh-comb-tot{margin:8px 0}.bh-comb-tabs button{min-height:44px}.bh-comb-rap{margin:10px 0 8px}.bh-comb-rap button{min-height:36px}.bh-comb-barra{height:26px}
+  .bh-comb-ls{margin-top:8px;gap:5px}.bh-comb-l{padding-block:3px}.bh-comb-fim{margin-top:10px;padding-top:8px;gap:3px}.bh-comb-acoes{margin-top:10px}.bh-comb-ok,.bh-comb-volta{min-height:48px}.bh .bh-lob-dlg .bh-comb-nota{margin-top:7px}
+}
+.bh-sala-trato{display:block;margin-top:2px;color:#fde68a;font-family:Archivo,system-ui,sans-serif;font-weight:600;font-size:.92rem;letter-spacing:0;white-space:normal}
+@media (max-width:380px){.is-comb .bh-comb-l{grid-template-columns:minmax(0,1fr) 38px 3.7rem 38px;gap:4px}.bh-comb-l>button{width:38px}.bh-comb-q{gap:7px}.bh-comb-q>:first-child{width:26px;height:26px}.bh .bh-lob-dlg.is-comb h2{font-size:1.75rem}.bh-comb-tot{flex-wrap:wrap;gap:0 12px}}
+@media (max-width:560px){
+  .bh-lob-dlg.is-comb{padding:18px 14px 14px;max-height:96vh}
+  .bh-comb-rap{margin:10px 0 8px;gap:6px}.bh-comb-rap button{min-height:40px;padding:0 11px;font-size:.9rem}.bh-comb-barra{height:28px}.bh-comb-fim{margin-top:10px;gap:4px}.bh-comb-acoes{margin-top:12px}
+  .bh-comb-tabs button{padding-inline:12px}.bh-comb-tot{margin:12px 0 10px;font-size:.92rem}.bh-comb-tot b{font-size:1.25rem}
+  .bh-comb-l{grid-template-columns:minmax(0,1fr) 44px 4.6rem 44px;padding:8px 8px 6px}.bh-comb-l output{font-size:1.35rem}
+  .bh-comb-fim li{grid-template-columns:minmax(0,1fr) auto auto;gap:10px;font-size:.92rem}
+}
+
+/* ================== Criar sala: só Clash, em ordem (dono, 31 Dez 2026) ================== */
+.bh-lob-dlg.is-sala:has(.is-grid){width:min(980px,calc(100vw - 24px))}
+.bh-cs.is-grid{gap:clamp(10px,1.9vh,18px)}
+.bh-cs-opt span small{display:block;margin-top:1px;font-family:Archivo,system-ui,sans-serif;font-weight:600;font-size:.8rem;letter-spacing:0;text-transform:none;opacity:.8}
+.bh-cs-opt span:has(small){align-content:center;line-height:1.05}
+.bh-cs-vals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(92px,1.5fr);gap:6px}
+.bh-cs-vals button{min-height:clamp(40px,5.6vh,54px);padding:0;border:0;background:#0a0a0a;color:#c9c9c9;font-family:var(--cd);font-weight:800;font-size:1.15rem;cursor:pointer}
+.bh-cs-vals button:hover{color:#fff;background:#1b1b1b}.bh-cs-vals [aria-pressed=true],.bh-cs-vals [aria-pressed=true]:hover{background:var(--y);color:#111}
+.bh-cs-vals label{display:flex;align-items:center;gap:6px;padding-left:12px;background:#080808;border:1px solid rgba(255,255,255,.2)}.bh-cs-vals label:focus-within{border-color:var(--y)}
+.bh-cs-vals label span{color:#9a9a9a;font-weight:700}.bh-cs-vals input{width:100%;min-width:0;height:100%;border:0;background:none;color:#fff;font-family:var(--cd);font-weight:800;font-size:1.25rem}.bh-cs-vals input:focus{outline:0}
+.bh-cs-vals button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.bh-cs-seg.n13{grid-template-columns:repeat(13,minmax(0,1fr))}
+.bh-cs-seg.is-ops{gap:6px;padding:0;background:none}
+.bh-cs-opt.is-liga span{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px;background:#0a0a0a;text-align:left}
+.bh-cs-opt.is-liga span:after{content:"";flex:none;width:38px;height:20px;background:radial-gradient(circle at 10px 50%,#8a8a8a 0 7px,transparent 7.5px) #262626;border-radius:10px}
+.bh-cs-opt.is-liga input:checked+span{background:#1f1a08;color:#fff}.bh-cs-opt.is-liga input:checked+span:after{background:radial-gradient(circle at 28px 50%,#111 0 7px,transparent 7.5px) var(--y)}
+.bh-cs-fecho{display:grid;gap:10px;margin-top:2px}
+.bh-cs-premio{display:grid;align-content:center;padding:10px 18px;background:#14532d;background:linear-gradient(100deg,#0f3d22,#14532d)}
+.bh-cs-premio small{font-family:var(--cd);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#a7f3c0;font-size:.95rem}
+.bh-cs-premio b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:clamp(1.9rem,4.4vh,2.5rem);line-height:1;color:#fff}.bh-cs-premio span{color:#d1fae5;font-size:.95rem}
+.bh-cs .bh-salas-criar.is-in{margin:0;min-height:clamp(64px,9vh,92px)}
+@media (min-width:900px){
+  .bh-cs.is-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(18px,2vw,28px);grid-template-areas:"nome equipe" "senha valor" "rod rod" "ops ops" "paga premio" "fecho fecho"}
+  .is-grid .a-nome{grid-area:nome}.is-grid .a-senha{grid-area:senha}.is-grid .a-equipe{grid-area:equipe}.is-grid .a-valor{grid-area:valor}.is-grid .a-rod{grid-area:rod}.is-grid .a-ops{grid-area:ops}.is-grid .a-paga{grid-area:paga}.is-grid .a-premio{grid-area:premio}
+  .is-grid p.a-premio{align-self:end;min-height:clamp(44px,6vh,62px);display:flex;align-items:center}
+  .bh-cs-seg.is-ops{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .bh-cs-fecho{grid-area:fecho;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+}
+@media (max-width:899px){.bh-cs-seg.is-ops{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-cs-seg.n13{grid-template-columns:repeat(7,minmax(0,1fr))}.bh-cs-opt.is-liga span{padding-inline:10px}}
+@media (max-width:480px){.bh-cs-vals{grid-template-columns:repeat(5,minmax(0,1fr))}.bh-cs-vals label{grid-column:1/-1;min-height:42px}.bh-cs-seg.is-ops{grid-template-columns:minmax(0,1fr)}.bh-cs-fecho{grid-template-columns:minmax(0,1fr)}}
+.bh-cs:has(input[name=por_time][value="1"]:checked) p.a-premio,.bh-cs:has(input[name=paga][value=capitao]:checked) p.a-premio{display:none}
+
+/* ---------- lista de salas: as configurações já aparecem ---------- */
+.bh-salas-fmt{min-width:86px;text-transform:uppercase}
+.bh-salas-cfg{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.bh .bh-salas-cfg em{padding:3px 9px;background:#26221b;color:#eee4cf;font-style:normal;font-weight:600;font-size:.84rem}
+.bh-salas-t{font-size:.92rem}.bh-salas-t b{font-family:var(--cd);font-weight:800;font-size:1.15rem}.bh-salas-t .is-premio b{color:#4ade80}
+
+/* ================== A sala (dono, 31 Dez 2026): prêmio, capitão, quem paga, revanche, configurações e chat ================== */
+.bh-sala-meio{display:flex;flex-direction:column;gap:clamp(10px,1.5vh,16px);min-width:0}
+.bh-sala-mais{flex:none;width:22px;height:22px;background:radial-gradient(circle,currentColor 0 2px,transparent 2.5px) 0 0/33.4% 100%;color:#b5b5b5}
+.bh em.bh-sala-tag.is-cap{background:#3a2f0a;color:var(--y)}
+.bh-sala-free.is-entra small{opacity:1}
+.bh-sala-chama{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.bh-sala-chama .bh-sala-invite{min-height:clamp(46px,6vh,58px);padding:0 8px;font-size:clamp(1rem,1.15vw,1.2rem);line-height:1}.bh-sala-invite.is-copia{background:#242424;color:#fff}.bh-sala-invite.is-copia:hover{background:#333}
+.bh-sala-invite:not(.is-copia){background:var(--y)}
+.bh-sala-premio{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:2px 12px;padding:clamp(12px,1.8vh,18px);background:linear-gradient(135deg,#0f3d22,#0c1f14 75%);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.bh-sala-premio small{display:block;font-family:var(--cd);font-weight:700;font-size:1rem;letter-spacing:.1em;text-transform:uppercase;color:#a7d9b8}
+.bh-sala-premio b{display:block;font-family:var(--cd);font-weight:900;font-style:italic;font-size:clamp(1.5rem,3.4vh,2rem);line-height:1.1;white-space:nowrap}
+.bh-sala-premio>div:first-child b{font-size:clamp(2rem,4.8vh,2.9rem);line-height:.98;color:#4ade80}.bh-sala-premio>div+div{align-self:end}
+.bh-sala-premio progress{grid-column:1/-1;width:100%;height:8px;margin-top:8px;border:0;background:#08130c;appearance:none;-webkit-appearance:none}
+.bh-sala-premio progress::-webkit-progress-bar{background:#08130c}.bh-sala-premio progress::-webkit-progress-value{background:#4ade80}.bh-sala-premio progress::-moz-progress-bar{background:#4ade80}
+.bh .bh-sala-premio p{grid-column:1/-1;margin:2px 0 0;color:#d6e9dc;font-size:.95rem}
+/* chat */
+.bh-sala-chat{flex:1;min-height:190px;display:flex;flex-direction:column;background:#111;padding:12px 14px 14px}
+.bh .bh-sala-chat h2{margin:0 0 6px;font-family:var(--cd);font-weight:900;font-size:1.3rem;text-transform:uppercase}
+.bh-sala-chat ol{flex:1;min-height:0;margin:0 0 10px;padding:0;list-style:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6b5a1c transparent;font-size:.95rem;line-height:1.4}
+.bh-sala-chat li{position:relative;padding:3px 0;overflow-wrap:anywhere}.bh-sala-chat li b{margin-right:6px;color:#9cc2ff}.bh-sala-chat li.is-t2 b{color:#ff9d9d}.bh-sala-chat li.is-meu b{color:var(--y)}.bh-sala-chat li.is-t0 b{color:#c9c9c9}
+.bh-sala-chat li em{margin-right:6px;padding:0 6px;background:#3a2f0a;color:var(--y);font-style:normal;font-weight:700;font-size:.8rem}
+.bh-sala-chat li.bh-sc-nota{color:#a8a8a8}
+.bh-sc-den{position:absolute;right:0;top:2px;padding:1px 8px;border:0;background:#2a2a2a;color:#ffc4c4;font:inherit;font-size:.82rem;cursor:pointer;opacity:0}.bh-sala-chat li:hover .bh-sc-den,.bh-sc-den:focus-visible,.bh-sc-den.is-certeza,.bh-sc-den:disabled{opacity:1}
+.bh-sala-chat form{display:flex;gap:6px;margin:0}.bh-sala-chat form[hidden]{display:none}
+.bh-sala-chat input[name=texto]{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid rgba(255,255,255,.2);background:#080808;color:#fff;font:inherit;font-size:1rem}.bh-sala-chat input[name=texto]:focus{outline:0;border-color:var(--y)}
+.bh-sala-chat form button{height:44px;padding:0 13px;border:0;background:var(--y);color:#111;font-family:var(--cd);font-weight:800;font-size:1.1rem;text-transform:uppercase;cursor:pointer}.bh-sala-chat form .bh-sc-para{min-width:66px;background:#242424;color:#fff}.bh-sala-chat form .bh-sc-para.is-time{background:#3a2f0a;color:var(--y)}
+/* painéis do meio */
+.bh-sala-painel{padding:clamp(14px,2vh,20px);background:linear-gradient(165deg,#1b1608,#100e08 70%);border-left:4px solid var(--y)}
+.bh-sala-painel>header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.bh .bh-sala-painel h2{margin:0;font-family:var(--cd);font-weight:900;font-style:italic;font-size:clamp(1.6rem,3.4vh,2.1rem);line-height:1;text-transform:uppercase}
+.bh-sala-painel h2 em{display:inline-block;padding:.02em .4em .08em .34em;background:var(--y);color:#1a1300;font-style:inherit;clip-path:polygon(.2em 0,100% 0,calc(100% - .2em) 100%,0 100%)}
+.bh-sala-relogio{font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.9rem;color:var(--y);font-variant-numeric:tabular-nums}
+.bh .bh-sala-painel p{max-width:none;margin:0;color:#d8d2c4;font-size:1rem}.bh-sala-painel p b{color:#fff}
+.bh-sala-painel form{margin:0}.bh-sala-painel .bh-pv-av{flex:none;width:36px;height:36px;border-radius:0}
+.bh-sala-painel ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.bh-voto-ls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}.bh-voto-ls form{display:grid}
+.bh-voto{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;padding:10px 12px;border:2px solid transparent;background:#221d10;color:#fff;text-align:left;font:inherit;cursor:pointer}
+.bh-voto .bh-pv-av{grid-row:1/3;width:42px;height:42px}.bh-voto b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--cd);font-weight:800;font-size:1.25rem}.bh-voto small{color:var(--y);font-weight:700;font-size:.92rem}
+.bh-voto i{grid-column:1/-1;margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#cfc8b8;font-style:normal;font-size:.9rem}
+.bh-voto:hover{background:#332b14}.bh-voto.is-meu{border-color:var(--y)}
+.is-prop li{display:grid;grid-template-columns:36px minmax(0,1fr) 7.6rem 8.6rem 5.4rem;gap:10px;align-items:center;padding:6px 10px;background:#1d190f;color:#cfc8b8}.is-prop li.is-me{background:#2a2410}.is-prop li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.is-prop li i{font-style:normal;font-weight:800;color:#fff}.is-prop li i.is-ok,.is-prop li em.is-ok{color:#4ade80}.is-prop li em{font-style:normal;text-align:right;font-size:.92rem}
+.bh-prop-acoes{display:flex;gap:10px;margin-top:12px}.bh-prop-acoes form:first-child{flex:1;display:grid}
+.bh-sala-painel .bh-comb-ok,.bh-sala-painel .bh-comb-volta{min-height:50px}
+.bh-sala-painel.is-cap{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}.is-cap .bh-comb-ok{flex:none;font-size:1.35rem}
+.bh-sala-painel .bh-rev-ls{grid-template-columns:repeat(4,minmax(0,1fr))}.bh-sala-painel .bh-rev-ls.n-3{grid-template-columns:repeat(3,minmax(0,1fr))}.bh-sala-painel .bh-rev-ls.n-1{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bh-rev-ls li{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#1a1710;color:#a9a294}.bh-rev-ls li b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bh-rev-ls li em{font-style:normal;font-size:.9rem}.bh-rev-ls li.is-on{background:#12301d;color:#fff}.bh-rev-ls li.is-on em{color:#4ade80}
+.bh-rev-f{display:flex;gap:10px}
+.bh-rev-btn{flex:1;width:100%;display:grid;justify-items:center;gap:2px;padding:12px 24px 14px;border:0;background:var(--y);color:#1a1300;font:inherit;cursor:pointer;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%)}
+.bh-rev-btn b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:2.1rem;line-height:1;text-transform:uppercase}.bh-rev-btn small{text-align:center;font-weight:700;font-size:.95rem}.bh-rev-btn:hover{filter:brightness(1.08)}.bh-rev-btn.is-wait{background:#2b2616;color:#fff;cursor:default;filter:none}
+.bh-sala-painel :focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* configurações */
+.bh-sala-cfg{padding:clamp(14px,2vh,20px);background:#111}
+.bh .bh-sala-cfg h2{margin:0 0 12px;font-family:var(--cd);font-weight:900;font-size:1.3rem;text-transform:uppercase}
+.bh-sala-cfg dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 16px;margin:0}
+.bh-sala-cfg dt{color:#a3a3a3;font-size:.92rem}.bh-sala-cfg dd{margin:1px 0 0;font-weight:700;font-size:1.05rem;color:#fff}
+.bh-sala-cfg ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;margin:14px 0 0;padding:0}
+.bh-sala-cfg li{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:#1a1a1a;color:#a3a3a3;font-size:.95rem}.bh-sala-cfg li b{font-weight:700}.bh-sala-cfg li.is-on{background:#2a2410;color:#fff}.bh-sala-cfg li.is-on b{color:var(--y)}
+.bh-sala-xf{margin:0}
+.bh-sala-st.is-fecha{color:#d4d4d4}.bh-sala-st.is-fecha b{display:inline-block;min-width:2.9em;color:var(--y);font-variant-numeric:tabular-nums}
+.bh-cs-pay .bh-sala-act{display:block;width:100%}
+@media (min-width:1181px){.bh-sala-times{overflow:visible}.bh-sala-meio{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#333 transparent}.bh-sala-meio>*{flex:none}.bh-sala-left{overflow:hidden auto}}
+.bh-sala-acao>.bh-sala-play{width:100%}
+.bh-sala-tags{flex:none}
+@media (max-width:1560px){.bh-sala-tags{max-width:7.5rem}}
+@media (min-width:1181px) and (max-height:760px){.bh-sala-esp>p{display:none}.bh-sala-painel,.bh-sala-cfg{padding-block:12px}.bh-sala-painel>header{margin-bottom:8px}.bh-voto{padding-block:7px}.bh-voto i{margin-top:5px;padding-top:4px}}
+/* celular e tablet: o botão grande primeiro, depois prêmio, times, o que decidir, chat e o resto */
+@media (max-width:1180px){
+  .bh-sala-grid{grid-template-columns:minmax(0,1fr)}.bh-sala-left{display:contents}.bh-sala-right{order:-3}.bh-sala-premio{order:-2}.bh-sala-meio{order:-1}.bh-sala-chat{order:1;min-height:280px;max-height:420px}.bh-sala-card{order:2}.bh-sala-left>.bh-sala-note{order:-2}
+  .bh-sala-times{order:0}.bh-sala-acao{order:-1}.bh-sala-esp{display:none}.bh-sala-esp:has(form,li){display:flex}.bh-sala-esp>p{display:none}.bh .bh-sala-esp h2{font-size:1.3rem;margin-bottom:8px}.bh-sala-esp{padding:12px 14px}.bh-sala-watch{min-height:46px}
+}
+@media (max-width:760px){
+  .bh-sala-top{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px 8px}.bh .bh-sala-top h1{grid-area:1/1/2/4;max-width:none}.bh-sala-top>.bh-salas-x,.bh-sala-top>.bh-sala-xf{grid-area:1/4}.bh-sala-top>.bh-lob-sons{grid-area:2/3/3/5;justify-self:end;margin:0}.bh-sala-mode,.bh-sala-st{grid-row:2;align-self:center;padding:7px 9px;white-space:nowrap;font-size:.98rem;letter-spacing:.03em}
+  .bh-salas-side{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .bh-salas-row{grid-template-columns:auto minmax(0,1fr);gap:10px 12px;padding:12px}.bh-salas-fmt{min-width:70px;align-self:start}.bh-salas-t{grid-column:1/-1;grid-row:auto;justify-content:space-between;flex-wrap:wrap}.bh .bh-salas-go{grid-column:1/-1;text-align:center}
+}
+@media (max-width:620px){
+  .is-prop li{grid-template-columns:30px minmax(0,1fr) auto;gap:2px 8px}.is-prop li>.bh-pv-av{width:30px;height:30px;grid-row:1/3}.is-prop li span{grid-column:2/-1}.is-prop li span+span{grid-column:2/-1}.is-prop li em{grid-column:3;grid-row:1}
+  .bh-voto-ls,.bh-sala-painel .bh-rev-ls[class]{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-rev-ls li{padding:6px 8px;gap:7px}.bh-rev-ls li em{display:none}.bh-sala-painel .bh-rev-ls .bh-pv-av{width:28px;height:28px}
+  .is-cap .bh-comb-ok{width:100%}.bh-sala-cfg dl{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-sala-cfg ul{grid-template-columns:minmax(0,1fr)}
+  .bh-rev-btn b{font-size:1.7rem}.bh-rev-btn{padding-inline:18px}
+}

@@ -301,9 +301,9 @@
   background:linear-gradient(120deg,#7c3aed,#5b21b6 55%,#312e81);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 18px 40px -18px rgba(124,58,237,1);transition:transform .25s,box-shadow .25s}
 .bh-hx-page::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%) 0 0/250% 100%;animation:bh-lp-shine 3.6s linear infinite;pointer-events:none}
 .bh-hx-page:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 22px 46px -16px rgba(139,92,246,1)}
-.bh-hx-page>span:nth-child(2){display:grid;flex:1}
+.bh-hx-page>span:nth-child(2){display:grid;flex:1;min-width:0}
 .bh-hx-page b{font-size:1.05rem}
-.bh-hx-page small{font-size:.8rem;color:#e9d5ff}
+.bh-hx-page small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem;color:#e9d5ff}
 .bh-hx-page-ico{display:grid;place-items:center;flex:none;width:2.75rem;height:2.75rem;border-radius:14px;background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .bh-hx-page-go{transition:transform .2s}
 .bh-hx-page:hover .bh-hx-page-go{transform:translate(3px,-3px)}

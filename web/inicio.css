@@ -71,5 +71,11 @@
   .bh-car-fundo{top:20px;bottom:90px;-webkit-mask-image:linear-gradient(0deg,transparent,#000 35%,#000 70%,transparent);mask-image:linear-gradient(0deg,transparent,#000 35%,#000 70%,transparent)}
 }
 @media (min-width:821px) and (max-width:900px){.bh-car{min-height:calc(100svh - 61px)}}
+/* Celular: tela fixa, não rola nem estica ao puxar (dono, 30 Dez 2026: "ja tem tudo la"). Deitado ou baixinho demais, onde não
+   cabe tudo, continua rolando para nada ficar escondido. */
+@media (max-width:900px) and (min-height:540px){
+  html:has(.bh-car),html:has(.bh-car) body{height:100%;overflow:hidden;overscroll-behavior:none}
+  .bh-car{touch-action:pinch-zoom}.bh-car-pista{touch-action:none}
+}
 :root[data-mov="off"] .bh-car *,:root[data-mov="off"] .bh-car *:before,:root[data-mov="off"] .bh-car *:after{transition:none!important}
 @media (prefers-reduced-motion:reduce){:root:not([data-mov]) .bh-car *,:root:not([data-mov]) .bh-car *:before,:root:not([data-mov]) .bh-car *:after{transition:none!important}}

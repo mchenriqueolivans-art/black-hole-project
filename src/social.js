@@ -273,9 +273,10 @@ function messages(me,gameId,target,afterId=0){
     return out;
   });
 }
+// Controles de direção (U+202E...) saem do que é gravado (auditoria, 2026-12-06): o texto nunca aparece invertido.
+const limpaTexto=(body,max=MAX_BODY)=>semDirecao(String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,max)).trim();
 function send(me,gameId,target,body,now=Date.now()){
-  // Controles de direção (U+202E...) saem do que é gravado (auditoria, 2026-12-06): o texto nunca aparece invertido.
-  const text=semDirecao(String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY)).trim();
+  const text=limpaTexto(body);
   if(!text)fail("Escreva uma mensagem.");
   const resolved=resolveChannel(me,gameId,target);
   const {channel}=resolved;
@@ -360,7 +361,8 @@ function canSee(me,channel){
   const dm=/^dm:[a-z0-9-]+:(\d{16,22}):(\d{16,22})$/.exec(channel);
   if(dm)return dm[1]===String(me)||dm[2]===String(me);
   const g=/^guild:(\d+)$/.exec(channel);
-  return Boolean(g&&community.member(Number(g[1]),String(me)));
+  if(!g)return require("./chat-partida").canSee(me,channel);
+  return Boolean(community.member(Number(g[1]),String(me)));
 }
 function report(me,messageId,reason,now=Date.now()){
   const msg=store.row("SELECT id,channel,sender_id,body,kind FROM chat_messages WHERE id=?",Number(messageId));
@@ -378,6 +380,7 @@ function report(me,messageId,reason,now=Date.now()){
 // ---- moderação (Painel) ---------------------------------------------------------------
 function channelGame(channel){
   const dm=/^dm:([a-z0-9-]+):/.exec(channel);if(dm)return dm[1];
+  const pv=/^pv:(\d+)/.exec(channel);if(pv)return require("./partida-valendo").partida(Number(pv[1]))?.game_id||"el-rush";
   const g=/^guild:(\d+)$/.exec(channel);
   const row=g&&store.row("SELECT game_id FROM esports_guilds WHERE id=?",Number(g[1]));
   return row&&games.findGame(row.game_id)?row.game_id:"valorant";
@@ -385,7 +388,7 @@ function channelGame(channel){
 function openReports(limit=100){
   return store.all(`SELECT r.*,(SELECT COUNT(*) FROM chat_reports x WHERE x.reported_id=r.reported_id AND x.status<>'dismissed') AS total_against
     FROM chat_reports r WHERE r.status='open' ORDER BY r.id DESC LIMIT ?`,Math.max(1,Math.min(500,Number(limit)||100)))
-    .map(r=>{const g=channelGame(r.channel);return {...r,game:g,kindLabel:r.channel.startsWith("dm:")?"conversa privada":"canal da guilda",
+    .map(r=>{const g=channelGame(r.channel);return {...r,game:g,kindLabel:r.channel.startsWith("dm:")?"conversa privada":r.channel.startsWith("pv:")?"chat da partida":"canal da guilda",
       reporter:person(r.reporter_id,g),reported:person(r.reported_id,g),muted_until:mutedUntil(r.reported_id)};});
 }
 function countOpenReports(){return store.row("SELECT COUNT(*) n FROM chat_reports WHERE status='open'").n;}
@@ -534,4 +537,4 @@ module.exports={chatSquadInvite,touch,isOnline,person,displayName,isBlocked,bloc
   searchPlayers,requestFriend,answerFriend,removeFriend,friends,guildOf,guildRoster,myGuilds,messages,send,summary,ensureGlobal,
   dmChannel,guildChannel,ONLINE_MS,
   report,openReports,countOpenReports,decideReport,unmute,mutedUntil,inviteInfo,inviteToGuild,answerGuildInvite,purgeOld,
-  checkLinks,maskWords,_seenSize:()=>seen.size};
+  guardSender,limpaTexto,checkLinks,maskWords,_seenSize:()=>seen.size};

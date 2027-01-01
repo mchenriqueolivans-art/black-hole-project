@@ -7,7 +7,10 @@
   "use strict";
   var csrfMeta=document.querySelector('meta[name="bh-csrf"]');
   var pills=[].slice.call(document.querySelectorAll("[data-wallet-open]"));
-  if(!csrfMeta||!pills.length)return;
+  if(!csrfMeta)return;
+  // A Partida Valendo troca de tela sem recarregar: os botões de carteira são procurados de novo (31 Dez 2026).
+  var procura=function(){pills=[].slice.call(document.querySelectorAll("[data-wallet-open]"));return pills;};
+  document.addEventListener("bh:tela",function(){if(box&&!box.hidden)box.hidden=true;anchor=null;procura();});
   var csrf=csrfMeta.getAttribute("content");
   var HIDDEN="R$ •••••";
   var state={data:null,show:false,tab:"dep",amount:5000,note:"",noteKind:"",busy:false,confirm:null,pix:null,saq:novoSaque()};
@@ -429,6 +432,7 @@
     box.style.top=Math.max(12,Math.min(topo,window.innerHeight-box.offsetHeight-12))+"px";
   }
   function open(from){
+    if(!procura().length)return;
     anchor=from&&from.offsetParent?from:pills.filter(function(p){return p.offsetParent;})[0]||pills[0];
     if(!box){
       box=el("div","bh-wallet");box.id="bh-wallet";box.setAttribute("role","dialog");box.setAttribute("aria-label","Carteira");
@@ -449,7 +453,7 @@
     box.hidden=true;pills.forEach(function(p){p.setAttribute("aria-expanded","false");});
     if(anchor)anchor.focus({preventScroll:true});
   }
-  pills.forEach(function(p){p.addEventListener("click",function(e){e.preventDefault();if(box&&!box.hidden)close();else open(p);});});
+  document.addEventListener("click",function(e){var p=e.target.closest?e.target.closest("[data-wallet-open]"):null;if(!p)return;e.preventDefault();if(box&&!box.hidden)close();else open(p);});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!janela)close();});
   function dentro(t){return !!box&&(box.contains(t)||pills.some(function(p){return p.contains(t);}));}
   // Selecionar o texto do campo e soltar o mouse fora também virava um "clique fora": vale onde o toque começou.

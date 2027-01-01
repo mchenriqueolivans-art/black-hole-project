@@ -82,7 +82,7 @@
       handled[key(inv)]=1;yes.disabled=no.disabled=true;
       api("POST",(pv?"/api/convites-valendo/":"/api/convites/")+inv.id,{acao:action}).then(function(r){
         close();
-        if(action==="accept"&&r.url)location.href=r.url;
+        if(action==="accept"&&r.url){if(window.BHTela)window.BHTela(r.url);else location.href=r.url;}
         else if(action==="accept"&&r.room_id)location.href="/sala/"+r.room_id;
         else if(action==="block")toast("Jogador bloqueado.");
       }).catch(function(e){close();toast(e.message);});

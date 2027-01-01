@@ -32,10 +32,13 @@
   // Com GSAP, o Lenis anda no relógio dele (ligado mais abaixo); sem GSAP
   // (página sem [data-reveal]), o próprio Lenis roda o requestAnimationFrame.
   var lenis=null;
-  if(typeof window.Lenis==="function"){
-    lenis=api.lenis=new window.Lenis({lerp:.1,smoothWheel:true,syncTouch:false,autoRaf:!hasGsap});
+  // No toque (celular e tablet) quem rola é o próprio aparelho: o Lenis escuta touchmove sem "passive" e
+  // obriga o navegador a esperar o script a cada movimento do dedo (dono, 30 Dez 2026: "muito lagado no celular").
+  var toque=!!(window.matchMedia&&window.matchMedia("(hover:none) and (pointer:coarse)").matches);
+  if(typeof window.Lenis==="function"||toque){
+    if(!toque)lenis=api.lenis=new window.Lenis({lerp:.1,smoothWheel:true,syncTouch:false,autoRaf:!hasGsap,prevent:function(n){return n.nodeName==="DIALOG";}});
     // Janelas (dialog) têm rolagem própria: a rolagem suave da página não deve capturá-la.
-    document.querySelectorAll("dialog").forEach(function(d){d.setAttribute("data-lenis-prevent","");});
+    // Vale também para janela que nasce ou se refaz depois (31 Dez 2026: no lobby a lista de amigos perdia a marca e não rolava).
     // Âncoras internas (#jogos) usam o scroll suave em vez do salto do navegador.
     document.addEventListener("click",function(event){
       var link=event.target.closest&&event.target.closest('a[href^="#"]');
@@ -51,7 +54,8 @@
         box.scrollTo({top:target.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-12,behavior:"smooth"});
         return;
       }
-      lenis.scrollTo(target,{offset:-72});
+      if(lenis)lenis.scrollTo(target,{offset:-72});
+      else window.scrollTo({top:target.getBoundingClientRect().top+window.scrollY-72,behavior:"smooth"});
       target.setAttribute("tabindex","-1");
       target.focus({preventScroll:true});
     });

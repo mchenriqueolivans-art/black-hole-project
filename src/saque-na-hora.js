@@ -78,11 +78,12 @@ function avisos(w){
   for(const v of vitorias)porAdversario.set(v.x,(porAdversario.get(v.x)||new Set()).add(v.id));
   for(const [x,ps] of porAdversario)if(ps.size>=3){out.push({code:"mesmo-adversario",texto:`Ganhou ${ps.size} partidas valendo de ${nome(x)} em 7 dias`});break;}
   const novos=new Map();
-  // Capitão que pagou o time inteiro (27 Dez 2026): quem jogou de graça também recebeu do dinheiro dele.
+  // Capitão que pagou o time inteiro (27 Dez 2026) ou quem pagou por outro no combinado da fila (31 Dez 2026): quem jogou
+  // de graça também recebeu do dinheiro dele.
   const patrocinado=store.all(`SELECT c.discord_id x,c.pago_cents FROM pv_partidas p
     JOIN pv_jogadores me ON me.partida_id=p.id AND me.discord_id=? AND me.lado=p.vencedor AND me.saiu_em IS NULL
-    JOIN pv_jogadores c ON c.partida_id=p.id AND c.lado=p.vencedor AND c.capitao=1 AND c.discord_id!=me.discord_id AND c.pago_em IS NOT NULL AND c.devolvido_em IS NULL
-    WHERE p.status='finalizada' AND p.paga='capitao' AND p.finalizada_em>datetime('now','-7 days')`,id);
+    JOIN pv_jogadores c ON c.partida_id=p.id AND c.lado=p.vencedor AND ((c.capitao=1 AND p.paga='capitao') OR c.deve_cents>p.valor_cents) AND c.discord_id!=me.discord_id AND c.pago_em IS NOT NULL AND c.devolvido_em IS NULL
+    WHERE p.status='finalizada' AND p.finalizada_em>datetime('now','-7 days')`,id);
   for(const v of [...vitorias,...patrocinado])if(Number(v.pago_cents)>0&&store.row("SELECT 1 x FROM user_accounts WHERE discord_id=? AND created_at>datetime('now','-7 days')",v.x))
     novos.set(v.x,(novos.get(v.x)||0)+Number(v.pago_cents||0));
   for(const d of store.all(`SELECT d.from_id x,d.amount_cents v FROM wallet_donations d JOIN user_accounts u ON u.discord_id=d.from_id

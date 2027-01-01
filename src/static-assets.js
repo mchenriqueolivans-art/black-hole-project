@@ -48,6 +48,8 @@ const PUBLIC_FILES=Object.freeze({
   "look.css":CSS,
   "game-choose.css":CSS,
   "images/hermes-logo-96.webp":"image/webp",
+  "images/launcher-logo.webp":"image/webp",
+  "images/textura-nebulosa-azulado.webp":"image/webp",
   "images/campeonato-trofeu-anim.webp":"image/webp", // troféu girando do PAINEL (dono, 18 Dez 2026; 160 px, 60 quadros)
   "images/jogo-capa-hero-600.webp":"image/webp",
   "images/jogo-el-rush-600.webp":"image/webp",
@@ -158,6 +160,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/adianta.js":JS, // próximas abas antes do toque (30 Dez 2026)
   "ui/inicio.js":JS, // carrossel de jogos da tela de início (30 Dez 2026)
   "home-luas.css":CSS,
+  "home-nova.css":CSS, // página "Conhecer o site" do computador (31 Dez 2026)
   "guild-times.css":CSS,
   "games.css":CSS,
   "ranking.css":CSS,
@@ -200,10 +203,12 @@ const PUBLIC_FILES=Object.freeze({
   "sons/pv-clique.mp3":"audio/mpeg","sons/pv-achou.mp3":"audio/mpeg","sons/pv-comeca.mp3":"audio/mpeg","sons/pv-fundo.mp3":"audio/mpeg",
   "ui/valendo-cena.js":JS, // botão das animações e troca de modo em cubo (30 Dez 2026)
   "ui/valendo-vivo.js":JS, // personagem com vento no lobby (30 Dez 2026)
+  "ui/valendo-combinar.js":JS, // pagar para outro jogador: quanto cada um paga e recebe (31 Dez 2026)
+  "ui/valendo-chat.js":JS, // chat da partida (31 Dez 2026)
   "ui/valendo.js":JS,"ui/diario.js":JS,"ui/diario-abertura.js":JS,
   // Sons da interface e subida de elo (dono, 30 Dez 2026).
   "ui/sons.js":JS,"ui/elo.js":JS,"elo.css":CSS,
-  "sons/passa.wav":WAV,"sons/clica.wav":WAV,"sons/aba.wav":WAV,"sons/elo.wav":WAV,"sons/elo-ferro.wav":WAV,"sons/elo-bronze.wav":WAV,"sons/elo-prata.wav":WAV,"sons/elo-esmeralda.wav":WAV,"sons/elo-diamante.wav":WAV,"sons/elo-imortal.wav":WAV,"sons/elo-radiante.wav":WAV,
+  "sons/passa.wav":WAV,"sons/clica.wav":WAV,"sons/aba.wav":WAV,"sons/site-passa.wav":WAV,"sons/site-clica.wav":WAV,"sons/site-aba.wav":WAV,"sons/elo.wav":WAV,"sons/elo-ferro.wav":WAV,"sons/elo-bronze.wav":WAV,"sons/elo-prata.wav":WAV,"sons/elo-esmeralda.wav":WAV,"sons/elo-diamante.wav":WAV,"sons/elo-imortal.wav":WAV,"sons/elo-radiante.wav":WAV,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -248,6 +253,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/parallax.js":JS,
   "ui/home-scroll.js":JS,
   "ui/home-luas.js":JS,
+  "ui/home-nova.js":JS,
   "ui/games-ring.js":JS,
   "ui/ranking-ring.js":JS,
   "ui/guild-ring.js":JS,
@@ -478,6 +484,8 @@ const PUBLIC_FILES=Object.freeze({
   // Tela de login, variante em vídeo (buraco negro do Kairogen). Ver components/login.js.
   // Vídeos e GIF continuam publicados (o GIF pode estar em posts do Discord), mas saem do disco, sem ficar na RAM.
   "media/blackhole-login.mp4":"video/mp4",
+  "media/void-celular.mp4":"video/mp4",
+  "images/void-celular.webp":"image/webp",
   "media/buraco-negro-roxo.webm":"video/webm",
   "media/buraco-negro-roxo.mp4":"video/mp4",
   // Subida de rank com filme próprio. Ver web/ui/elo.js.

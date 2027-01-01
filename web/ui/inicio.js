@@ -31,6 +31,17 @@
     arrastou=true;setTimeout(function(){arrastou=false;},350);mostra(atual+(dx<0?1:-1));
   });
   window.addEventListener("pointercancel",function(){x0=null;});
+  // Roda do mouse em cima das cartas passa os jogos (dono, 31 Dez 2026): uma carta por giro, no touchpad também.
+  var soma=0,ultima=0,solta=0;pista.setAttribute("data-lenis-prevent","");
+  pista.addEventListener("wheel",function(e){
+    if(e.ctrlKey)return;
+    var d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!d)return;
+    e.preventDefault();
+    var agora=Date.now();clearTimeout(solta);solta=setTimeout(function(){soma=0;},220);
+    if(agora-ultima<240)return;
+    soma+=e.deltaMode===1?d*34:d;if(Math.abs(soma)<40)return;
+    ultima=agora;mostra(atual+(soma>0?1:-1));soma=0;
+  },{passive:false});
   document.addEventListener("keydown",function(e){
     if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight"))return;
     if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.nodeName)||e.target.isContentEditable||document.querySelector("dialog[open]"))return;

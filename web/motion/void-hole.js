@@ -818,5 +818,7 @@ function mount2D(container){
 }
 
 for(const el of document.querySelectorAll("[data-void-hole]")){
+  // Página do buraco negro no celular: a mesma cena já vem gravada em vídeo (ui/home-scroll.js, .is-leve).
+  if(el.querySelector("[data-home-void]")&&window.matchMedia("(max-width:899px),(hover:none) and (pointer:coarse)").matches){el.dataset.voidReady="video";continue;}
   if(!mountGL(el))mount2D(el);
 }

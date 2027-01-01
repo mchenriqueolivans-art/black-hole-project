@@ -10,7 +10,7 @@
   "use strict";
   var sec=document.querySelector("[data-luas]");
   var root=document.querySelector("[data-home]");
-  if(!sec||!root||!("requestAnimationFrame" in window))return;
+  if(!sec||!root||window.BHNova||!("requestAnimationFrame" in window))return;   // no computador os produtos entram no launcher (ui/home-nova.js)
   var moons=[].slice.call(sec.querySelectorAll("[data-luas-moon]"));
   var cards=[].slice.call(sec.querySelectorAll("[data-luas-card]"));
   var caps=[].slice.call(sec.querySelectorAll("[data-luas-cap]"));
@@ -19,7 +19,14 @@
   // Rastros das luas: um <svg> com segmentos de linha (atributos, sem estilo inline).
   var SVG="http://www.w3.org/2000/svg",SEG=16,TAIL=.12,segs=[],trails=null,ring=null,tip=null;
   var hole=document.querySelector("[data-home-hole]");
-  if(pin&&document.createElementNS){
+  // Celular (ui/home-scroll.js, .is-leve): a órbita e os rastros são elementos de CSS que só mudam transform e
+  // opacity; o svg da tela inteira com brilho desfocado era redesenhado a cada quadro da rolagem.
+  var leve=root.classList.contains("is-leve"),orbita=null,riscos=[];
+  if(leve&&pin){
+    orbita=document.createElement("i");orbita.className="bh-luas-orbita";orbita.setAttribute("aria-hidden","true");pin.insertBefore(orbita,pin.firstChild);
+    moons.forEach(function(){var r=document.createElement("i");r.className="bh-luas-risco";r.setAttribute("aria-hidden","true");pin.insertBefore(r,orbita.nextSibling);riscos.push(r);});
+  }
+  if(!leve&&pin&&document.createElementNS){
     trails=document.createElementNS(SVG,"svg");
     trails.setAttribute("class","bh-luas-trails");trails.setAttribute("aria-hidden","true");
     trails.setAttribute("preserveAspectRatio","none");
@@ -61,32 +68,36 @@
     show:[[[.08,0],[.15,1],[.28,1],[.34,0]],[[.37,0],[.43,1],[.52,1],[.58,0]],[[.61,0],[.67,1],[.76,1],[.82,0]],[[.87,0],[.94,1]]]
   };
   // Celular: frações da tela; a lua ativa fica no meio e o card logo abaixo.
+  // Trocas curtas e com os cards se cruzando: não sobra tela vazia entre um produto e outro (dono, 31 Dez 2026).
   var NARROW={
     moons:[
-      {x:[[0,.78],[.14,.5],[.28,.5],[.42,.88]],y:[[0,.62],[.14,.34],[.28,.34],[.42,.16]],s:[[0,.14],[.14,.4],[.28,.4],[.42,.12]]},
-      {x:[[0,.2],[.28,.2],[.42,.5],[.52,.5],[.66,.12]],y:[[0,.8],[.28,.8],[.42,.34],[.52,.34],[.66,.14]],s:[[0,.12],[.28,.12],[.42,.4],[.52,.4],[.66,.1]]},
-      {x:[[0,.5],[.52,.5],[.66,.5],[.76,.5],[.9,.7]],y:[[0,.93],[.52,.93],[.66,.34],[.76,.34],[.9,.1]],s:[[0,.09],[.52,.09],[.66,.4],[.76,.4],[.9,.09]]},
-      {x:[[0,.82],[.76,.82],[.92,.5]],y:[[0,.93],[.76,.93],[.92,.34]],s:[[0,.08],[.76,.08],[.92,.4]]}
+      {x:[[0,.78],[.14,.5],[.33,.5],[.42,.88]],y:[[0,.62],[.14,.34],[.33,.34],[.42,.16]],s:[[0,.14],[.14,.4],[.33,.4],[.42,.12]]},
+      {x:[[0,.2],[.33,.2],[.42,.5],[.56,.5],[.65,.12]],y:[[0,.8],[.33,.8],[.42,.34],[.56,.34],[.65,.14]],s:[[0,.12],[.33,.12],[.42,.4],[.56,.4],[.65,.1]]},
+      {x:[[0,.5],[.56,.5],[.65,.5],[.79,.5],[.88,.7]],y:[[0,.93],[.56,.93],[.65,.34],[.79,.34],[.88,.1]],s:[[0,.09],[.56,.09],[.65,.4],[.79,.4],[.88,.09]]},
+      {x:[[0,.82],[.79,.82],[.88,.5]],y:[[0,.93],[.79,.93],[.88,.34]],s:[[0,.08],[.79,.08],[.88,.4]]}
     ],
-    show:WIDE.show
+    show:[[[.08,0],[.15,1],[.345,1],[.385,0]],[[.365,0],[.405,1],[.575,1],[.615,0]],[[.595,0],[.635,1],[.805,1],[.845,0]],[[.825,0],[.865,1]]]
   };
 
   function st(el,k,v){var c=el.__bhSt||(el.__bhSt={});if(c[k]!==v){c[k]=v;el.style[k]=v;}}
   // Medidas do layout (14 Dez): lidas só quando algo muda de tamanho (resize, load, fontes, ResizeObserver),
   // não em todo quadro. O quadro só redesenha quando a rolagem, a tela ou o centro do buraco negro mudam.
-  var secTop=0,secH=0,cardW=[],cardH=[],lastKey=null;
+  var pinH=0,secTop=0,secH=0,cardW=[],cardH=[],lastKey=null;
   function measure(){
-    secTop=sec.getBoundingClientRect().top+window.scrollY;secH=sec.offsetHeight;
+    secTop=sec.getBoundingClientRect().top+window.scrollY;secH=sec.offsetHeight;pinH=pin?pin.offsetHeight:0;
     for(var i=0;i<cards.length;i++){cardW[i]=cards[i].offsetWidth;cardH[i]=cards[i].offsetHeight;}
     lastKey=null;
+    if(leve)frame();
   }
   function frame(){
-    requestAnimationFrame(frame);
-    var W=window.innerWidth,H=window.innerHeight||1;
+    if(!leve)requestAnimationFrame(frame);
+    var W=window.innerWidth,H=(leve&&pinH)||window.innerHeight||1;
     var top=secTop-window.scrollY,r={top:top,bottom:top+secH};
     if(r.bottom<-50||r.top>H+50)return;           // fora da tela: não faz nada
     var span=secH-H;
     var p=span>0?clamp(-r.top/span):0;
+    // Celular: a cena já entra na tela com o primeiro produto no centro, sem a tela vazia de antes (dono, 31 Dez 2026).
+    if(leve&&W<900)p=.17+.83*p;
     var wide=W>=900,T=wide?WIDE:NARROW;
     var vs0=hole&&hole.voidStage;
     var key=W+"|"+H+"|"+r.top.toFixed(2)+"|"+(vs0?(+vs0.x).toFixed(5)+","+(+vs0.y).toFixed(5):"-");
@@ -115,6 +126,12 @@
       tip.setAttribute("cy",(hy+ex*Math.sin(rot)+ey*Math.cos(rot)).toFixed(1));
       tip.setAttribute("opacity",(draw>0&&draw<1?1:0).toString());
     }
+    if(orbita){
+      var vl=hole&&hole.voidStage,ph=document.documentElement.clientHeight,preso=top>0?top:Math.max(0,-top)>span?top+span:0;
+      var ox=(vl?vl.x:.5)*W,oy=(vl?vl.y:.12)*ph-preso;
+      st(orbita,"transform","translate3d("+ox.toFixed(1)+"px,"+oy.toFixed(1)+"px,0) rotate(-6deg) scale("+(.7+.3*ease(clamp(p/.2))).toFixed(3)+")");
+      st(orbita,"opacity",(ease(clamp(p/.16))*K([[0,.9],[.26,.7],[.45,.4],[1,.3]],p)).toFixed(3));
+    }
     function at(i,q){
       var m=T.moons[i];q=clamp(q);
       return wide?{x:K(m.x,q)*kx,y:K(m.y,q)*ky,s:K(m.s,q)*ks}:{x:K(m.x,q)*W,y:K(m.y,q)*H,s:K(m.s,q)*side};
@@ -122,6 +139,11 @@
 
     for(var i=0;i<moons.length;i++){
       var here=at(i,p),x=here.x,y=here.y,s=here.s;
+      if(riscos[i]){
+        var de=at(i,p-.07),dx=de.x-x,dy=de.y-y,comp=Math.hypot(dx,dy);
+        st(riscos[i],"opacity",clamp(comp/90).toFixed(3));
+        if(comp>1)st(riscos[i],"transform","translate3d("+x.toFixed(1)+"px,"+y.toFixed(1)+"px,0) rotate("+(Math.atan2(dy,dx)*180/Math.PI).toFixed(1)+"deg) scale("+(comp/100).toFixed(3)+","+(s/200+.2).toFixed(3)+")");
+      }
       if(segs[i]){
         var prev=here;
         for(var j=0;j<SEG;j++){
@@ -161,7 +183,7 @@
         st(caps[i],"transform","translate3d(0,"+((1-co)*16).toFixed(1)+"px,0)");
       }
     }
-    if(bar)st(bar,"transform","scaleY("+p.toFixed(4)+")");
+    if(bar)st(bar,"transform","scaleY("+(leve&&!wide?(p-.17)/.83:p).toFixed(4)+")");
   }
   sec.classList.add("is-on");
   measure();
@@ -177,5 +199,6 @@
   if(window.IntersectionObserver){
     new IntersectionObserver(function(es){for(var i=0;i<es.length;i++)if(es[i].isIntersecting){measure();break;}}).observe(sec);
   }
-  requestAnimationFrame(frame);
+  if(leve&&hole){hole.aoMover=frame;frame();}
+  else requestAnimationFrame(frame);
 })();

@@ -3,7 +3,9 @@
    contador de pagar e de fila, e atualização sozinha enquanto espera alguém.
    Sem recarregar (dono, 27 Dez 2026): a tela piscava a cada 5 s e a lista de amigos fechava ao chamar. Agora a página
    nova vem em segundo plano e só o que mudou é trocado no lugar (veja "atualiza" no fim). Por isso os cliques são
-   ouvidos no document: valem também para o que entrar depois. */
+   ouvidos no document: valem também para o que entrar depois.
+   Trocar entre lobby, salas e partida também não recarrega (dono, 1 Jan 2027): a música continua e o som do clique não é
+   cortado. Quem faz isso é "mostraTela"; cada tela nova passa por "ligaTela". */
 (function(){
   "use strict";
   var go=document.querySelector("[data-pv-go]");
@@ -27,7 +29,6 @@
   var fechaToast=function(t){if(!t||t.classList.contains("is-out"))return;t.classList.add("is-out");setTimeout(function(){t.remove();},350);};
   var ligaToast=function(t){setTimeout(function(){fechaToast(t);},t.classList.contains("is-err")?7000:4500);};
   noClique("[data-pv-toast-x]",function(b){fechaToast(b.closest("[data-pv-toast]"));});
-  document.querySelectorAll("[data-pv-toast]").forEach(ligaToast);
   // Relógios: prazo de pagar, tempo na fila e a contagem de cada convite. Um só contador para a página toda.
   var convites=new WeakMap(),venceu=false;
   var pintaRelogios=function(raiz){
@@ -51,7 +52,6 @@
     raiz.querySelectorAll("[data-pv-saldo-eye]").forEach(function(e){e.setAttribute("aria-pressed",off?"true":"false");e.setAttribute("aria-label",off?"Mostrar saldo":"Esconder saldo");e.classList.toggle("is-off",off);});
   };
   noClique("[data-pv-saldo-eye]",function(){var off=false;try{off=localStorage.getItem(SALDO)==="1";localStorage.setItem(SALDO,off?"0":"1");}catch(x){}pintaSaldo(document);});
-  pintaSaldo(document);
   // A janela da carteira (ui/carteira.js) avisa o saldo novo depois de sacar, cancelar ou depositar.
   document.addEventListener("bh:saldo",function(e){
     var t=e.detail&&e.detail.texto;if(!t)return;
@@ -72,28 +72,23 @@
     var inp=b.parentNode.querySelector("input");if(!inp)return;
     var on=inp.type==="password";inp.type=on?"text":"password";b.setAttribute("aria-pressed",on?"true":"false");b.setAttribute("aria-label",on?"Esconder senha":"Mostrar senha");
   });
-  // Resumo do Criar sala: "Battle Royale Solo · 16 jogadores · cada um por si".
+  // Criar sala: prêmio, quanto custa a vaga e como o prêmio cai no time, conforme o que foi escolhido.
   function reais(c){var r=(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});return r.replace(",00","");}
-  document.querySelectorAll("[data-pv-resumo]").forEach(function(f){
-    var out=f.querySelector("[data-pv-resumo-out]"),custo=f.querySelector("[data-pv-custo]");if(!out)return;
-    var EQ={"1":"Solo","2":"Duo","3":"Trio","4":"Squad"};
-    var val=function(n){var x=f.querySelector('input[name="'+n+'"]:checked');return x?x.value:"";};
+  var ligaResumo=function(f){
+    var q=function(s){return f.querySelector(s);},val=function(n){var x=q('input[name="'+n+'"]:checked');return x?x.value:"";};
     var upd=function(){
-      var modo=val("modo_jogo")||"br",n=Number(val("por_time")||1),q=Number(val("jogadores")||16),r=Number(val("rodadas")||1);
-      var vi=f.querySelector("[data-pv-valor]"),c=Math.round(Number(String(vi?vi.value:"5").replace(",","."))*100)||0;
-      // Capitão paga tudo (27 Dez 2026): o custo vira o do time inteiro e o resumo mostra como o prêmio cai no time.
-      var cap=n>1&&val("paga")==="capitao",pm=val("premio_modo")||"igual",sel=f.querySelector('select[name="patrocinio"]'),pct=Number(sel?sel.value:20)||20;
-      var bruto=modo==="br"?c*q:c*n*2,tx=Number(f.getAttribute("data-pv-taxa"))||0,pote=bruto-Math.floor(Math.round(bruto*tx*100)/10000),extra=pm==="patrocinio"?Math.floor(pote*pct/100):0,parte=Math.floor((pote-extra)/n);
-      var divisao=pm==="capitao"?"tudo do capitão":pm==="patrocinio"?"capitão "+reais(pote-parte*(n-1))+", os outros "+reais(parte)+" cada":reais(parte)+" para cada um";
-      if(cap)out.textContent=(modo==="br"?"Battle Royale "+EQ[n]+" · "+(q/n)+" times de "+n:"Clash "+EQ[n]+" · 2 times de "+n+" · "+r+" rodada"+(r>1?"s":""))
-        +" · o capitão paga "+reais(c*n)+" pelo time · prêmio "+(modo==="br"?"até ":"")+reais(pote)+": "+divisao;
-      else out.textContent=modo==="br"
-        ?"Battle Royale "+EQ[n]+" · "+q+" jogadores · "+(n===1?"cada um por si":(q/n)+" times de "+n)+" · "+reais(c)+" por jogador · prêmio até "+reais(pote)
-        :"Clash "+EQ[n]+" · 2 times de "+n+" · vence quem ganhar "+r+" rodada"+(r>1?"s":"")+" · "+reais(c)+" por jogador · prêmio "+reais(pote);
-      if(custo){custo.textContent=reais(cap?c*n:c);var ct=f.querySelector("[data-pv-custo-txt]");if(ct)ct.textContent=cap?"as vagas do seu time custam":"a sua vaga custa";}
+      var n=Number(val("por_time")||1),vi=q("[data-pv-valor]"),c=Math.round(Number(String(vi.value).replace(",","."))*100)||0;
+      var cap=n>1&&val("paga")==="capitao",pm=val("premio_modo")||"igual",sel=q('select[name="patrocinio"]'),pct=Number(sel?sel.value:20)||20;
+      var bruto=c*n*2,tx=Number(f.getAttribute("data-pv-taxa"))||0,pote=bruto-Math.floor(Math.round(bruto*tx*100)/10000),extra=pm==="patrocinio"?Math.floor(pote*pct/100):0,parte=Math.floor((pote-extra)/n);
+      q("[data-pv-premio]").textContent=reais(pote);
+      q("[data-pv-resumo-out]").textContent=n===1?"para quem ganhar":cap&&pm==="capitao"?"tudo para o capitão":cap&&pm==="patrocinio"?"capitão "+reais(pote-parte*(n-1))+", os outros "+reais(parte):reais(parte)+" para cada um do time";
+      q("[data-pv-custo]").textContent=reais(cap?c*n:c);q("[data-pv-custo-txt]").textContent=cap?"as vagas do seu time custam":"a sua vaga custa";
+      f.querySelectorAll("[data-pv-vale]").forEach(function(b){b.setAttribute("aria-pressed",String(Number(b.getAttribute("data-pv-vale"))*100===c));});
     };
-    f.addEventListener("change",upd);f.addEventListener("input",upd);upd();
-  });
+    f.addEventListener("change",upd);f.addEventListener("input",upd);
+    f.addEventListener("click",function(e){var b=alvoDe(e,"[data-pv-vale]");if(b){q("[data-pv-valor]").value=b.getAttribute("data-pv-vale");upd();}});
+    upd();
+  };
   // Código da equipe: escondido por padrão.
   noClique("[data-pv-reveal]",function(b){
     var code=b.parentNode.querySelector("[data-pv-code]");if(!code)return;
@@ -106,7 +101,11 @@
   var abre=function(d){if(!d)return;document.querySelectorAll("details[open]").forEach(function(x){x.open=false;});
     if(typeof d.showModal==="function"){if(!d.open)d.showModal();}else d.setAttribute("open","");
   };
-  noClique("[data-pv-open]",function(b){abre(document.getElementById(b.getAttribute("data-pv-open")));});
+  noClique("[data-pv-open]",function(b){
+    var d=document.getElementById(b.getAttribute("data-pv-open")),pai=b.closest("dialog");
+    if(d&&pai&&pai!==d&&pai.open)pai.close();   // uma janela chama a outra (Quem paga → Chamar amigos): não empilha
+    abre(d);
+  });
   // Vaga livre de quem ainda não está na sala: abre a janela de pagar já com o time escolhido.
   noClique("[data-pv-entrar]",function(b){
     var d=document.getElementById("pv-entrar");if(!d)return;
@@ -115,21 +114,17 @@
     abre(d);
   });
   // Criar sala estando na fila: antes de enviar, pergunta se quer sair da fila (janela na frente).
-  document.querySelectorAll("form[data-pv-confirma]").forEach(function(f){
-    f.addEventListener("submit",function(e){
-      if(f.getAttribute("data-ok")==="1")return;
-      var d=document.getElementById(f.getAttribute("data-pv-confirma"));if(!d)return;
-      e.preventDefault();abre(d);
-    });
+  document.addEventListener("submit",function(e){
+    var f=e.target;if(!f.matches||!f.matches("form[data-pv-confirma]")||f.getAttribute("data-ok")==="1")return;
+    var d=document.getElementById(f.getAttribute("data-pv-confirma"));if(!d)return;
+    e.preventDefault();abre(d);
   });
-  document.querySelectorAll("[data-pv-confirma-ok]").forEach(function(b){
-    b.addEventListener("click",function(){
-      var id=b.getAttribute("data-pv-confirma-ok"),f=document.querySelector('form[data-pv-confirma="'+id+'"]');if(!f)return;
-      var x=f.querySelector("[data-pv-sair-fila]");if(x)x.value="1";
-      f.setAttribute("data-ok","1");
-      var d=document.getElementById(id);if(d&&d.open)d.close();
-      if(f.requestSubmit)f.requestSubmit();else f.submit();
-    });
+  noClique("[data-pv-confirma-ok]",function(b){
+    var id=b.getAttribute("data-pv-confirma-ok"),f=document.querySelector('form[data-pv-confirma="'+id+'"]');if(!f)return;
+    var x=f.querySelector("[data-pv-sair-fila]");if(x)x.value="1";
+    f.setAttribute("data-ok","1");
+    var d=document.getElementById(id);if(d&&d.open)d.close();
+    if(f.requestSubmit)f.requestSubmit();else f.submit();
   });
   var ligaJanela=function(d){
     // data-pv-lock (Criar/Editar sala): só fecha no X — nem clicando fora, nem no Esc.
@@ -142,13 +137,13 @@
     var topo=d.querySelector(".bh-cs-head")||d.querySelector("h2");
     t.classList.add("is-in");topo.parentNode.insertBefore(t,topo.nextSibling);
   };
-  document.querySelectorAll("dialog").forEach(function(d){
+  var ligaJanelas=function(){document.querySelectorAll("#conteudo dialog").forEach(function(d){
     ligaJanela(d);
     if(d.hasAttribute("data-pv-start-open")){
       var t=document.querySelector("[data-pv-toast]");if(t)avisoNaJanela(d,t);
       d.removeAttribute("data-pv-start-open");abre(d);
     }
-  });
+  });};
   var filtra=function(raiz){
     var f=document.querySelector("[data-pv-filter]");if(!f)return;
     var q=f.value.trim().toLowerCase();
@@ -162,7 +157,7 @@
   document.addEventListener("keydown",function(e){if(e.key==="Escape")caixas(function(d){d.open=false;});});
   // Mini tutorial na primeira vez no lobby (dono, 21 Dez 2026): código da equipe, modo (com a sala personalizada) e valor.
   var tutorial=false;
-  (function(){
+  var ensina=function(){
     var KEY="bh-pv-tutorial-v1";
     if(!document.querySelector("[data-pv-tutorial]"))return;
     try{if(localStorage.getItem(KEY)==="1")return;}catch(e){return;}
@@ -198,7 +193,7 @@
     window.addEventListener("resize",mostra);
     document.addEventListener("keydown",function(e){if(e.key==="Escape"&&tutorial)fim();});
     mostra();
-  })();
+  };
 
   /* ---------- atualizar sem recarregar ---------- */
   // Mesmo tipo de peça: mesma tag, mesma primeira classe e mesma chave (amigo da lista, caixa Squad/Valor/Código).
@@ -209,7 +204,7 @@
   var fixo=function(n){return n.nodeType===1&&n.hasAttribute("data-pv-fixo");};
   // Troca só o que mudou; quem já está na tela continua o mesmo elemento (nada pisca, a rolagem e o foco ficam).
   var troca=function(velho,novo){
-    if(velho.isEqualNode(novo)||(velho.nodeType===1&&velho.classList.contains("is-certeza")))return;   // no meio do "Expulsar mesmo?" não mexe
+    if(velho.isEqualNode(novo)||fixo(velho)||(velho.nodeType===1&&velho.classList.contains("is-certeza")))return;   // o chat cuida de si; no meio do "Expulsar mesmo?" não mexe
     if(velho.nodeType!==1){velho.nodeValue=novo.nodeValue;return;}
     [].slice.call(velho.attributes).forEach(function(a){if(!DAQUI[a.name]&&!novo.hasAttribute(a.name))velho.removeAttribute(a.name);});
     [].slice.call(novo.attributes).forEach(function(a){if(!DAQUI[a.name]&&velho.getAttribute(a.name)!==a.value)velho.setAttribute(a.name,a.value);});
@@ -247,12 +242,13 @@
     };
     if(window.BHSom)window.BHSom.toca("comeca",false,roda);else roda();
   };
+  var deRevanche=function(){var x=document.querySelector("[data-pv-revanche]");return x?x.getAttribute("data-pv-revanche"):"";};   // a partida que deu origem a esta
   var ouve=function(novo){
     var ant="";try{ant=sessionStorage.getItem(ESTADO)||"";sessionStorage.setItem(ESTADO,novo);}catch(e){return "";}
     if(!novo||!ant||novo===ant)return "";
     var fora=document.querySelector("[data-pv-tirado]");   // só o servidor sabe se foi o capitão ou se o squad acabou
     if(novo==="lobby"&&fora&&/^(squad|procurando):/.test(ant)&&!minha)avisoErro("Você saiu do squad",fora.getAttribute("data-pv-tirado")+" tirou você. Dá para montar outro.");
-    var a=ant.split(":"),n=novo.split(":"),som=/^(pagando|liberada)$/.test(n[0])&&/^(lobby|squad|procurando)$/.test(a[0])?"achou":n[0]==="liberada"&&a[1]===n[1]&&/^(aberta|pagando)$/.test(a[0])?"comeca":"";
+    var a=ant.split(":"),n=novo.split(":"),som=/^(pagando|liberada)$/.test(n[0])&&/^(lobby|squad|procurando)$/.test(a[0])?"achou":n[0]==="liberada"&&((a[1]===n[1]&&/^(aberta|pagando)$/.test(a[0]))||(a[0]==="finalizada"&&deRevanche()===a[1]))?"comeca":"";
     if(!som)return "";
     if(som==="comeca"&&!document.hidden&&!document.querySelector("dialog[open]"))contagem();
     else if(window.BHSom)window.BHSom.toca(som,document.hidden);
@@ -280,8 +276,8 @@
     doc.querySelectorAll("dialog[id]").forEach(function(n){
       vistas[n.id]=1;n.removeAttribute("data-pv-start-open");
       var d=document.getElementById(n.id);
-      if(!d){d=document.importNode(n,true);document.getElementById("conteudo").appendChild(d);ligaJanela(d);return;}
-      if(n.querySelector("form[data-pv-resumo]")||(d.open&&n.id!=="pv-amigos"))return;
+      if(!d){d=document.importNode(n,true);document.getElementById("conteudo").appendChild(d);ligaJanela(d);d.querySelectorAll("[data-pv-resumo]").forEach(ligaResumo);return;}
+      if(n.querySelector("form[data-pv-resumo]")||(d.open&&n.id==="pv-sair")||(d.open&&n.id!=="pv-amigos"))return;
       // Lista aberta: ninguém muda de lugar (quem fica online não pula para cima bem na hora do clique).
       var lv=d.querySelector(".bh-lob-frs"),ln=n.querySelector(".bh-lob-frs");
       if(d.open&&lv&&ln){
@@ -297,6 +293,7 @@
     ouve(estadoDe(document));
     if(window.BHSom)window.BHSom.pinta();
     if(window.BHCena)window.BHCena.pinta();
+    document.dispatchEvent(new CustomEvent("bh:mudou"));   // entrou na sala: o chat da partida apareceu
     return true;
   };
   var limpa=function(url){var u=new URL(url);["ok","erro","abrir"].forEach(function(k){u.searchParams.delete(k);});return u;};
@@ -308,9 +305,29 @@
       return res.text().then(function(t){return {ok:res.ok,url:res.url,ultima:minha===vez,doc:new DOMParser().parseFromString(t,"text/html")};});
     });
   };
-  var agenda=function(ms){clearTimeout(espera);espera=setTimeout(atualiza,ms!=null?ms:document.hidden?10000:document.querySelector("[data-pv-falta]")?2500:5000);};
+  /* Outra tela da Partida Valendo no lugar desta, sem recarregar: o resto da página (música, chat do site, carteira) fica. */
+  var TELA=/^\/(jogo\/[a-z0-9-]+\/valendo|valendo\/\d+)$/;
+  var mostraTela=function(r,semVoltar){
+    var u=new URL(r.url),novo=r.doc.querySelector(RAIZ),aqui=document.getElementById("conteudo"),la=r.doc.getElementById("conteudo");
+    if(!r.ok||!novo||!la||!TELA.test(u.pathname)||roteiro(r.doc)!==roteiro(document)){location.href=r.url;return;}
+    document.querySelectorAll("dialog[open]").forEach(function(d){if(aqui.contains(d))d.close();});
+    document.querySelectorAll(".bh-tut-fundo,.bh-tut-luz,.bh-tut-card,.bh-cena-fora").forEach(function(x){x.remove();});tutorial=false;
+    while(aqui.firstChild)aqui.firstChild.remove();
+    [].slice.call(la.childNodes).forEach(function(n){aqui.appendChild(document.importNode(n,true));});
+    var l=limpa(r.url),para=l.pathname+l.search;
+    if(para!==location.pathname+location.search)history[semVoltar?"replaceState":"pushState"](null,"",para);
+    window.scrollTo(0,0);ligaTela();
+  };
+  /** Vai para uma tela da Partida Valendo (serve também ao popup de convite). */
+  var vai=function(url,semVoltar){
+    enviando++;
+    return busca(url).then(function(r){enviando--;mostraTela(r,semVoltar);agenda();}).catch(function(){enviando=Math.max(0,enviando-1);location.href=url;});
+  };
+  window.BHTela=function(url){if(TELA.test(new URL(url,location.href).pathname))vai(url);else location.href=url;};
+  window.addEventListener("popstate",function(){if(TELA.test(location.pathname))vai(location.href,true);else location.reload();});
+  var agenda=function(ms){clearTimeout(espera);espera=setTimeout(atualiza,ms!=null?ms:document.hidden?10000:document.querySelector("[data-pv-falta],.bh-rev-btn.is-wait")?2500:5000);};
   // Em outra aba ou no jogo, só continua olhando quem espera adversário, pagamento ou início: é aí que o som chama de volta.
-  var esperando=function(){return /^(procurando|pagando|aberta):/.test(estadoDe(document));};
+  var esperando=function(){return /^(procurando|pagando|aberta|finalizada):/.test(estadoDe(document));};
   function atualiza(){
     if(enviando||(document.hidden&&!esperando())||!document.querySelector("[data-pv-auto]")){agenda();return;}
     document.cookie="bh_auto=1;path=/;max-age=2;samesite=lax"; // atualização automática não conta como uso do painel
@@ -318,8 +335,7 @@
       if(!r.ultima||enviando||!r.ok)return;
       var u=new URL(r.url);
       // Virou outra página (a partida começou, a sessão acabou): aí sim vai para ela.
-      // A contagem e o som ficam para a página nova: tocados aqui, a troca de página cortava o som no meio.
-      if(u.pathname!==location.pathname){location.href=r.url;return;}
+      if(u.pathname!==location.pathname){mostraTela(r,true);return;}
       // Saiu versão nova do site: recarrega uma vez, só com a tela livre.
       if(roteiro(r.doc)&&roteiro(r.doc)!==roteiro(document)&&!document.querySelector("dialog[open],details[open],.bh-inv,.bh-wallet:not([hidden])")&&!tutorial){location.reload();return;}
       if(!aplica(r.doc))location.reload();
@@ -336,8 +352,9 @@
     var m=document.querySelector("[data-pv-aviso]");if(!m)return;
     var t=document.importNode(m.content.firstElementChild,true);t.querySelector("b").textContent=titulo;t.querySelector("small").textContent=texto;mostraAviso(t);
   };
-  // Ações que não mexem em dinheiro vão em segundo plano. Pagar, Pix, criar sala e desistir seguem o caminho normal.
-  var AQUI=/^\/valendo\/(convidar|convite\/cancelar|sala\/convidar|amigo|mudar|squad|squad\/entrar|squad\/sair|squad\/expulsar|procurar|parar|trocar|lider|remover|assistir)$/;
+  // Tudo vai em segundo plano (a música não para). Só o Pix e o Negar seguem o caminho normal: eles abrem outro site.
+  // Pagar duas vezes não acontece: o formulário trava até a resposta e o servidor recusa quem já está numa partida.
+  var AQUI=/^\/valendo\/(criar|entrar|pagar|sair|iniciar|cancelar|resultado|codigo|pronto|votar|revanche|sala\/combinar|sala\/aceitar|assistir\/sair|convidar|convite\/cancelar|sala\/convidar|amigo|mudar|combinar|squad|squad\/codigo|squad\/entrar|squad\/sair|squad\/expulsar|procurar|parar|trocar|lider|remover|assistir)$/;
   document.addEventListener("submit",function(e){
     var f=e.target;
     if(e.defaultPrevented||!(f instanceof HTMLFormElement)||!document.querySelector(RAIZ))return;
@@ -345,7 +362,8 @@
     if(String(f.method).toLowerCase()!=="post"||!AQUI.test(acao))return;
     e.preventDefault();
     if(f.getAttribute("aria-busy")==="true")return;
-    var corpo=new URLSearchParams(new FormData(f)),botao=e.submitter||f.querySelector("button"),chamar=/convidar$/.test(acao),rot=botao?botao.innerHTML:"";
+    var corpo=new URLSearchParams(new FormData(f)),botao=e.submitter||f.querySelector("button"),fazer=botao&&f.hasAttribute("data-pv-pega")?botao.value:"",chamar=/convidar$/.test(acao),rot=botao?botao.innerHTML:"";
+    if(botao&&botao.name)corpo.set(botao.name,botao.value);
     f.setAttribute("aria-busy","true");if(botao){botao.disabled=true;if(chamar)botao.textContent="Chamando…";}
     var solta=function(){f.removeAttribute("aria-busy");if(botao){botao.disabled=false;if(chamar)botao.innerHTML=rot;}};
     enviando++;
@@ -353,12 +371,17 @@
       enviando--;
       var u=new URL(r.url),aviso=r.doc.querySelector("[data-pv-toast]"),erro=aviso&&aviso.classList.contains("is-err");
       if(!r.ok){solta();avisoErro("Não deu certo agora","Atualize a página e tente de novo.");return;}
-      if(u.pathname!==location.pathname){location.href=r.url;return;}
-      caixas(function(d){d.open=false;});
+      var tela=document.querySelector(RAIZ),vem=r.doc.querySelector(RAIZ);
+      if(u.pathname!==location.pathname||!vem||vem.classList[0]!==tela.classList[0]){mostraTela(r);agenda();return;}
+      caixas(function(d){if(!fazer||erro)d.open=false;});
+      if(!erro&&/\/combinar$/.test(acao)){var jc=f.closest("dialog");if(jc&&jc.open)jc.close();}
+      if(!erro&&/\/resultado$/.test(acao)){var jr=f.closest("dialog");if(jr&&jr.open)jr.close();}
       // Vários "Chamar" seguidos: só a última resposta redesenha (ela já traz as outras); a linha espera "Chamando…".
       if(r.ultima){minha=true;var foi=aplica(r.doc);minha=false;if(!foi){location.href=r.url;return;}solta();}
       else if(erro)solta();
       if(!erro&&f.classList.contains("bh-lob-add"))f.reset();
+      // Mostrar ou Copiar o código de quem ainda não tinha squad: ele acabou de nascer, então aperta o botão de verdade.
+      if(fazer&&!erro){var bc=document.querySelector(".bh-lob-pop "+(fazer==="copiar"?"[data-pv-copy]":"[data-pv-reveal]"));if(bc)bc.click();}
       var limpo=limpa(r.url);history.replaceState(null,"",limpo.pathname+limpo.search);
       // Chamou: a própria linha mostra a contagem do convite, sem aviso empurrando a lista.
       if(aviso&&!(chamar&&!erro&&document.querySelector("dialog[open]")))mostraAviso(document.importNode(aviso,true));
@@ -376,9 +399,22 @@
     busca(a.href).then(function(r){enviando--;caixas(function(d){d.open=false;});if(!r.ok||new URL(r.url).pathname!==location.pathname||!aplica(r.doc)){location.href=a.href;return;}history.replaceState(null,"",u.pathname+u.search);})
       .catch(function(){enviando=Math.max(0,enviando-1);location.href=a.href;});
   });
-  pintaRelogios(document);
+  // Os outros links entre lobby, salas e partida.
+  document.addEventListener("click",function(e){
+    var a=alvoDe(e,"#conteudo a[href]");
+    if(!a||a.target||e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    var u=new URL(a.href);if(u.origin!==location.origin||!TELA.test(u.pathname)||!document.querySelector(RAIZ))return;
+    e.preventDefault();vai(a.href);
+  });
+  /** Liga o que é de cada tela: avisos, janelas, contas do Criar sala, saldo escondido, tutorial e o som do estado. */
+  var ligaTela=function(primeira){
+    document.querySelectorAll("[data-pv-toast]").forEach(ligaToast);
+    pintaSaldo(document);document.querySelectorAll("[data-pv-resumo]").forEach(ligaResumo);ligaJanelas();pintaRelogios(document);ensina();
+    if(!primeira){if(window.BHSom&&window.BHSom.pinta)window.BHSom.pinta();if(window.BHCena)window.BHCena.pinta();document.dispatchEvent(new CustomEvent("bh:tela"));}
+    ouve(estadoDe(document));
+  };
+  ligaTela(true);
   setInterval(function(){pintaRelogios(document);if(venceu){venceu=false;agenda(400);}},1000);
   document.addEventListener("visibilitychange",function(){if(!document.hidden){document.title=titulo;agenda(150);}});
-  ouve(estadoDe(document));
   agenda();
 })();

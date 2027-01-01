@@ -592,7 +592,7 @@ function gameChooser(game){
   const valendo=require("../../src/partida-valendo").JOGOS.has(game.id);
   const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
     <h1 class="bh-visually-hidden">${h(game.name)}: escolha um módulo</h1>
-    <nav class="bh-game-modules${valendo?" is-3":""}" aria-label="Módulos de ${h(game.name)}">
+    <nav class="bh-game-modules${valendo?" is-3":""}" data-som-lobby aria-label="Módulos de ${h(game.name)}">
     ${item("CAMPEONATOS","Inscreva o seu time, veja a chave e os resultados.","Ver campeonatos",base+"/campeonatos","images/modulo-campeonatos")}
     ${item("GUILDAS","Encontre a sua equipe ou monte a sua.","Ver guildas",base+"/guildas","images/modulo-guildas")}
     ${valendo?item("PARTIDA VALENDO","Crie a sua sala ou procure uma partida.","Jogar valendo",base+"/valendo","images/modulo-valendo"):""}

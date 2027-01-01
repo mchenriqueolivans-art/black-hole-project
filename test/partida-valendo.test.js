@@ -256,7 +256,7 @@ test("tela da sala: dono, quem entra, espectador, valendo, fim e partida da fila
   const sess=id=>({userId:id,name:"R",csrf:"x"});
   const p=pv.criarSala(a,{gameId:"el-rush",nome:"Tela BR",modoJogo:"br",porTime:1,jogadores:8,opcoes:["construcao"],valor:"2",senha:"tela1"});
   let html=view.partidaPage(sess(a),pv.ver(pv.partida(p.id),a),{saldo:2000,abrir:"editar"});
-  assert.match(html,/Tela BR/);assert.match(html,/id="pv-editar" data-pv-start-open/);assert.match(html,/action="\/valendo\/iniciar"/);
+  assert.match(html,/Tela BR/);assert.doesNotMatch(html,/id="pv-editar"/,"editar a sala saiu (31 Dez 2026)");assert.match(html,/action="\/valendo\/iniciar"/);
   assert.equal((html.match(/class="bh-sala-time /g)||[]).length,8,"8 times no BR solo de 8");
   assert.match(html,/data-pv-copy="tela1"/,"o dono vê a própria senha");
   html=view.partidaPage(sess(x),pv.ver(pv.partida(p.id),x),{saldo:2000});

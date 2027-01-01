@@ -1876,6 +1876,51 @@ const MIGRATIONS=Object.freeze([
     name:"fila_pronto",
     // Quem apertou Pronto no squad (dono, 31 Dez 2026). Vazio = ainda não; sai do squad, some junto.
     up:db=>db.exec("ALTER TABLE pv_fila_membros ADD COLUMN pronto_em TEXT")
+  },
+  {
+    version:84,
+    name:"valendo_combinado",
+    // Pagar para outro jogador (dono, 31 Dez 2026): o squad combina quanto cada um paga e quanto cada um recebe se ganhar.
+    // Vazio = cada um paga o valor da fila e o prêmio é dividido igual, como sempre foi.
+    up:db=>db.exec(`ALTER TABLE pv_fila ADD COLUMN combinado INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE pv_fila_membros ADD COLUMN paga_cents INTEGER;
+      ALTER TABLE pv_fila_membros ADD COLUMN recebe_pct INTEGER;
+      ALTER TABLE pv_jogadores ADD COLUMN deve_cents INTEGER CHECK(deve_cents IS NULL OR deve_cents>=0);
+      ALTER TABLE pv_jogadores ADD COLUMN recebe_pct INTEGER CHECK(recebe_pct IS NULL OR recebe_pct BETWEEN 0 AND 100);`)
+  },
+  {
+    version:85,
+    name:"valendo_time_revanche",
+    // Sala da Partida Valendo (dono, 31 Dez 2026): com o time completo, votação de capitão (pv_times.vota_ate, pv_votos) e o
+    // capitão propõe quanto cada um paga e recebe (prop_*); só vale quando todos do time aceitam (prop_ok). Quem foi
+    // expulso não volta sozinho. Revanche: quem quer jogar de novo fica em pv_revanche; a partida nova aponta para a antiga.
+    up:db=>db.exec(`CREATE TABLE pv_times (
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        lado INTEGER NOT NULL,
+        vota_ate INTEGER,
+        votado INTEGER NOT NULL DEFAULT 0,
+        prop_ate INTEGER,
+        PRIMARY KEY(partida_id,lado)
+      );
+      CREATE TABLE pv_votos (
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        lado INTEGER NOT NULL,
+        eleitor TEXT NOT NULL,
+        alvo TEXT NOT NULL,
+        PRIMARY KEY(partida_id,eleitor)
+      );
+      CREATE TABLE pv_revanche (
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        discord_id TEXT NOT NULL,
+        quer_em INTEGER NOT NULL,
+        PRIMARY KEY(partida_id,discord_id)
+      );
+      ALTER TABLE pv_jogadores ADD COLUMN prop_cents INTEGER;
+      ALTER TABLE pv_jogadores ADD COLUMN prop_pct INTEGER;
+      ALTER TABLE pv_jogadores ADD COLUMN prop_ok INTEGER;
+      ALTER TABLE pv_jogadores ADD COLUMN expulso INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE pv_partidas ADD COLUMN revanche_de INTEGER;
+      CREATE INDEX pv_partidas_revanche ON pv_partidas(revanche_de) WHERE revanche_de IS NOT NULL;`)
   }
 ]);
 

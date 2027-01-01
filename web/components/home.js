@@ -40,10 +40,10 @@ const STEPS=[
   {title:"Para quem cria",text:"Seu perfil reúne conquistas, redes e história. Dê voz à comunidade com o seu conteúdo.",label:"Abrir meu perfil",href:"/minha-conta"}
 ];
 const FIND=[
-  {title:"Campeonatos",text:"Inscrição, regulamento e resultado oficial.",href:"/campeonatos"},
-  {title:"Guildas",text:"Em cada jogo, monte sua equipe ou entre em uma.",href:"/campeonatos"},
-  {title:"Loja",text:"Otimizador e itens oficiais da BLACK HOLE.",href:"/loja"},
-  {title:"Seu perfil",text:"Conquistas, redes e histórico.",href:"/minha-conta"}
+  {title:"Campeonatos",text:"Inscrição, regulamento e resultado oficial.",href:"/campeonatos",icon:"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"},
+  {title:"Guildas",text:"Em cada jogo, monte sua equipe ou entre em uma.",href:"/campeonatos",icon:"M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z"},
+  {title:"Loja",text:"Otimizador e itens oficiais da BLACK HOLE.",href:"/loja",icon:"M5 8h14l-1 13H6L5 8ZM9 8V7a3 3 0 0 1 6 0v1"},
+  {title:"Seu perfil",text:"Conquistas, redes e histórico.",href:"/minha-conta",icon:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"}
 ];
 function step(s){
   return `<article class="bh-home-step" data-step><h3>${h(s.title)}</h3><p>${h(s.text)}</p>
@@ -59,7 +59,7 @@ function marquee(){
 }
 
 function stat(value,label){
-  return `<div class="bh-home-stat"><b data-count="${Number(value)}">${Number(value)}</b><span>${h(label)}</span></div>`;
+  return `<div class="bh-home-stat${Number(value)?"":" is-zero"}"><b data-count="${Number(value)}">${Number(value)}</b><span>${h(label)}</span></div>`;
 }
 
 /*
@@ -107,7 +107,7 @@ function hermesBanner({heading="h2",lazy=true,actions=null}={}){
 const LUAS=[
   {id:"hermes",n:"Capítulo 01",name:"HIDRA Optimizer",title:'HIDRA <span>Optimizer</span>',img:"images/hermes-logo.webp",
     tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e ajustes reversíveis.",cta:"Conhecer o HIDRA",href:"/otimizador"},
-  // Dono, 14 Dez 2026: Anti Cheater com a logo nova (drag\u00e3o roxo); entram o HIDRA CORE e o Clipador (logo do HIDRA de cabe\u00e7a para baixo, azul, at\u00e9 ter a pr\u00f3pria).
+  // Dono, 14 Dez 2026: Anti Cheater com a logo nova (drag\u00e3o roxo); entram o HIDRA CORE e o Clipador (logo do HIDRA em azul at\u00e9 ter a pr\u00f3pria; em p\u00e9 desde 31 Dez 2026).
   {id:"hidra",n:"Cap\u00edtulo 02",name:"HIDRA Ant Cheater",title:'HIDRA <span>Ant Cheater</span>',img:"images/hidra-ac-dragao.webp",free:true,
     tag:"Gr\u00e1tis nos campeonatos",text:"Jogue contra quem joga limpo.",cta:"Baixar pelo launcher",href:"/launcher"},
   {id:"core",n:"Cap\u00edtulo 03",name:"HIDRA CORE",title:'HIDRA <span>CORE</span>',img:"images/painel-core-simbolo.webp",free:true,
@@ -116,7 +116,7 @@ const LUAS=[
     tag:"Em breve",text:"<strong>Clipes da live</strong>: v\u00eddeos e momentos salvos na hora.",cta:"Em breve no launcher",href:"/launcher"}
 ];
 function luas(){
-  return `<section class="bh-home-luas" id="produtos" data-scene="luas" data-luas aria-label="Produtos BLACK HOLE"><div class="bh-luas-pin">
+  return `<section class="bh-home-luas" id="produtos" data-scene="luas" data-cena="produtos" data-luas aria-label="Produtos BLACK HOLE"><div class="bh-luas-pin">
     ${LUAS.map((l,i)=>`<span class="bh-luas-link" data-luas-link="${i}" aria-hidden="true"></span>`).join("")}
     <div class="bh-luas-list">${LUAS.map((l,i)=>`<div class="bh-luas-item bh-luas-item--${l.id}">
       <a class="bh-luas-moon" href="${l.href}" data-luas-moon="${i}" tabindex="-1" aria-hidden="true"><img src="${assetUrl(l.img)}" alt="" width="440" height="440" loading="lazy" decoding="async"></a>
@@ -129,7 +129,29 @@ function luas(){
       <p class="bh-luas-cap" data-luas-cap="${i}" aria-hidden="true"><small>${h(l.n)}</small><b>${h(l.name)}</b></p>
     </div>`).join("")}</div>
     <span class="bh-luas-rail" aria-hidden="true"><i data-luas-bar></i></span>
+    ${launcherAberto()}
   </div></section>`;
+}
+
+/*
+ * Computador (dono, 31 Dez 2026, escolhido por ele no painel de teste): estas peças só aparecem com home-nova.css e
+ * ui/home-nova.js; no celular e no tablet de toque ficam escondidas e a página é a de antes.
+ */
+const nvLinha=(t,l)=>`<span class="bh-nv-ln">${[...t].map((c,i)=>{const m=(t.length-1)/2;return `<i data-dx="${((m-i)*.5).toFixed(2)}" data-dy="${((1-l)*.8).toFixed(1)}" data-i="${Math.abs(m-i)+l*2}">${c===" "?"&nbsp;":h(c)}</i>`;}).join("")}</span>`;
+const LAN_APPS=[["hermes","HIDRA","Optimizer","Windows pronto para jogar","hermes-logo"],["hidra","HIDRA","Ant Cheater","O anti-cheat dos campeonatos","hidra-ac-dragao"],
+  ["core","HIDRA","CORE","Sua tela ao vivo","painel-core-simbolo"],["clip","HIDRA","Clipador","Em breve","hermes-logo"]];
+const LAN_SITE=[["Jogos","/campeonatos","M7 9h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L15 15H9l-.6.8A3 3 0 0 1 3 14v-1a4 4 0 0 1 4-4ZM8 11v3M6.5 12.5h3"],["Campeonatos","/campeonatos","M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"],
+  ["Criar campeonato","/launcher","M12 5v14M5 12h14"],["Guildas","/campeonatos","M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z"],["Ranking","/ranking","M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10M3 20h18"],["Loja","/loja","M5 8h14l-1 13H6L5 8ZM9 8V7a3 3 0 0 1 6 0v1"],
+  ["Carteira","/minha-conta","M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4zM4 7l11-3v3M16 13.5h.01"],["Meu perfil","/minha-conta","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"]];
+/** "Tudo dentro do launcher": cada produto sai da órbita do buraco negro e entra no seu atalho. */
+function launcherAberto(){
+  const img=n=>`<img src="${assetUrl(`images/${n}.webp`)}" alt="" loading="lazy" decoding="async">`;
+  return `<div class="bh-nv-lan"><h2 class="bh-nv-titulo bh-nv-t2">Tudo dentro do <span>launcher</span></h2>
+      <div class="bh-nv-jan"><div class="bh-nv-barra">${img("launcher-logo")}<b>BLACK HOLE</b><i></i><i></i><i></i></div>
+        <p>Seus apps</p><div class="bh-nv-apps">${LAN_APPS.map(([id,a,b,t,i])=>`<a class="bh-nv-app bh-nv-app--${id}" href="/launcher"><span>${img(i)}</span><b>${a} <em>${h(b)}</em></b><small>${h(t)}</small></a>`).join("")}</div>
+        <p>O site em um clique</p><div class="bh-nv-site">${LAN_SITE.map(([t,u,d])=>`<a href="${u}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${h(t)}</a>`).join("")}</div></div>
+      <div class="bh-nv-pe"><a class="bh-nv-bt" href="/launcher">Baixar o launcher</a><small>Windows 10 e 11 · grátis</small></div></div>
+    ${LAN_APPS.map(([id,a,b,,i])=>`<span class="bh-nv-lua bh-nv-lua--${id}" aria-hidden="true">${img(i)}<b>${a} ${h(b)}</b></span>`).join("")}`;
 }
 
 function home({preview=false}={}){
@@ -138,33 +160,38 @@ function home({preview=false}={}){
   const games=Object.values(GAMES).filter(g=>g.id!=="legacy").length;
 
   const hero=`<section class="bh-home-hero" data-scene="hero"><div class="bh-home-pin">
-    <div class="bh-wrap"><div class="bh-home-hero-copy" data-hero-copy>
-      <h1>Boas-Vindas ao VOID</h1>
+    <div class="bh-wrap"><div class="bh-home-hero-copy bh-nv-letra" data-hero-copy>
+      <h1><b class="bh-nv-cel">Boas-Vindas ao <span>VOID</span></b><b class="bh-nv-pc">Bem-vindo à <span>BLACK HOLE</span></b></h1>
       <p class="bh-home-lead">Comunidade, guildas e campeonatos de esports sob uma só identidade.</p>
-      <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre",data:{"hero-dive":""}})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/campeonatos"})}</div>
+      <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre",data:{"hero-dive":""}})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/campeonatos",data:{"hero-explorar":""}})}</div>
     </div></div>
-    <p class="bh-home-inside" data-hero-inside aria-hidden="true"><span>Bem-vindo à</span><strong>BLACK HOLE</strong></p>
+    <p class="bh-home-inside bh-nv-tres" data-hero-inside aria-hidden="true"><span>Bem-vindo à</span><strong>BLACK HOLE</strong><span class="bh-nv-letras">${["UM JOGO","UM TIME","UM PROPÓSITO"].map(nvLinha).join("")}</span></p>
     <div class="bh-home-welcome" data-hero-welcome><div class="bh-wrap">
-      <h2>O que você encontra aqui</h2>
-      <ul class="bh-home-find">${FIND.map(f=>`<li data-find><a href="${h(f.href)}"><strong>${h(f.title)}</strong><span>${h(f.text)}</span></a></li>`).join("")}</ul>
+      <h2>O que você <span>encontra aqui</span></h2>
+      <ul class="bh-home-find">${FIND.map(f=>`<li data-find><a href="${h(f.href)}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${f.icon}"/></svg><strong>${h(f.title)}</strong><span>${h(f.text)}</span></a></li>`).join("")}</ul>
     </div></div>
-    <span class="bh-home-cue" data-hero-cue aria-hidden="true">Role para entrar</span>
+    <span class="bh-home-cue" data-hero-cue aria-hidden="true"><em>Role para entrar</em><b>Role para baixo</b><i></i><i></i><i></i></span>
   </div></section>`;
 
-  const story=`<section class="bh-home-story" id="sobre" data-scene="story"><div class="bh-home-pin">
+  const story=`<section class="bh-home-story" id="sobre" data-scene="story" data-cena="jeitos"><div class="bh-home-pin">
     <div class="bh-wrap"><div class="bh-home-story-inner">
-      <h2>Três jeitos de fazer parte</h2>
+      <h2>Três jeitos <span>de fazer parte</span></h2>
       <div class="bh-home-steps"><div class="bh-home-rail" aria-hidden="true"><i data-rail></i></div>
         ${STEPS.map(step).join("")}</div>
     </div></div>
   </div></section>`;
 
-  const manifesto=`<section class="bh-home-manifesto" data-scene="manifesto"><div class="bh-wrap">
+  const manifesto=`<section class="bh-home-manifesto bh-nv-preso" data-scene="manifesto" data-cena="frase"><div class="bh-wrap">
     <p class="bh-home-fill" data-fill>Não é apenas um jogo. A BLACK HOLE ESPORTS reúne jogadores competitivos, casuais e criadores de conteúdo sob uma só identidade. Cada pessoa constrói seu perfil, encontra uma guilda e vive campeonatos com sua comunidade.</p>
+    <div class="bh-home-frases" data-frases>
+      <p>Não é apenas <span>um jogo.</span></p>
+      <p>A <b>BLACK HOLE ESPORTS</b> reúne jogadores <b>competitivos</b>, <b>casuais</b> e <b>criadores de conteúdo</b> sob <b>uma só identidade</b>.</p>
+      <p>Cada pessoa constrói seu <b>perfil</b>, encontra uma <b>guilda</b> e vive <b>campeonatos</b> com sua comunidade.</p>
+    </div>
   </div></section>`;
 
-  const comunidade=`<section class="bh-home-community" id="comunidade" data-scene="calm"><div class="bh-wrap">
-    <h2 data-chars>Pessoas reais. Uma identidade.</h2>
+  const comunidade=`<section class="bh-home-community" id="comunidade" data-scene="calm" data-cena="numeros"><div class="bh-wrap">
+    <h2 class="bh-nv-titulo" data-chars>Pessoas reais. <span>Uma identidade.</span></h2>
     ${membersBanner()}
     <div class="bh-home-stats" data-stats>
       ${stat(published.length,"campeonatos publicados")}
@@ -187,8 +214,8 @@ function home({preview=false}={}){
     ["Como divulgo o meu perfil?","No seu perfil, use o botão de compartilhar: você copia o link ou gera um QR Code para colocar na live."],
     ["Como consigo o selo de verificado?","O selo é concedido só pela organização da BLACK HOLE. Não é vendido nem pode ser ativado pelo jogador."]
   ];
-  const faq=`<section class="bh-home-faq" id="faq" data-scene="calm"><div class="bh-wrap">
-    <h2 data-chars>Perguntas frequentes</h2>
+  const faq=`<section class="bh-home-faq" id="faq" data-scene="calm" data-cena="perguntas"><div class="bh-wrap">
+    <h2 class="bh-nv-titulo" data-chars>Perguntas <span>frequentes</span></h2>
     <p class="bh-home-faq-lead">O essencial para começar. Não achou a sua dúvida? Fale com a organização no Discord.</p>
     <div class="bh-home-faq-list">${FAQ.map(([q,a])=>`<details class="bh-home-faq-item"><summary>${h(q)}</summary><p>${h(a)}</p></details>`).join("")}</div>
   </div></section>`;
@@ -196,13 +223,13 @@ function home({preview=false}={}){
   // A home termina no FAQ: a seção final "Sua guilda está te esperando" e o botão saíram (dono, 2026-11-20).
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
-    <div class="bh-home" data-home>
-      <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
-      ${hero}${story}${luas()}${manifesto}${marquee()}${comunidade}${faq}<section class="bh-home-end" data-scene="end" aria-hidden="true"></section>
+    <div class="bh-home nv" data-home>
+      <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole><div class="bh-home-void" data-home-void data-video="${assetUrl("media/void-celular.mp4")}"><img src="${assetUrl("images/void-celular.webp")}" alt="" width="1424" height="720" loading="lazy" decoding="async"></div></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
+      ${hero}${story}${luas()}${manifesto}${marquee()}${comunidade}${faq}<section class="bh-home-end" data-scene="end" data-cena="fim"><a class="bh-home-fim" href="/campeonatos">Explorar os jogos</a></section>
       <a class="bh-home-hole-cta" href="/campeonatos" data-hole-cta><small>Próxima parada</small><b><span>Continue</span><span>explorando</span></b><i aria-hidden="true">→</i></a>
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
-    body,styles:["home.css","home-luas.css"],scripts:["ui/home-scroll.js","ui/home-luas.js"],modules:["motion/void-hole.js"]});
+    body,styles:["home.css","home-luas.css","home-nova.css"],scripts:["ui/home-nova.js","ui/home-scroll.js","ui/home-luas.js"],modules:["motion/void-hole.js"]});
 }
 /**
  * Tela de início (dono, 30 Dez 2026: layout 6 "Baralho" do quadro). De um lado a frase do site e "Conhecer o site", que abre

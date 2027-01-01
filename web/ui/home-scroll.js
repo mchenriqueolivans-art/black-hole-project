@@ -20,6 +20,14 @@
   var root=document.querySelector("[data-home]");
   if(!root||!("requestAnimationFrame" in window))return;
   var hole=root.querySelector("[data-home-hole]");
+  /* Modo leve: celular e tablet (dono, 30 Dez 2026: "muito lagado no celular"). O buraco negro é um vídeo curto em
+     loop, gravado da mesma cena do computador; só anda e muda de tamanho (transform). Sem poeira, sem desfoque, e o
+     laço dorme quando a pessoa para de rolar. */
+  var nova=window.BHNova||null;   // página nova do computador (ui/home-nova.js): cenas do buraco negro e ritmo do herói
+  var palco=root.querySelector("[data-home-void]");
+  var leve=!!palco&&window.matchMedia("(max-width:899px),(hover:none) and (pointer:coarse)").matches;
+  var VID={w:627,h:317,cx:.5,cy:.49,r:66.04};   // tamanho no CSS; centro e raio da sombra dentro do vídeo
+  if(leve)root.classList.add("is-leve");
   var clamp=function(v,a,b){return Math.min(b===undefined?1:b,Math.max(a===undefined?0:a,v));};
   var lerp=function(a,b,t){return a+(b-a)*t;};
   var smooth=function(t){return t*t*(3-2*t);};
@@ -42,13 +50,14 @@
     finale:{from:{x:.5,y:1.0,r:.3,e:.45,t:.04,d:1}}
   };
   var NARROW={
-    hero:{path:[[0,{x:.5,y:.28,r:.17,e:0,t:0,d:1}],[.3,{x:.5,y:.45,r:.48,e:.5,t:.3,d:.92}],
-      [.5,{x:.5,y:.45,r:.52,e:.62,t:.3,d:.92}],[.74,{x:.5,y:.15,r:.12,e:.3,t:.2,d:1}],[1,{x:.5,y:.15,r:.12,e:.2,t:.2,d:1}]]},
+    // mergulho: o anel inteiro cabe na tela, no meio do espaço abaixo do cabeçalho; depois sobe e o texto vem logo abaixo dele
+    hero:{path:[[0,{x:.5,y:.28,r:.17,e:0,t:0,d:1}],[.3,{x:.5,y:.54,r:.44,e:.5,t:.3,d:.92}],
+      [.5,{x:.5,y:.54,r:.45,e:.62,t:.3,d:.92}],[.72,{x:.5,y:.2,r:.1,e:.3,t:.2,d:1}],[1,{x:.5,y:.2,r:.1,e:.2,t:.2,d:1}]]},
     story:{from:{x:.84,y:.14,r:.12,e:.1,t:.2,d:.7}},
     luas:{from:{x:.5,y:.12,r:.1,e:.1,t:.2,d:.8},to:{x:.5,y:.08,r:.09,e:.05,t:.2,d:.6}},
     manifesto:{from:{x:.16,y:.16,r:.11,e:0,t:.25,d:.6}},
     calm:{from:{x:.84,y:.14,r:.1,e:0,t:.3,d:.55}},
-    end:{from:{x:.5,y:.5,r:.3,e:.2,t:.2,d:1}},
+    end:{from:{x:.5,y:.44,r:.31,e:.2,t:.2,d:1}},
     finale:{from:{x:.5,y:1.0,r:.36,e:.45,t:.04,d:1}}
   };
 
@@ -62,12 +71,27 @@
   var story=root.querySelector('[data-scene="story"]');
   var steps=story?[].slice.call(story.querySelectorAll("[data-step]")):[];
   var rail=story&&story.querySelector("[data-rail]");
-  var fill=root.querySelector("[data-fill]");
+  var fill=nova?null:root.querySelector("[data-fill]");
   var track=root.querySelector("[data-marquee] .bh-home-marquee-track");
   var words=[],keys=[],wide=true,vh=1;
   // Medidas da página (topo/altura no documento), refeitas em build() — 2026-12-01.
   var geo={hero:null,story:null,fill:null,docH:0,group:0};
   var titles=[].slice.call(root.querySelectorAll("[data-chars]"));
+  // "BLACK HOLE" dentro do anel, letra por letra e em duas linhas (só celular; o bloco inteiro é aria-hidden).
+  var letras=null,noAnel=false,nome=heroInside&&heroInside.querySelector("strong");
+  if(leve&&nome&&window.innerWidth<900){
+    letras=[];var palavras=nome.textContent.trim().split(/\s+/);nome.textContent="";
+    palavras.forEach(function(p,l){
+      var linha=document.createElement("span");linha.className="ln";
+      p.split("").forEach(function(ch,i){
+        var s=document.createElement("i");s.textContent=ch;
+        s.style.setProperty("--dx",(((p.length-1)/2-i)*.5).toFixed(2)+"em");s.style.setProperty("--dy",(l?-.5:.5)+"em");
+        s.style.setProperty("--i",String(Math.abs((p.length-1)/2-i)+l*2));
+        linha.appendChild(s);letras.push(s);
+      });
+      nome.appendChild(linha);
+    });
+  }
   var stage=null,lastY=window.scrollY,vel=0,marqueeX=0,stepOn=-2,wordsOn=-1,last=0;
 
   // Manifesto: cada palavra vira um <span>; o texto inteiro continua no aria-label.
@@ -87,7 +111,7 @@
      aparelho) por cima do buraco negro. Segue o mesmo palco; com energia alta os
      traços esticam e as estrelas caem para dentro, cobrindo a tela no mergulho. */
   var dust=root.querySelector("[data-home-dust]");
-  var dctx=dust&&dust.getContext?dust.getContext("2d"):null;
+  var dctx=!leve&&dust&&dust.getContext?dust.getContext("2d"):null;
   var dustWide=null;   // layout (largo/estreito) das partículas sorteadas
   var TAU=Math.PI*2,parts=[],falls=[],dw=1,dh=1,ddpr=1;
   var TONES=["255,255,255","226,216,255","178,150,255","132,78,240"];
@@ -171,12 +195,13 @@
   }
 
   function build(){
-    vh=window.innerHeight||1;
+    // No celular a barra de endereço muda innerHeight no meio da rolagem; clientHeight fica parado.
+    vh=(leve?document.documentElement.clientHeight:window.innerHeight)||1;
     wide=window.innerWidth>=900;
-    var table=wide?WIDE:NARROW;
+    var table=!wide?NARROW:nova?nova.cenas(WIDE):WIDE;
     keys=[];
     [].forEach.call(root.querySelectorAll("[data-scene]"),function(el){
-      var spec=table[el.getAttribute("data-scene")];
+      var spec=table[wide&&nova&&el.getAttribute("data-cena")||el.getAttribute("data-scene")];
       if(!spec)return;
       var top=docTop(el),h=el.offsetHeight;
       if(spec.path&&h>vh*1.2){
@@ -196,6 +221,8 @@
     keys.sort(function(a,b){return a.y-b.y;});
     if(keys.length)keys[0].y=0;
     stepOn=-2;
+    if(leve&&track)track.style.setProperty("--volta","-"+geo.group+"px");   // a faixa anda por CSS
+    acorda();
   }
 
   function target(y){
@@ -213,8 +240,10 @@
 
   // Só escreve no estilo quando o valor muda: parado, o laço não força o navegador a refazer nada.
   function st(el,k,v){var c=el.__bhSt||(el.__bhSt={});if(c[k]!==v){c[k]=v;el.style[k]=v;}}
+  var ligado=false;
+  function acorda(){if(leve&&!ligado){ligado=true;last=0;requestAnimationFrame(frame);}}
   function frame(now){
-    requestAnimationFrame(frame);
+    if(!leve)requestAnimationFrame(frame);
     var dt=Math.min(.1,last?(now-last)/1000:0);last=now;
     var y=window.scrollY;
     vel=lerp(vel,y-lastY,.25);lastY=y;
@@ -229,18 +258,22 @@
       stage.t=lerp(stage.t,goal.t,k);stage.d=lerp(stage.d,goal.d,k);
       hole.voidStage={x:stage.x,y:stage.y,r:stage.r,energy:stage.e,tilt:stage.t};
       st(hole,"opacity",stage.d.toFixed(3));
+      if(leve){
+        var kv=stage.r*Math.min(window.innerWidth,vh)/VID.r;
+        st(palco,"transform","translate3d("+(stage.x*window.innerWidth-VID.w*VID.cx*kv).toFixed(1)+"px,"+(stage.y*vh-VID.h*VID.cy*kv).toFixed(1)+"px,0) scale("+kv.toFixed(4)+")");
+      }
       if(dctx)dustDraw(dt);
       // "Continue explorando": fica no centro do buraco negro e só aparece no fim da página.
       if(holeCta){
         var rest=geo.docH-(y+vh);
-        var show=wide?clamp(1-rest/(vh*.28)):0;
+        var show=wide||leve?clamp(1-rest/(vh*.28)):0;
         if(show>0){
           var size=stage.r*Math.min(window.innerWidth,vh)*1.62;
           st(holeCta,"left",(stage.x*window.innerWidth).toFixed(1)+"px");
           st(holeCta,"top",(stage.y*vh).toFixed(1)+"px");
           st(holeCta,"width",size.toFixed(1)+"px");
           st(holeCta,"height",size.toFixed(1)+"px");
-          st(holeCta,"fontSize",Math.max(10,size*.066).toFixed(1)+"px");
+          st(holeCta,"fontSize",Math.max(leve?13:10,size*.066).toFixed(1)+"px");
         }
         st(holeCta,"opacity",show.toFixed(3));
         st(holeCta,"visibility",show>0?"visible":"hidden");
@@ -250,19 +283,27 @@
 
     // 2. herói
     if(hero&&geo.hero&&heroCopy){
-      var p=progress(geo.hero,y),c=clamp(p/.18);
+      var p=progress(geo.hero,y);if(wide&&nova)p=nova.progresso(p);
+      var c=clamp(p/.18);
       st(heroCopy,"transform","translate3d(0,"+(-80*c).toFixed(1)+"px,0)");
       st(heroCopy,"opacity",(1-c).toFixed(3));
-      st(heroCopy,"filter",c>.01?"blur("+(c*8).toFixed(1)+"px)":"");
+      if(!leve)st(heroCopy,"filter",c>.01?"blur("+(c*8).toFixed(1)+"px)":"");
       st(heroCopy,"pointerEvents",c>.5?"none":"");
       st(heroCopy,"visibility",c>=1?"hidden":"");
-      if(heroInside){
+      if(heroInside&&letras&&!wide){
+        // Celular: as letras saem do centro do buraco negro (a animação é do CSS, .is-in); indo embora, o texto passa pela câmera.
+        var sai=clamp((p-.5)/.09),dentro=p>.2&&p<.6;
+        if(dentro!==noAnel){noAnel=dentro;heroInside.classList.toggle("is-in",dentro);}
+        st(heroInside,"opacity",dentro?(1-sai).toFixed(3):"0");
+        st(heroInside,"transform","scale("+(1+sai*.35).toFixed(3)+")");
+      }else if(heroInside){
         var enter=clamp((p-.23)/.09),leave=1-clamp((p-.5)/.07),ins=enter*leave;
         st(heroInside,"opacity",ins.toFixed(3));
         st(heroInside,"transform","scale("+(.86+clamp((p-.23)/.34)*.2).toFixed(3)+")");
-        st(heroInside,"filter",ins<.99?"blur("+((1-ins)*8).toFixed(1)+"px)":"");
+        if(!leve)st(heroInside,"filter",ins<.99?"blur("+((1-ins)*8).toFixed(1)+"px)":"");
       }
-      if(heroCue)st(heroCue,"opacity",(1-clamp(p/.06)).toFixed(3));
+      // Celular: a dica de rolar acompanha o mergulho e só sai quando chega "O que você encontra aqui".
+      if(heroCue)st(heroCue,"opacity",(1-(leve&&!wide?clamp((p-.56)/.08):clamp(p/.06))).toFixed(3));
       if(heroWelcome){
         var wv=clamp((p-.66)/.12);
         st(heroWelcome,"opacity",wv.toFixed(3));
@@ -302,7 +343,7 @@
 
 
     // 5. faixa dos jogos
-    if(track){
+    if(track&&!leve){
       var group=geo.group;
       if(group){
         marqueeX-=(.45+Math.min(Math.abs(vel),60)*.14)*(dt*60||1);
@@ -310,10 +351,16 @@
         st(track,"transform","translate3d("+marqueeX.toFixed(1)+"px,0,0)");
       }
     }
+    if(leve){
+      if(hole&&hole.aoMover)hole.aoMover();       // luas em órbita: mesmo quadro, sem outro laço
+      var falta=goal&&stage?Math.abs(goal.x-stage.x)+Math.abs(goal.y-stage.y)+Math.abs(goal.r-stage.r)+Math.abs(goal.d-stage.d):0;
+      if(dt&&falta<.0015&&Math.abs(vel)<.05)ligado=false;
+      else requestAnimationFrame(frame);
+    }
   }
 
   // Títulos [data-chars]: entram letra por letra ao aparecer (o texto fica no aria-label).
-  titles.forEach(function(el){
+  if(!leve&&!nova)titles.forEach(function(el){      // no celular o título entra inteiro, sem uma camada por letra
     var text=el.textContent.replace(/[ ]+/g," ").trim(),n=0;
     el.setAttribute("aria-label",text);el.textContent="";
     text.split(" ").forEach(function(word,i){
@@ -327,11 +374,34 @@
     });
   });
 
+  /* Celular (dono, 31 Dez 2026). Frases do manifesto: as palavras aparecem devagar, uma a uma, quando a frase entra na
+     tela, e ficam. A ordem vai em --i; o tempo é do CSS. */
+  var frases=leve?[].slice.call(root.querySelectorAll("[data-frases] p")):[];
+  frases.forEach(function(p){
+    var n=0;
+    (function anda(no){
+      [].slice.call(no.childNodes).forEach(function(f){
+        if(f.nodeType===1)return anda(f);
+        if(f.nodeType!==3)return;
+        var pedacos=document.createDocumentFragment();
+        f.textContent.split(/(\s+)/).forEach(function(t){
+          if(!t.trim()){if(t)pedacos.appendChild(document.createTextNode(" "));return;}
+          var w=document.createElement("i");w.textContent=t;w.style.setProperty("--i",String(n++));pedacos.appendChild(w);
+        });
+        no.replaceChild(pedacos,f);
+      });
+    })(p);
+  });
+  if(frases.length&&"IntersectionObserver" in window){
+    var fio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("is-on");fio.unobserve(e.target);}});},{rootMargin:"0px 0px -18% 0px",threshold:.2});
+    frases.forEach(function(p){fio.observe(p);});
+  }else frases.forEach(function(p){p.classList.add("is-on");});
+
   // títulos letra por letra: entram quando chegam a 85% da altura da janela
   if("IntersectionObserver" in window){
     var tio=new IntersectionObserver(function(entries){
       entries.forEach(function(entry){if(entry.isIntersecting){entry.target.classList.add("in");tio.unobserve(entry.target);}});
-    },{rootMargin:"0px 0px -15% 0px"});
+    },{rootMargin:leve?"0px 0px -4% 0px":"0px 0px -15% 0px"});   // no celular o título não deixa um buraco esperando
     titles.forEach(function(el){tio.observe(el);});
   }else titles.forEach(function(el){el.classList.add("in");});
 
@@ -363,15 +433,39 @@
     dive.addEventListener("click",function(event){
       if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       event.preventDefault();event.stopPropagation();
-      var goal=docTop(hero)+Math.max(0,hero.offsetHeight-vh)*.4;
+      var goal=docTop(hero)+Math.max(0,hero.offsetHeight-vh)*(nova?nova.rolagem(.4):.4);
       var lenis=window.BHMotion&&window.BHMotion.lenis;
       if(lenis&&lenis.scrollTo)lenis.scrollTo(goal,{duration:2.2});
       else window.scrollTo({top:goal,behavior:"smooth"});
     });
   }
 
+  // O vídeo só vem depois da página pronta; com economia de dados (ou se o aparelho não deixar tocar) fica a foto.
+  function video(){
+    var rede=navigator.connection||{};
+    if(!leve||palco.querySelector("video")||rede.saveData||/2g/.test(rede.effectiveType||""))return;
+    var v=document.createElement("video");
+    v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute("muted","");v.setAttribute("playsinline","");
+    v.setAttribute("aria-hidden","true");v.tabIndex=-1;v.disablePictureInPicture=true;v.preload="auto";
+    v.addEventListener("playing",function(){v.classList.add("is-on");},{once:true});
+    v.src=palco.getAttribute("data-video");palco.appendChild(v);
+    var toca=function(){var p=v.play();if(p&&p.catch)p.catch(function(){});};
+    toca();
+    document.addEventListener("visibilitychange",function(){if(document.hidden)v.pause();else toca();});
+    window.addEventListener("pageshow",toca);
+    // Economia de bateria do iPhone: só toca depois do primeiro toque.
+    window.addEventListener("touchend",function(){if(v.paused)toca();},{once:true,passive:true});
+  }
+
+  // A dica de rolar também responde ao toque.
+  if(leve&&heroCue&&dive)heroCue.addEventListener("click",function(){dive.click();});
+
   root.classList.add("is-live");
   build();
+  if(leve){
+    window.addEventListener("scroll",acorda,{passive:true});
+    if(document.readyState==="complete")video();else window.addEventListener("load",video);
+  }
   // Celular: a barra de endereço some/volta e dispara resize só na altura. O
   // refresh do motor (ScrollTrigger) só roda quando a largura muda ou a altura
   // muda de verdade (mais de 160px); os pontos de passagem são sempre refeitos.
@@ -387,9 +481,13 @@
       }
     },120);
   }
-  window.addEventListener("resize",rebuild);
+  window.addEventListener("resize",function(){
+    // Celular: a barra de endereço some e volta no meio da rolagem; isso não refaz as contas.
+    if(leve&&window.innerWidth===refW&&Math.abs(window.innerHeight-refH)<160)return;
+    rebuild();
+  });
   if(window.ResizeObserver)new ResizeObserver(function(){if(Math.abs(document.documentElement.scrollHeight-geo.docH)>2)rebuild();}).observe(document.body);
   window.addEventListener("load",build);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(build);
-  requestAnimationFrame(frame);
+  if(leve)acorda();else requestAnimationFrame(frame);
 })();

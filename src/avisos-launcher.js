@@ -14,9 +14,9 @@ const PARADO=30,NA_FILA=5,GUARDA_MS=10000;
 function fila(userId){
   const p=pv.ativaDe(userId);
   if(!p||p.origem!=="fila"||!["pagando","liberada"].includes(p.status))return null;
-  const eu=store.row("SELECT pago_em FROM pv_jogadores WHERE partida_id=? AND discord_id=? AND saiu_em IS NULL",p.id,String(userId));
+  const eu=store.row("SELECT pago_em,deve_cents FROM pv_jogadores WHERE partida_id=? AND discord_id=? AND saiu_em IS NULL",p.id,String(userId));
   if(!eu)return null;
-  const aviso=texto=>({id:"fila-"+p.id,tipo:"fila",titulo:"Fila encontrada",texto:`${pv.NOME_FILA[p.por_time]}, ${reais(p.valor_cents)} por jogador. ${texto}`,
+  const aviso=texto=>({id:"fila-"+p.id,tipo:"fila",titulo:"Fila encontrada",texto:`${pv.NOME_FILA[p.por_time]}, ${eu&&eu.deve_cents!=null?`você paga ${reais(eu.deve_cents)}`:`${reais(p.valor_cents)} por jogador`}. ${texto}`,
     logo:"",botao:"ENTRAR",jogo:p.game_id,aba:"valendo",url:`/jogo/${p.game_id}/valendo`});
   if(eu.pago_em)return store.row("SELECT 1 x FROM pv_partidas WHERE id=? AND criado_em>=datetime('now','-1 minutes')",p.id)?aviso("A sua parte já está paga."):null;
   const s=Number(store.row("SELECT CAST(strftime('%s',?) AS INTEGER)-CAST(strftime('%s','now') AS INTEGER) v",p.prazo_pagar).v);
