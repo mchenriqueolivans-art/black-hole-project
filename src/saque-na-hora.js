@@ -55,6 +55,7 @@ const pagoSozinhoHoje=()=>Number(store.row(`SELECT COALESCE(SUM(amount_cents),0)
  *  2. Conta nova no site (menos de 7 dias).
  *  3. Ganhou 3 ou mais partidas valendo do MESMO jogador (sinal de alguém perdendo de propósito).
  *  4. Recebeu dinheiro (partida valendo, doação, aluguel, prêmio ou sobra de campeonato de jogador) de conta nova.
+ *     Vale também o colega de time que abriu mão da parte dele do prêmio no combinado.
  *  5. Ganhou de alguém que perdeu 3 ou mais partidas valendo em 24 h (sinal de alguém "entregando" dinheiro).
  */
 function avisos(w){
@@ -84,7 +85,20 @@ function avisos(w){
     JOIN pv_jogadores me ON me.partida_id=p.id AND me.discord_id=? AND me.lado=p.vencedor AND me.saiu_em IS NULL
     JOIN pv_jogadores c ON c.partida_id=p.id AND c.lado=p.vencedor AND ((c.capitao=1 AND p.paga='capitao') OR c.deve_cents>p.valor_cents) AND c.discord_id!=me.discord_id AND c.pago_em IS NOT NULL AND c.devolvido_em IS NULL
     WHERE p.status='finalizada' AND p.finalizada_em>datetime('now','-7 days')`,id);
-  for(const v of [...vitorias,...patrocinado])if(Number(v.pago_cents)>0&&store.row("SELECT 1 x FROM user_accounts WHERE discord_id=? AND created_at>datetime('now','-7 days')",v.x))
+  // Combinado em que o colega pagou a parte dele (ou menos) e abriu mão do prêmio: conta o que ele deixou de receber pelo
+  // que pagou, quando foi esta conta que ficou com mais do que a parte dela.
+  const cedeu=[];
+  for(const p of store.all(`SELECT p.id,p.vencedor,p.valor_cents FROM pv_partidas p
+    JOIN pv_jogadores me ON me.partida_id=p.id AND me.discord_id=? AND me.lado=p.vencedor AND me.saiu_em IS NULL AND me.deve_cents IS NOT NULL
+    WHERE p.status='finalizada' AND p.finalizada_em>datetime('now','-7 days')`,id)){
+    const time=store.all(`SELECT j.discord_id x,j.pago_cents pago,j.deve_cents deve,COALESCE((SELECT SUM(r.amount_cents) FROM pv_premios r WHERE r.partida_id=j.partida_id AND r.discord_id=j.discord_id AND r.revertido_em IS NULL),0) ganhou
+      FROM pv_jogadores j WHERE j.partida_id=? AND j.lado=? AND j.saiu_em IS NULL AND j.pago_em IS NOT NULL AND j.devolvido_em IS NULL`,p.id,p.vencedor);
+    const pagaram=time.reduce((t,j)=>t+Number(j.pago),0),premio=time.reduce((t,j)=>t+Number(j.ganhou),0);
+    const falta=j=>pagaram?Math.floor(premio*Number(j.pago)/pagaram)-Number(j.ganhou):0,folga=premio/100;   // folga: arredondamento da %
+    if(!time.some(j=>j.x===id&&falta(j)< -folga))continue;
+    for(const j of time)if(j.x!==id&&Number(j.deve)<=Number(p.valor_cents)&&falta(j)>folga)cedeu.push({x:j.x,pago_cents:falta(j)});   // quem pagou a mais já está acima
+  }
+  for(const v of [...vitorias,...patrocinado,...cedeu])if(Number(v.pago_cents)>0&&store.row("SELECT 1 x FROM user_accounts WHERE discord_id=? AND created_at>datetime('now','-7 days')",v.x))
     novos.set(v.x,(novos.get(v.x)||0)+Number(v.pago_cents||0));
   for(const d of store.all(`SELECT d.from_id x,d.amount_cents v FROM wallet_donations d JOIN user_accounts u ON u.discord_id=d.from_id
     WHERE d.to_id=? AND d.status='approved' AND d.created_at>datetime('now','-7 days') AND u.created_at>datetime('now','-7 days')`,id))

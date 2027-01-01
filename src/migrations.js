@@ -1921,6 +1921,14 @@ const MIGRATIONS=Object.freeze([
       ALTER TABLE pv_jogadores ADD COLUMN expulso INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE pv_partidas ADD COLUMN revanche_de INTEGER;
       CREATE INDEX pv_partidas_revanche ON pv_partidas(revanche_de) WHERE revanche_de IS NOT NULL;`)
+  },
+  {
+    version:86,
+    name:"valendo_sala_protecoes",
+    // Chat do time: cada um lê só o que foi dito depois que entrou no lado (última mensagem que já existia na hora).
+    // pv_times.caiu_ate: o combinado aceito caiu porque o time mudou; o JOGAR espera até essa hora para todos verem.
+    up:db=>db.exec(`ALTER TABLE pv_jogadores ADD COLUMN chat_desde INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE pv_times ADD COLUMN caiu_ate INTEGER;`)
   }
 ]);
 

@@ -22,10 +22,10 @@ test("banco do ar (até a 80) recebe só o Diário (81) e nenhuma linha antiga m
   const fonte=new DatabaseSync(process.env.DB_PATH);
   for(const t of fonte.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'di_%' AND name NOT IN ('schema_migrations','elo_visto') AND type='table'").all())db.exec(t.sql);
   db.exec("ALTER TABLE pv_fila_membros DROP COLUMN pronto_em");   // veio depois da 80
-  // 84 e 85 (combinado, votação e revanche, do L4): também vieram depois
+  // 84 a 86 (combinado, votação, revanche e chat do time): também vieram depois
   db.exec("DROP TABLE pv_times;DROP TABLE pv_votos;DROP TABLE pv_revanche;ALTER TABLE pv_partidas DROP COLUMN revanche_de;ALTER TABLE pv_fila DROP COLUMN combinado");
   for(const c of ["paga_cents","recebe_pct"])db.exec(`ALTER TABLE pv_fila_membros DROP COLUMN ${c}`);
-  for(const c of ["deve_cents","recebe_pct","prop_cents","prop_pct","prop_ok","expulso"])db.exec(`ALTER TABLE pv_jogadores DROP COLUMN ${c}`);
+  for(const c of ["deve_cents","recebe_pct","prop_cents","prop_pct","prop_ok","expulso","chat_desde"])db.exec(`ALTER TABLE pv_jogadores DROP COLUMN ${c}`);
   db.exec("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
   for(const m of MIGRATIONS.filter(m=>m.version<=80))db.prepare("INSERT INTO schema_migrations(version,name) VALUES(?,?)").run(m.version,m.name);
   db.prepare("INSERT INTO wallet_deposits(discord_id,amount_cents,status,payment_id,approved_at) VALUES('980000000000000999',12345,'approved','x1','2026-12-01')").run();

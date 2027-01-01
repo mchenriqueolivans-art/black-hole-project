@@ -357,16 +357,16 @@ function guardSender(me,now){
   if(sent(5000)>=PER_5S||sent(60000)>=PER_MIN)fail("Calma! Espere um pouco para mandar outra mensagem.");
 }
 /** Quem participa do canal (para ler e denunciar). */
-function canSee(me,channel){
+function canSee(me,channel,msgId){
   const dm=/^dm:[a-z0-9-]+:(\d{16,22}):(\d{16,22})$/.exec(channel);
   if(dm)return dm[1]===String(me)||dm[2]===String(me);
   const g=/^guild:(\d+)$/.exec(channel);
-  if(!g)return require("./chat-partida").canSee(me,channel);
+  if(!g)return require("./chat-partida").canSee(me,channel,msgId);
   return Boolean(community.member(Number(g[1]),String(me)));
 }
 function report(me,messageId,reason,now=Date.now()){
   const msg=store.row("SELECT id,channel,sender_id,body,kind FROM chat_messages WHERE id=?",Number(messageId));
-  if(!msg||!canSee(me,msg.channel))fail("Mensagem não encontrada.");
+  if(!msg||!canSee(me,msg.channel,msg.id))fail("Mensagem não encontrada.");
   if(msg.sender_id===String(me))fail("Você não pode denunciar a sua própria mensagem.");
   if(msg.kind==="removed")fail("Essa mensagem já foi removida.");
   const recent=store.row("SELECT COUNT(*) n FROM chat_reports WHERE reporter_id=? AND created_at>?",String(me),now-60*60*1000).n;

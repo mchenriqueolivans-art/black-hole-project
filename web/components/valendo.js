@@ -476,20 +476,21 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
   const T=v.time,nomeDe=id=>{const j=v.lados.flatMap(l=>l.jogadores).find(x=>x.id===id);return j?j.id===me?"Você":j.name:"Jogador";},avDe=id=>avatar(v.lados.flatMap(l=>l.jogadores).find(x=>x.id===id)||{});
   const cabP=(t,d,relogio)=>`<header><h2>${t} <em>${d}</em></h2>${relogio}</header>`;
   let painel="";
+  const caiu=T&&meuL.caiu?`<p><b>O combinado caiu</b> porque o time mudou. Agora cada um paga ${h(reais(v.valor))}.</p>`:"";
   if(T&&T.votacao){
     painel=`<section class="bh-sala-painel is-voto" data-pv-k="voto">${cabP("Vote no","capitão",`<b class="bh-sala-relogio" data-pv-falta="${Math.ceil(T.votacao.falta)}">${Math.ceil(T.votacao.falta/1000)}s</b>`)}
       <div class="bh-voto-ls">${meuL.jogadores.map(j=>{const n=T.votacao.votos[j.id]||0,meu=T.votacao.meu===j.id;return `<form method="post" action="/valendo/votar" data-pv-k="${h(j.id)}">${hid}<input type="hidden" name="alvo" value="${h(j.id)}"><button type="submit" class="bh-voto${meu?" is-meu":""}" aria-pressed="${meu}">${avatar(j)}<b>${h(j.id===me?"Você":j.name)}</b><small>${meu?"Seu voto":"Votar"}</small><i>${n} voto${n===1?"":"s"}</i></button></form>`;}).join("")}</div>
-      <p>O capitão escolhe quanto cada um paga e informa o resultado. ${T.votacao.votaram} de ${meuL.jogadores.length} votaram.</p></section>`;
+      <p>O capitão escolhe quanto cada um paga e informa o resultado. ${T.votacao.votaram} de ${meuL.jogadores.length} votaram.</p>${caiu}</section>`;
   }else if(T&&T.proposta){
     const P=T.proposta,minha=P.partes.find(x=>x.id===me),volta=v.valor-minha.paga;
     painel=`<section class="bh-sala-painel is-prop" data-pv-k="prop">${cabP("Quem paga","por quem",`<b class="bh-sala-relogio" data-pv-falta="${Math.ceil(P.falta)}">${Math.ceil(P.falta/1000)}s</b>`)}
       <ul>${P.partes.map(x=>`<li${x.id===me?' class="is-me"':""}>${avDe(x.id)}<b>${h(nomeDe(x.id))}</b><span>paga <i>${h(x.paga?reais(x.paga):"nada")}</i></span><span>recebe <i class="is-ok">${h(x.recebe?reais(x.recebe):"nada")}</i></span><em class="${x.aceitou?"is-ok":""}">${x.aceitou?"Aceitou":"Esperando"}</em></li>`).join("")}</ul>
-      ${P.aceitei?`<p>Você aceitou. Vale quando todos do time aceitarem.</p>`:`<p>${P.extra?`Você paga ${h(reais(minha.paga))}: mais ${h(reais(P.extra))} ficam separados agora.`:volta>0?`Você paga ${h(reais(minha.paga))}: ${h(reais(volta))} voltam para a sua carteira no JOGAR.`:`Você paga ${h(reais(minha.paga))}, como já pagou.`}</p>
+      ${P.normal?"<p><b>Voltar ao normal:</b> cada um paga a sua parte e o prêmio é igual.</p>":""}${P.aceitei?`<p>Você aceitou. Vale quando todos do time aceitarem.</p>`:`<p>${P.extra?`Você paga ${h(reais(minha.paga))}: mais ${h(reais(P.extra))} ficam separados agora.`:volta>0?`Você paga ${h(reais(minha.paga))}: ${h(reais(volta))} voltam para a sua carteira no JOGAR.`:P.normal?`Aceitando, você paga ${h(reais(minha.paga))}. Recusando, vale o combinado de antes.`:`Você paga ${h(reais(minha.paga))}, como já pagou.`}</p>
       <div class="bh-prop-acoes">${saldo<P.extra?`<button type="button" class="bh-comb-ok" data-wallet-open data-wallet-tab="dep">Adicionar saldo</button>`:`<form method="post" action="/valendo/sala/aceitar">${hid}<input type="hidden" name="sim" value="1"><input type="hidden" name="termo" value="${h(P.termo)}"><button class="bh-comb-ok" type="submit">Aceitar</button></form>`}
         <form method="post" action="/valendo/sala/aceitar">${hid}<input type="hidden" name="sim" value="0"><button class="bh-comb-volta" type="submit">Recusar</button></form></div>`}</section>`;
   }else if(T){
     const cap=meuL.jogadores.find(j=>j.capitao)||{};
-    painel=`<section class="bh-sala-painel is-cap" data-pv-k="cap">${!T.cheio?`<p><b>Quando o seu time completar</b>, vocês votam no capitão e ele escolhe quanto cada um paga.</p>`
+    painel=`<section class="bh-sala-painel is-cap" data-pv-k="cap">${caiu}${!T.cheio?`<p><b>Quando o seu time completar</b>, vocês votam no capitão e ele escolhe quanto cada um paga.</p>`
       :`<p><b>${cap.id===me?"Você é o capitão":`${h(cap.name)} é o capitão`}</b>${meuL.combinado?" · combinado aceito, está embaixo de cada nome":cap.id===me?"":" · pode mudar quanto cada um paga"}</p>${T.podeCombinar?`<button type="button" class="bh-comb-ok" data-pv-open="pv-combinar" aria-haspopup="dialog">Quanto cada um paga</button>`:""}`}</section>`;
   }else if(v.revanche&&eu){
     const R=v.revanche,todos=v.lados.flatMap(l=>l.jogadores);
@@ -503,7 +504,7 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
   const big=(txt,sub,{btn="",dis=false,cls=""}={})=>btn?`<button class="bh-sala-play${cls}" ${btn}${dis?" disabled":""}><b>${h(txt)}</b><small>${sub}</small></button>`:`<div class="bh-sala-play is-wait${cls}"><b>${h(txt)}</b><small>${sub}</small></div>`;
   const informaram=v.lados.filter(l=>l.jogadores.length&&l.resultado).length,comGente=v.lados.filter(l=>l.jogadores.length).length;
   // O JOGAR espera a votação de capitão e a resposta de quem paga, dos dois times.
-  const espera=v.lados.some(l=>l.votando)?"Votação aberta":v.lados.some(l=>l.propondo)?"Acertando quem paga":"";
+  const espera=v.lados.some(l=>l.votando)?"Votação aberta":v.lados.some(l=>l.propondo)?"Acertando quem paga":v.lados.some(l=>l.caiu)?"Um combinado caiu: aguarde":"";
   let acao;
   if(aberta&&v.dono)acao=`<form method="post" action="/valendo/iniciar">${csrf(session)}<input type="hidden" name="id" value="${v.id}">${big("Jogar",!v.podeIniciar?"Faltam jogadores":espera||"Todos prontos",{btn:'type="submit"',dis:!v.podeIniciar||Boolean(espera)})}</form>`;
   else if(aberta&&eu)acao=big("Jogar",v.podeIniciar&&espera||"Esperando o dono apertar");
