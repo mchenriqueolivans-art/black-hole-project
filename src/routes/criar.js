@@ -17,8 +17,9 @@ const referrals=require("../referrals");
 const view=require("../../web/components/criar");
 
 const PLANOS=["hidra-controle-7-dias","hidra-controle-vitalicio"];
-// Único jogo com criação de campeonato aberta pelo site (dono, 19 Dez 2026); no launcher, todos.
-const SITE_JOGO="el-rush";
+// Jogos com criação de campeonato pelo site: ligados no /admin/jogos (função criarSite). No launcher, todos.
+const R=require("../jogo-recursos");
+const jogoDoSite=v=>R.tem(String(v||""),"criarSite")?String(v):"";
 const MEU_RE=/^\/criar\/meu\/(\d{1,9})$/;
 
 // Pix do prêmio do campeonato (dono, 18 Dez 2026): /loja/premio/:id abre no navegador (o launcher manda /loja para fora).
@@ -68,7 +69,8 @@ async function get(res,path,u,session,{send,errorPage}){
     const criou=Boolean(store.row(`SELECT 1 x FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id WHERE c.owner_id=? AND t.status<>'cancelled' LIMIT 1`,String(session.userId)));
     let ativo=false;try{ativo=require("../painel-campeonato").temAtivo(session.userId);}catch{ativo=false;}
     const preco=Number((C.produto()||{}).price_cents||100);
-    send(res,200,require("../../web/components/crie").crieSeuCampeonatoPage({preco,criou,ativo,jogo:require("../games").findGame(SITE_JOGO),gratis:C.gratis(SITE_JOGO)}));
+    const jid=jogoDoSite(u.searchParams.get("jogo"))||R.primeiro("criarSite");
+    send(res,200,require("../../web/components/crie").crieSeuCampeonatoPage({preco,criou,ativo,jogo:require("../games").findGame(jid),gratis:C.gratis(jid)}));
     return true;
   }
   if(path==="/criar"){
@@ -76,7 +78,7 @@ async function get(res,path,u,session,{send,errorPage}){
     const ok="";
     const erro=u.searchParams.get("erro")?"Não foi possível pagar a taxa agora. Confira o seu saldo e tente de novo.":"";
     // ?jogo=el-rush (vindo do site): o formulário mostra só esse jogo, já escolhido.
-    const soJogo=u.searchParams.get("jogo")===SITE_JOGO?SITE_JOGO:"";
+    const soJogo=jogoDoSite(u.searchParams.get("jogo"));
     const livre=soJogo&&C.gratis(soJogo)?{credito:"gratis"}:{};
     send(res,200,view.criarPage(session,await dados(session,{aba,ok,erro,soJogo,...livre})));
     return true;

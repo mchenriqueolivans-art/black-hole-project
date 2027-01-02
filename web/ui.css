@@ -824,7 +824,7 @@ body:has(.bh-console) .bh-brand{font-size:19px}
 .bh-gc[data-game="valorant"]{--gc:255,84,98}
 .bh-gc[data-game="superhero"]{--gc:34,211,238}
 .bh-gc[data-game="gta-vi"]{--gc:255,112,176}
-.bh-gc[data-game="free-fire"]{--gc:255,150,40}
+.bh-gc[data-game="free-fire"]{--gc:169,112,255}
 .bh-gc[data-game="fortnite"]{--gc:72,170,255}
 .bh-gc[data-game="capa-hero"]{--gc:139,92,246}
 .bh-gc[data-game="el-rush"]{--gc:250,204,21}

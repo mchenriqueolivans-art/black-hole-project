@@ -32,7 +32,8 @@
 const crypto=require("node:crypto");
 const store=require("./store");
 
-const JOGOS=new Set(["el-rush"]);
+// Jogos com Partida Valendo: ligados no /admin/jogos (src/jogo-recursos.js); antes era só "el-rush" escrito aqui.
+const JOGOS=require("./jogo-recursos").conjunto("valendo");
 const MIN_CENTS=100;          // R$ 1 por jogador
 const MAX_CENTS=50000;        // R$ 500 por jogador
 const VALORES_FILA=Object.freeze([200,500,1000,2000,5000]);
@@ -1192,7 +1193,7 @@ function ver(p,viewerId,{staff=false}={}){
   const dono=Boolean(me)&&p.origem==="sala"&&p.criador_id===me;
   const veSenha=staff||((eu||souEsp)&&liberada)||(dono&&p.status!=="cancelada");
   const ops=String(p.opcoes||"").split(",").filter(o=>OPCOES[o]);
-  return {id:p.id,codigo:p.codigo,origem:p.origem,game:p.game_id,status:p.status,porTime:p.por_time,formato:NOME_FORMATO[p.por_time],
+  return {id:p.id,codigo:p.codigo,origem:p.origem,game:p.game_id,status:p.status,liberadaEm:p.liberada_em?Date.parse(String(p.liberada_em).replace(" ","T")+"Z"):null,porTime:p.por_time,formato:NOME_FORMATO[p.por_time],
     nome:p.nome||(p.origem==="fila"?"Partida "+NOME_FILA[p.por_time]:"Sala"),modoJogo:p.modo_jogo||null,
     modoNome:p.modo_jogo?MODOS_JOGO[p.modo_jogo]+" · "+(EQUIPES[p.por_time]||NOME_FORMATO[p.por_time]):"Fila · "+NOME_FORMATO[p.por_time],
     times,rodadas:p.rodadas||null,opcoes:ops,opcoesNomes:ops.map(o=>OPCOES[o]),

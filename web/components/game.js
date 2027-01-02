@@ -317,7 +317,9 @@ function cupCard(t,{session,hot,loginHref,dest}){
 }
 // Vitrine de jogo (dono, 19 Dez 2026, só El Rush): no lugar da caixa vazia, faixa de números, Top 4 guildas
 // e a chamada "A glória não se ganha" com o botão Crie Seu Campeonato (a criação pelo site é só do El Rush).
-const SHOWCASE=new Set(["el-rush"]);
+const SHOWCASE=new Set(["el-rush"]); // só vale na gameShell, guardada sem uso desde 20 Dez 2026
+// Botão "Crie seu campeonato": pelo site nos jogos com criarSite ligado; nos outros, o launcher (lá todos criam).
+const crieHref=id=>require("../../src/jogo-recursos").tem(id,"criarSite")?"/crie-seu-campeonato?jogo="+encodeURIComponent(id):"/launcher";
 function showcase(game,tournaments,cardsHtml){
   const open=tournaments.filter(t=>t.status==="open").length;
   let guildTotal=0;try{guildTotal=community.guildCountByGame(game.id);}catch{guildTotal=0;}
@@ -348,7 +350,7 @@ function showcase(game,tournaments,cardsHtml){
     <div class="bh-sc-copy"><p class="bh-sc-k">01 / Onde as lendas nascem</p>
       <h2>A glória não se ganha.<br><em>Se conquista.</em></h2>
       <p>Monte o seu campeonato de ${h(game.name)}, chame as guildas e entre na disputa. Cada queda é uma chance de escrever o seu nome na história.</p>
-      <a class="bh-sc-btn" href="/crie-seu-campeonato">Crie seu campeonato <i aria-hidden="true">↗</i></a>
+      <a class="bh-sc-btn" href="${h(crieHref(game.id))}">Crie seu campeonato <i aria-hidden="true">↗</i></a>
       <ul class="bh-sc-checks"><li>Regulamento claro</li><li>Resultados oficiais</li></ul></div>
   </div>
   <div class="bh-sc-art" aria-hidden="true"><img src="${h(assetUrl("images/gloria-trofeu-900.webp"))}" srcset="${h(assetUrl("images/gloria-trofeu-900.webp"))} 900w, ${h(assetUrl("images/gloria-trofeu.webp"))} 1600w" sizes="(max-width:999px) 100vw, 60vw" alt="" loading="lazy" decoding="async"><small>Forjado para os melhores.</small></div>
@@ -370,7 +372,7 @@ function palco(game,tournaments){
       ${href?`<a class="bh-pl-btn" href="${href}">Ver campeonato</a>`:`<span class="bh-pl-btn is-off" aria-disabled="true">Em breve</span>`}</div></article></li>`;
   const reais=tournaments.map(t=>{
     const n=Math.max(1,Number(t.players_per_team)||1);
-    const banner=typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():assetUrl("images/jogo-el-rush-banner-800.webp");
+    const banner=typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():(tryAsset(`images/jogo-${game.id}-banner-800.webp`)||tryAsset(`images/jogo-${game.id}-cover.webp`)||assetUrl("images/jogo-el-rush-banner-800.webp"));
     return card({t:t.title,sub:`${typeOf(t).name} • ${MODO_NOME[n]||"Equipes de "+n}`,href:cupHref(t),cls:"is-real",
       status:isLive(t)?"Em andamento":t.status==="open"?"Inscrições abertas":"",
       art:`<img src="${h(banner)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`});
@@ -382,7 +384,7 @@ function palco(game,tournaments){
     <div class="bh-pl-breve"><ul class="bh-pl-grid">${breve.map(card).join("")}</ul></div>
     <div class="bh-pl-criados"><p class="bh-pl-sub">Criados pela comunidade</p>
       ${reais?`<ul class="bh-pl-grid">${reais}</ul>`
-        :`<div class="bh-sc-none"><p>Nenhum campeonato de ${gname} criado ainda. Crie o primeiro e ele aparece aqui.</p><a class="bh-sc-all" href="/crie-seu-campeonato">Crie seu campeonato <i aria-hidden="true">↗</i></a></div>`}</div>
+        :`<div class="bh-sc-none"><p>Nenhum campeonato de ${gname} criado ainda. Crie o primeiro e ele aparece aqui.</p><a class="bh-sc-all" href="${h(crieHref(game.id))}">Crie seu campeonato <i aria-hidden="true">↗</i></a></div>`}</div>
   </div></section>`;
 }
 
@@ -585,17 +587,18 @@ function gameChooser(game){
   // Layout 9 "Placas cortadas" (dono, 27 Dez 2026): arte própria de cada módulo, igual em todos os jogos
   // (geradas no ElevenLabs, personagens originais). São a imagem principal da página: prioridade alta.
   const seta='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-  const item=(label,description,go,href,img)=>`<a class="bh-game-module" href="${href}">
+  const item=(label,description,go,href,img)=>`<${href?"a":"span"} class="bh-game-module${href?"":" is-breve"}"${href?` href="${href}"`:` aria-disabled="true"`}>
     <span class="bh-game-module-face"><img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 1024w" sizes="(max-width:719px) 68vw, 470px" alt="" width="1024" height="1536" loading="eager" fetchpriority="high" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span></span>
-    <span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">${go} ${seta}</span></span></a>`;
-  // Partida Valendo (dono, 20 Dez 2026): terceira placa, só nos jogos que têm (por enquanto o El Rush).
-  const valendo=require("../../src/partida-valendo").JOGOS.has(game.id);
+    <span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">${go}${href?" "+seta:""}</span></span></${href?"a":"span"}>`;
+  // Partida Valendo (dono, 20 Dez 2026): terceira placa. Padrão do projeto (2 Jan 2027): aparece em todos os jogos;
+  // onde ainda não foi ligada no /admin/jogos ela fica "Em breve", no mesmo lugar.
+  const valendo=require("../../src/jogo-recursos").tem(game.id,"valendo");
   const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
     <h1 class="bh-visually-hidden">${h(game.name)}: escolha um módulo</h1>
-    <nav class="bh-game-modules${valendo?" is-3":""}" data-som-lobby aria-label="Módulos de ${h(game.name)}">
+    <nav class="bh-game-modules is-3" data-som-lobby aria-label="Módulos de ${h(game.name)}">
     ${item("CAMPEONATOS","Inscreva o seu time, veja a chave e os resultados.","Ver campeonatos",base+"/campeonatos","images/modulo-campeonatos")}
     ${item("GUILDAS","Encontre a sua equipe ou monte a sua.","Ver guildas",base+"/guildas","images/modulo-guildas")}
-    ${valendo?item("PARTIDA VALENDO","Crie a sua sala ou procure uma partida.","Jogar valendo",base+"/valendo","images/modulo-valendo"):""}
+    ${valendo?item("PARTIDA VALENDO","Crie a sua sala ou procure uma partida.","Jogar valendo",base+"/valendo",game.id!=="el-rush"&&tryAsset(`images/pv-${game.id}-modulo.webp`)?`images/pv-${game.id}-modulo`:"images/modulo-valendo"):item("PARTIDA VALENDO",`Partidas valendo em ${h(game.name)} chegam em breve.`,"Em breve","",tryAsset(`images/pv-${game.id}-modulo.webp`)?`images/pv-${game.id}-modulo`:"images/modulo-valendo")}
     </nav></div></div>`;
   return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game-choose.css"]});
 }

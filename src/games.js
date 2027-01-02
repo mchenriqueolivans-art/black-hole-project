@@ -1,22 +1,23 @@
 "use strict";
-// Canonical game registry. 'legacy' keeps historical records unclassified;
+// Canonical game registry. cor/texto: cor do tema do jogo e da letra em cima dela (o launcher usa as mesmas).
+// 'legacy' keeps historical records unclassified;
 // never guess a title for old tournaments or guilds.
 const GAMES=Object.freeze([
-  Object.freeze({id:"fate-trigger",name:"Fate Trigger",tag:"FT",type:"TACTICAL BATTLE ROYALE",
+  Object.freeze({id:"fate-trigger",cor:"#B9C7FF",texto:"#080B1C",name:"Fate Trigger",tag:"FT",type:"TACTICAL BATTLE ROYALE",
     intro:"Entre na arena. Conquiste sua trajetória."}),
-  Object.freeze({id:"valorant",name:"VALORANT",tag:"VLR",type:"TACTICAL FPS",
+  Object.freeze({id:"valorant",cor:"#FF4655",texto:"#FFFFFF",name:"VALORANT",tag:"VLR",type:"TACTICAL FPS",
     intro:"Precisão, comunicação e decisões que fazem a diferença."}),
-  Object.freeze({id:"superhero",name:"Super Hero",tag:"SH",type:"BATTLE ROYALE",
+  Object.freeze({id:"superhero",cor:"#2FC4E8",texto:"#001016",name:"Super Hero",tag:"SH",type:"BATTLE ROYALE",
     intro:"Reúna sua equipe. Faça parte de algo maior."}),
-  Object.freeze({id:"gta-vi",name:"GTA 6",tag:"GTA",type:"OPEN WORLD",
+  Object.freeze({id:"gta-vi",cor:"#FF7AC0",texto:"#1C0010",name:"GTA 6",tag:"GTA",type:"OPEN WORLD",
     intro:"Monte sua crew. Domine as ruas."}),
   // Entraram em 2026-11-23, a pedido do dono.
-  Object.freeze({id:"free-fire",name:"Free Fire",tag:"FF",type:"BATTLE ROYALE MOBILE",
+  Object.freeze({id:"free-fire",cor:"#A970FF",texto:"#12061F",name:"Free Fire",tag:"FF",type:"BATTLE ROYALE MOBILE",
     intro:"Caia na ilha com o seu squad. Booyah é de quem fica de pé."}),
-  Object.freeze({id:"fortnite",name:"Fortnite",tag:"FN",type:"BATTLE ROYALE",
+  Object.freeze({id:"fortnite",cor:"#8F7BFF",texto:"#0A0420",name:"Fortnite",tag:"FN",type:"BATTLE ROYALE",
     intro:"Construa, dispute e seja o último de pé."}),
   // El Rush (dono, 2026-12-19: "agora vamos promover o El Rush"): battle royale brasileiro, tema preto + amarelo.
-  Object.freeze({id:"el-rush",name:"El Rush",tag:"ER",type:"BATTLE ROYALE",
+  Object.freeze({id:"el-rush",cor:"#F5C81E",texto:"#140F00",name:"El Rush",tag:"ER",type:"BATTLE ROYALE",
     intro:"Battle royale brasileiro em terceira pessoa. Caia na ilha e seja o último de pé."})
 ]);
 // Saíram da lista de jogos (Capa Hero, dono, 2026-12-19). Não aparecem em listas nem formulários,

@@ -14,6 +14,9 @@ const STATUS={aberta:"Esperando jogadores",pagando:"Esperando pagamento",liberad
   disputa:"Com a staff",finalizada:"Encerrada",cancelada:"Cancelada"};
 const ERROS={saldo:"Saldo insuficiente. Pague com Pix ou deposite na carteira.",pix:"Não foi possível abrir o Pix agora. Tente de novo."};
 
+// Tema do jogo (dono, 2 Jan 2027): cada Partida Valendo com a cor e a arte do próprio jogo, não a do El Rush.
+// A cor vem de valendo.css por body[data-jogo] (o site não aceita style na página).
+const comJogo=(html,gameId)=>/^[a-z0-9-]{1,32}$/.test(String(gameId||""))?html.replace('<body class="bh"',`<body class="bh" data-jogo="${gameId}"`):html;
 function avatar(p){
   const ini=String(p.name||"?").trim().slice(0,2).toUpperCase();
   return p.avatar?`<img class="bh-pv-av" src="${h(p.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="bh-pv-av" aria-hidden="true">${h(ini)}</span>`;
@@ -43,7 +46,16 @@ function payButtons(session,{id,lado,valor,acao,saldo,label}){
  * abas do topo saíram e os cartões cresceram (dono, 27 Dez 2026). O "+" abre a lista de
  * amigos para chamar ou adicionar; o código da equipe fica escondido no canto direito. Avisos flutuam por cima. */
 const MODOS=[["1","X1"],["2","Duo"],["3","Trio"],["4","Squad"],["sala","Sala personalizada"]];
-function artOf(id){let n=0;for(const ch of String(id))n=(n*31+ch.charCodeAt(0))>>>0;return `/images/valendo-p${n%5+1}.webp`;}
+// Cartão do jogador (dono, 2 Jan 2027): cada jogo parceiro com as imagens dele que o site já tem. El Rush usa os 5
+// personagens dele (com vento); os outros, os personagens da sala do jogo (sala-<jogo>-N.webp). GTA VI não tem sala:
+// usa pv-gta-vi-N.webp. O jogo da tela fica em JOGO enquanto a página é montada (tudo síncrono).
+let JOGO="el-rush";
+const SALA_N={"fate-trigger":4,"valorant":5,"superhero":4,"free-fire":4,"fortnite":4};
+const VOTO_APOS_MS=15000;
+function artOf(id){let n=0;for(const ch of String(id))n=(n*31+ch.charCodeAt(0))>>>0;
+  if(SALA_N[JOGO])return `/images/sala-${JOGO}-${n%SALA_N[JOGO]+1}.webp`;
+  if(JOGO==="gta-vi")return `/images/pv-gta-vi-${n%5+1}.webp`;
+  return `/images/valendo-p${n%5+1}.webp`;}
 function nivelOf(id){try{return require("../../src/missions").nivelAtual(String(id));}catch{return null;}}
 /** Combinado do squad no cartão (dono, 31 Dez 2026): o que este jogador paga e o que recebe se o time ganhar. */
 const tratoDe=m=>`<span class="bh-lob-trato"><i>Paga <b>${h(m.paga?reais(m.paga):"nada")}</b></i><i>Recebe <b>${h(m.recebe?reais(m.recebe):"nada")}</b></i></span>`;
@@ -206,6 +218,7 @@ function combinarDialog(session,gameId,{n,v,sq}){
 }
 
 function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="",abrir=""}={}){
+  JOGO=String(gameId||"el-rush");
   const game=findGame(gameId);
   const me=session.userId;
   const ativa=pv.ativaDe(me);
@@ -216,8 +229,8 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
   const achou=ativa&&ativa.status==="pagando";
   let n=achou?String(ativa.por_time):String(modo)==="sala"?"sala":sq?String(sq.porTime):(MODOS.some(m=>m[0]===String(modo))?String(modo):"2");
   const v=sq?sq.valor:(vals.includes(Math.round(Number(valor)*100))?Math.round(Number(valor)*100):500);
-  const page=(body,extra="")=>c.page({title:"Partida Valendo · "+(game?game.name:""),description:"Lobby da Partida Valendo do "+(game?game.name:""),
-    body:body+toast(ok,erro)+apoio()+extra,styles:["valendo.css"],scripts:TELA_JS,bare:true});
+  const page=(body,extra="")=>comJogo(c.page({title:"Partida Valendo · "+(game?game.name:""),description:"Lobby da Partida Valendo do "+(game?game.name:""),
+    body:body+toast(ok,erro)+apoio()+extra,styles:["valendo.css"],scripts:TELA_JS,bare:true}),gameId);
   // Salas personalizadas (abre também com a partida da fila achada: o Criar sala pergunta se quer sair dela).
   if(String(modo)==="sala")return page(salasTela(session,gameId,{saldo,filtro,v,sq,ativa:achou?pv.ver(ativa,me):null}).replace('id="pv-criar"',abrir==="criar"&&!achou?'id="pv-criar" data-pv-start-open':'id="pv-criar"'));
   const link=(m,val)=>`/jogo/${h(gameId)}/valendo?modo=${m}&valor=${val/100}`;
@@ -355,6 +368,7 @@ function dlgSala(id,titulo,corpo,{saldo=null,lock=true,cls=""}={}){
 }
 
 function salasTela(session,gameId,{saldo,filtro,v,sq=null,ativa=null}){
+  JOGO=String(gameId||"el-rush");
   const todas=pv.abertas(gameId,60);
   const fx=["1","2","4"].includes(filtro)?filtro:"";
   const lista=fx?todas.filter(p=>p.porTime===Number(fx)):todas;
@@ -415,6 +429,7 @@ function configDaSala(v,sala){
     ${sala?`<ul>${pv.OPCOES_DO[v.modoJogo==="br"?"br":"clash"].map(k=>{const on=v.opcoes.includes(k);return `<li class="${on?"is-on":"is-no"}"><span>${h(pv.OPCOES[k])}</span><b>${on?"Ligado":"Desligado"}</b></li>`;}).join("")}</ul>`:""}</section>`;
 }
 function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
+  JOGO=String(v.game||"el-rush");
   const eu=v.eu,me=session.userId,aberta=v.status==="aberta",sala=v.origem==="sala";
   const dois=!sala||v.modoJogo==="clash";
   const nomeTime=l=>dois?(NOMES_CLASH[l]||"Time "+num(l)):"";
@@ -533,6 +548,61 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
   const xis=eu&&aberta?`<button type="button" class="bh-salas-x" data-pv-open="pv-sair" aria-haspopup="dialog" aria-label="Sair da sala">×</button>`
     :v.souEspectador&&aberta?`<form method="post" action="/valendo/assistir/sair" class="bh-sala-xf">${hid}<button type="submit" class="bh-salas-x" aria-label="Deixar de assistir">×</button></form>`
     :`<a class="bh-salas-x" href="/jogo/${h(v.game)}${noMeio?"":`/valendo${sala?"?modo=sala":""}`}" aria-label="Fechar">×</a>`;
+  // Partida encontrada na fila (dono, 2 Jan 2027): prático e fácil. Eles se encontram, combinam a sala no chat (ID e
+  // senha que eles mesmos passam, enquanto não há API do jogo), jogam e os dois votam em quem ganhou, tudo numa tela só.
+  const encontrada=!sala&&eu&&["liberada","resultado","disputa","finalizada"].includes(v.status);
+  if(encontrada){
+    const vivo=["liberada","resultado"].includes(v.status),outro=v.lados.find(l=>l.lado!==eu.lado)||v.lados[1];
+    const quem=L=>L.lado===eu.lado?(v.porTime>1?"Meu time ganhou":"Eu ganhei"):(v.porTime>1?"O outro time ganhou":((L.jogadores[0]||{}).name||"Adversário")+" ganhou");
+    const capN=L=>{const c=L.jogadores.find(j=>j.capitao)||L.jogadores[0]||{};return c.id===me?"Você":c.name||"Capitão";};
+    const lado=L=>{const win=fim&&v.vencedor===L.lado,disse=vivo&&L.resultado;
+      return `<section class="bh-pe-lado c${(L.lado-1)%8+1}${win?" is-win":""}${eu.lado===L.lado?" is-mine":""}" data-pv-k="lado${L.lado}">
+        <div class="bh-pe-fotos n-${Math.min(L.jogadores.length,4)}">${L.jogadores.map(j=>`<figure data-pv-k="${h(j.id)}"><img src="${h(artOf(j.id))}" alt="" decoding="async"><figcaption>${avatar(j)}<b>${h(j.id===me?"Você":j.name)}</b>${j.capitao&&v.porTime>1?"<small>Capitão</small>":""}</figcaption></figure>`).join("")}</div>
+        <header><span class="bh-sala-num">${num(L.lado)}</span><b>${h(nomeTime(L.lado))}</b>${win?tag("Venceu","is-y"):disse?tag("Votou","is-w"):""}</header></section>`;};
+    const passo=(n,t,st)=>`<li class="is-${st}"><i>${st==="ok"?"✓":n}</i><span>${t}</span></li>`;
+    const votei=Boolean(eu.reportei),etapa=fim?4:v.status==="disputa"||votei||v.status==="resultado"?3:2;
+    const passos=`<ol class="bh-pe-passos" data-pv-k="passos">${[["Se encontraram"],["Combinem a sala no chat e joguem"],["Votem em quem ganhou"]].map(([t],i)=>passo(i+1,t,i+1<etapa?"ok":i+1===etapa?"on":"off")).join("")}</ol>`;
+    const vs=`<div class="bh-pe-vs"><span class="bh-pe-st is-${h(v.status)}">${h(v.negada&&v.status==="disputa"?"Pausada":STATUS[v.status]||v.status)}</span><b class="bh-pe-x" aria-hidden="true">VS</b>
+      <div class="bh-pe-premio"><small>${fim?"Prêmio pago":"Prêmio"}</small><b>${h(reais(fim?v.pote:v.poteCheio))}</b><small>${h(reais(v.valor))} cada · taxa já fora</small></div></div>`;
+    const chat=`<section class="bh-sala-chat bh-pe-chat" data-pv-k="chat" data-pv-fixo data-sala-chat="${v.id}" aria-label="Chat da partida">
+      <header><h2>Chat da partida</h2><span>Só vocês ${v.porTime>1?"e os times":"dois"} leem</span></header>
+      ${vivo?`<form class="bh-pe-sala" data-sc-sala><p><b>Criou a sala no jogo?</b> Mande o ID e a senha para ${h(v.porTime>1?"o outro time":(outro.jogadores[0]||{}).name||"o adversário")}.</p>
+        <div><input name="sid" maxlength="40" placeholder="ID da sala" autocomplete="off" required aria-label="ID da sala"><input name="ssenha" maxlength="40" placeholder="Senha (se tiver)" autocomplete="off" aria-label="Senha da sala"><button type="submit">Mandar no chat</button></div></form>`:""}
+      <ol data-sc-ls aria-live="polite"></ol>
+      <form method="post" action="/valendo/chat" data-sc-form>${hid}<input type="hidden" name="time" value="0">${v.porTime>1?'<button type="button" class="bh-sc-para" data-sc-para aria-label="Falar com todos. Clique para falar só com o time">Todos</button>':""}<input name="texto" maxlength="200" placeholder="Escreva para ${h(v.porTime>1?"todos":(outro.jogadores[0]||{}).name||"o adversário")}" autocomplete="off" aria-label="Mensagem"><button type="submit">Enviar</button></form></section>`;
+    let voto;
+    if(vivo&&eu.capitao){
+      const meu=eu.reportei&&eu.reportei.vencedor;
+      // Os botões de quem ganhou aparecem 15 s depois de a partida começar (dono, 2 Jan 2027): ninguém vota sem querer.
+      const libera=v.liberadaEm?v.liberadaEm+VOTO_APOS_MS:0,espera15=!meu&&libera>Date.now();
+      voto=`<section class="bh-pe-voto" data-pv-k="voto"><h2>Quem ganhou?</h2>
+        <p>${meu?"Seu voto foi enviado. Se os dois concordarem, o prêmio cai na hora.":"Acabou? Vote em quem ganhou. Se os dois concordarem, o prêmio cai na hora na carteira."}</p>
+        ${espera15?`<p class="bh-pe-espera" data-pe-conta="${libera}">A votação abre em <b>15</b>s. Enquanto isso, combinem a sala no chat.</p>`:""}
+        <form method="post" action="/valendo/resultado" class="bh-pe-votos"${espera15?` data-pe-libera="${libera}" hidden`:""}>${csrf(session)}<input type="hidden" name="id" value="${v.id}">
+          ${[meuL,...v.lados.filter(L=>L!==meuL)].filter(L=>L.jogadores.length).map(L=>`<button type="submit" name="vencedor" value="${L.lado}" class="bh-pe-vt c${(L.lado-1)%8+1}${meu===L.lado?" is-meu":""}" aria-pressed="${meu===L.lado}">
+            <span class="bh-pe-vt-av">${L.jogadores.slice(0,4).map(avatar).join("")}</span><b>${h(quem(L))}</b><small>${meu===L.lado?"Seu voto":h(L.jogadores.map(j=>j.id===me?"Você":j.name).join(", "))}</small></button>`).join("")}
+          <details class="bh-pe-print"><summary>Mandar link do print (opcional)</summary><input name="prova" type="url" maxlength="300" placeholder="https://" aria-label="Link do print"></details></form>
+        <p class="bh-pe-outro${outro.resultado?" is-ok":""}">${h(capN(outro))} ${outro.resultado?"já votou":"ainda não votou"}</p>
+        <details class="bh-negar bh-pe-negar"><summary>Deu problema? Negar partida</summary>
+          <form method="post" action="/valendo/negar" class="bh-cs">${csrf(session)}<input type="hidden" name="id" value="${v.id}">
+            <p class="bh-lob-dlg-sub">A partida e o saque de todos ficam pausados até a staff resolver. Depois você vai para o ticket no Discord.</p>
+            <label class="bh-cs-f"><small>O que aconteceu? <i>(opcional)</i></small><input name="motivo" maxlength="300" autocomplete="off"></label>
+            <button class="bh-sala-act is-danger" type="submit">Negar e abrir ticket</button></form></details></section>`;
+    }else if(vivo){
+      voto=`<section class="bh-pe-voto" data-pv-k="voto"><h2>Quem ganhou?</h2><p>Boa partida! O capitão do seu time (${h(capN(meuL))}) vota em quem ganhou.</p>
+        <ul class="bh-pe-quem">${v.lados.filter(L=>L.jogadores.length).map(L=>`<li class="${L.resultado?"is-ok":""}">${h(capN(L))}<em>${L.resultado?"Votou":"Ainda não votou"}</em></li>`).join("")}</ul></section>`;
+    }else if(fim){
+      const W=v.lados[v.vencedor-1]||{jogadores:[]},ganhei=W.lado===eu.lado,nomeW=v.porTime>1?nomeTime(W.lado):(W.jogadores[0]||{}).name||"Vencedor";
+      voto=`<section class="bh-pe-voto is-fim" data-pv-k="voto"><div class="bh-pe-fim${ganhei?" is-ganhei":""}"><small>${ganhei?"Você venceu!":"Fim de partida"}</small><b>${h(ganhei&&v.porTime===1?"Vitória":nomeW+" venceu")}</b>
+        <span>${h(reais(v.porTime>1?v.premioPorJogador:v.pote))}${v.porTime>1?" para cada jogador do time":""}, já na carteira</span></div>${painel}</section>`;
+    }else voto=`<section class="bh-pe-voto is-fim" data-pv-k="voto">${acao}${painel}</section>`;
+    const body=`<section class="bh-sala bh-pe" data-pv-estado="${h(v.status)}:${v.id}"${v.revancheDe?` data-pv-revanche="${v.revancheDe}"`:""}${auto?" data-pv-auto":""}>
+      <header class="bh-sala-top"><small>Partida encontrada</small><h1>${h(v.nome)}</h1><span class="bh-sala-mode">${h(v.modoNome)}</span><span class="bh-sala-st is-cod" title="Código da partida">${h(v.codigo)}</span>${sonsBtns()}${xis}</header>
+      <div class="bh-pe-topo">${lado(v.lados[eu.lado-1])}${vs}${lado(outro)}</div>
+      ${passos}
+      <div class="bh-pe-baixo">${chat}${voto}</div></section>`;
+    return comJogo(c.page({title:`${v.nome} · Partida Valendo`,body:body+toast(ok,erro)+apoio(),styles:["valendo.css"],scripts:TELA_JS,bare:true}),v.game);
+  }
   const body=`<section class="bh-sala"${eu||v.souEspectador?` data-pv-estado="${h(v.status)}:${v.id}"${v.revancheDe?` data-pv-revanche="${v.revancheDe}"`:""}`:""}${auto?" data-pv-auto":""}>
     <header class="bh-sala-top"><small>${sala?"Sala personalizada":"Partida Valendo"}</small><h1>${h(v.nome)}</h1><span class="bh-sala-mode">${h(v.modoNome)}</span>
       ${aberta&&sala?`<span class="bh-sala-st is-fecha" title="Sem JOGAR até lá, a sala fecha e todos recebem de volta">Fecha em <b data-pv-clock="${v.fechaEm}">${pv.SALA_ABERTA_MIN}:00</b></span>`:""}
@@ -575,7 +645,7 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
           <label class="bh-cs-f"><small>O que aconteceu? <i>(opcional)</i></small><input name="motivo" maxlength="300" autocomplete="off"></label>
           <button class="bh-sala-act is-danger" type="submit">Negar e abrir ticket</button></form></details>`,{lock:false});
   if(abrir)dialogs=dialogs.replace(`id="pv-${abrir}"`,`id="pv-${abrir}" data-pv-start-open`);
-  return c.page({title:`${v.nome} · Partida Valendo`,body:body+toast(ok,erro)+apoio()+dialogs,styles:["valendo.css"],scripts:TELA_JS,bare:true});
+  return comJogo(c.page({title:`${v.nome} · Partida Valendo`,body:body+toast(ok,erro)+apoio()+dialogs,styles:["valendo.css"],scripts:TELA_JS,bare:true}),v.game);
 }
 
 module.exports={hubPage,partidaPage};

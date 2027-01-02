@@ -57,13 +57,13 @@ async function imagem(client,d){
 }
 async function tela(client,d){
   const procurando=d.status==="PROCURANDO ADVERSÁRIO";
-  const linhas=[`**${emoji("dinheiro")} Valor por jogador:** ${cartoes.reais(d.valor)}`,`**${emoji("premio")} Prêmio do time:** ${cartoes.reais(pv.premioDe(d.valor*d.porTime*2,d.taxa))}`,`**${emoji("jogo")} Modo:** El Rush · ${pv.NOME_FILA[d.porTime]}`];
+  const linhas=[`**${emoji("dinheiro")} Valor por jogador:** ${cartoes.reais(d.valor)}`,`**${emoji("premio")} Prêmio do time:** ${cartoes.reais(pv.premioDe(d.valor*d.porTime*2,d.taxa))}`,`**${emoji("jogo")} Modo:** ${(require("../games").findGame(d.jogo)||{name:"El Rush"}).name} · ${pv.NOME_FILA[d.porTime]}`];
   if(d.vencedor)linhas.push("",`**${emoji("certo")} Venceu:** ${d.times[d.vencedor-1].map(id=>`<@${id}>`).join(" · ")}`);
   const e=new EmbedBuilder().setColor(0x8b5cf6).setTitle(procurando?"Tem jogador na fila":({"PARTIDA ENCONTRADA":"Partida encontrada","EM ANDAMENTO":"Partida em andamento","EM ANÁLISE":"Resultado em análise","RESULTADO CONFIRMADO":"Resultado confirmado"})[d.status]).setDescription(linhas.join("\n"));
   const files=[];
   try{files.push(new AttachmentBuilder(await imagem(client,d),{name:"fila.png"}));e.setImage("attachment://fila.png");}
   catch(error){console.warn("[fila discord] desenho:",error.message);}
-  return {embeds:[e],files,allowedMentions:mudo,components:procurando?[new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Jogar contra").setEmoji("🎮").setURL(site()+(d.jogo==="el-rush"?"/launcher/fila":`/jogo/${d.jogo}/valendo`)))]:[]};
+  return {embeds:[e],files,allowedMentions:mudo,components:procurando?[new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Jogar contra").setEmoji("🎮").setURL(site()+"/launcher/fila?jogo="+encodeURIComponent(d.jogo||"el-rush")))]:[]};
 }
 
 const ultimoPost=new Map();

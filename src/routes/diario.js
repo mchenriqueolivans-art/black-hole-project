@@ -36,13 +36,19 @@ function get(res,path,u,session,{send,json,errorPage,redirect}){
     if(m[2])json(res,200,{v:di.versao(v),tela:""});else send(res,200,med.mediadorPage(session,v,{ver:q("ver"),ok:q("ok"),erro:q("erro")}));
     return true;
   }
+  // Cada jogo tem o seu Diário (dono, 2 Jan 2027): quem tem time em outro jogo volta para a tela daquele jogo.
+  const meu=di.squadDe(session.userId);
+  if(meu&&meu.game_id!==jogo&&di.JOGOS.has(meu.game_id)){
+    const g=require("../games").findGame(meu.game_id),msg=`Você já está num time do Diário do ${g?g.name:meu.game_id}. Saia dele para jogar em outro jogo.`;
+    if(m[2]){json(res,200,{v:"outro-jogo",tela:""});return true;}
+    redirect(res,"/jogo/"+meu.game_id+"/diario?erro="+encodeURIComponent(msg));return true;}
   const v=di.ver(session.userId,jogo);
   if(m[2]){json(res,200,{v:di.versao(v),tela:v.tela});return true;}
   send(res,200,view.diarioPage(session,v,{ver:q("ver"),dia:q("dia"),ok:q("ok"),erro:q("erro"),puxar:q("puxar")==="1"}));
   return true;
 }
 function postMediador(res,path,form,session,redirect){
-  const me=session.userId,id=Number(form.get("id")),jogo=di.JOGOS.has(String(form.get("jogo")))?String(form.get("jogo")):"el-rush",rota=path.slice("/mediador/".length);
+  const me=session.userId,id=Number(form.get("id")),jogo=di.JOGOS.has(String(form.get("jogo")))?String(form.get("jogo")):require("../jogo-recursos").primeiro("diario"),rota=path.slice("/mediador/".length);
   const vai=o=>{const q=new URLSearchParams(Object.entries(o).filter(([,x])=>x));redirect(res,`/jogo/${jogo}/mediador${String(q)?"?"+q:""}`);return true;};
   const ver=rota==="dias"||rota==="cancelar-dia"?"dias":"",onde=ver?{ver}:{p:id||""};
   if(semPainel(session)){redirect(res,"/admin/login?next="+encodeURIComponent(`/jogo/${jogo}/mediador`));return true;}
@@ -59,7 +65,7 @@ function postMediador(res,path,form,session,redirect){
 }
 function post(res,path,form,session,{redirect}){
   if(path.startsWith("/mediador/"))return postMediador(res,path,form,session,redirect);
-  const me=session.userId,id=Number(form.get("id")),jogo=di.JOGOS.has(String(form.get("jogo")))?String(form.get("jogo")):"el-rush";
+  const me=session.userId,id=Number(form.get("id")),jogo=di.JOGOS.has(String(form.get("jogo")))?String(form.get("jogo")):require("../jogo-recursos").primeiro("diario");
   const base=`/jogo/${jogo}/diario`,vai=(ver,ok,erro,puxar)=>{
     const q=new URLSearchParams();if(ver)q.set("ver",ver);if(ok)q.set("ok",ok);if(erro)q.set("erro",erro);if(puxar)q.set("puxar","1");
     if(ver==="horarios"&&/^\d{4}-\d{2}-\d{2}$/.test(String(form.get("dia"))))q.set("dia",form.get("dia"));

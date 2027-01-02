@@ -1,5 +1,4 @@
 /* GERADO por test/css-recortes.js a partir de game.css. Não editar à mão: mude game.css e rode o script. */
-@font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
 .bh-game-choose{display:flex;flex-direction:column;min-height:calc(100svh - 64px);padding:20px 0 28px;overflow:hidden;background:radial-gradient(60% 60% at 50% 50%,#1c1036,#05030a 75%);color:#fff}
 .bh-game-choose>.bh-wrap{flex:1;display:flex;flex-direction:column;align-self:stretch}
 .bh-game-choose-back{align-self:flex-start}
@@ -43,5 +42,12 @@
 .bh-game-module:nth-child(2)::after{animation-delay:-2s}
 .bh-game-module:nth-child(3)::after{animation-delay:-1.3s}
 .bh-game-module:hover::after{animation-duration:2s}
+.bh-game-module.is-breve{--c:#5d566b;cursor:default}
+.bh-game-module.is-breve .bh-game-module-art{filter:grayscale(1) brightness(.55)}
+.bh-game-module.is-breve .bh-game-module-go{background:rgba(255,255,255,.14);color:#fff}
+@media (hover:hover){.bh-game-module.is-breve:hover{transform:none}}
+.bh-game-module.is-breve:hover::after{animation:none}
+.bh-game-modules.is-3 .bh-game-module-copy strong{font-size:calc(var(--f)*.09)}
+@media (max-width:719px){.bh-game-modules.is-3 .bh-game-module-copy strong{font-size:calc(var(--f)*.128)}}
 @keyframes bh-gm-sweep{0%,35%{opacity:0;transform:skewX(-7.7deg) translateX(0)}50%,82%{opacity:1}100%{opacity:0;transform:skewX(-7.7deg) translateX(121%)}}
 @media (max-width:719px){.bh-game-module::after{top:var(--cut);bottom:var(--cut);left:20%;width:40%}}

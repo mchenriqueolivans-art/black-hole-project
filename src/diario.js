@@ -19,7 +19,8 @@ const crypto=require("node:crypto");
 const store=require("./store");
 const {cleanName,semDirecao}=require("./security");
 
-const JOGOS=new Set(["el-rush"]);
+// Jogos com Diário: ligados no /admin/jogos (src/jogo-recursos.js).
+const JOGOS=require("./jogo-recursos").conjunto("diario");
 const HORAS=Object.freeze(["16:00","17:00","19:00","20:00","21:00","22:00"]);
 const VAGAS=12;               // squads por partida
 const POR_SQUAD=4;

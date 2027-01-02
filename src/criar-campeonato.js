@@ -125,7 +125,8 @@ function produto(){return require("./licensing").product(SLUG);}
 // Jogos que criam campeonato sem a taxa de R$ 1,00 (dono, 19 Dez 2026: "tire essa taxa no El Rush").
 // Sem pedido pago, campeonato_jogador.order_id recebe -id do campeonato: único, nunca bate com um pedido
 // de verdade (que é positivo), então não aparece em estorno nem devolve taxa ao apagar.
-const GRATIS=new Set(["el-rush"]);
+// Agora ligado por jogo no /admin/jogos (src/jogo-recursos.js, função criarGratis).
+const GRATIS=require("./jogo-recursos").conjunto("criarGratis");
 const gratis=gameId=>GRATIS.has(String(gameId||""));
 
 // ---- validação ----------------------------------------------------------------------------------------

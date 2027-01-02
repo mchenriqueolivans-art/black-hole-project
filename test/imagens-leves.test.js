@@ -62,7 +62,9 @@ test("/ranking: carta da frente com prioridade alta e fotos do Discord em 128 px
 
 test("/jogo/:id: módulos com prioridade alta e CSS próprio da escolha",async()=>{
   const html=await page("/jogo/valorant");
-  assert.equal((html.match(/class="bh-game-module-art"[^>]*fetchpriority="high"/g)||[]).length,2);
+  // Padrão do projeto (2 Jan 2027): as 3 placas em todos os jogos; Partida Valendo fica "Em breve" onde não está ligada.
+  assert.equal((html.match(/class="bh-game-module-art"[^>]*fetchpriority="high"/g)||[]).length,3);
+  assert.match(html,/class="bh-game-module is-breve" aria-disabled="true"/);
   assert.match(html,/href="\/game-choose\.css\?v=/);
 });
 
