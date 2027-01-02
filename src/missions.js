@@ -308,12 +308,17 @@ function comprarElite(discordId,now=Date.now()){
   resumos.delete(id);
   return out;
 }
-/** Depósito estornado: o último mês pago depois dele volta, e os Sem Taxa que sobraram saem junto. Devolve o id ou 0. */
+/** Depósito estornado: o último mês pago depois dele volta, com tudo o que só ele deu: Sem Taxa que sobraram, visuais e Box. Devolve o id ou 0. */
 function estornarElite(discordId,desde=null){
-  const id=String(discordId),e=store.row("SELECT id FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1",id,desde);
+  const id=String(discordId),e=store.row("SELECT id,inicio_em FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1",id,desde);
   if(!e)return 0;
   store.run("UPDATE passe_elite SET reverted_at=CURRENT_TIMESTAMP WHERE id=?",e.id);
   store.run("UPDATE sem_taxa SET cancelado_em=? WHERE passe_id=? AND usado_ref IS NULL",Date.now(),e.id);
+  const inicio=Number(e.inicio_em)||0,itens=store.all("SELECT campo,item FROM passe_itens WHERE discord_id=? AND criado_em>=?",id,inicio).filter(i=>(TRANCADOS_ELITE[i.campo]||{})[i.item]);
+  for(const i of itens)store.run("DELETE FROM passe_itens WHERE discord_id=? AND campo=? AND item=?",id,i.campo,i.item);
+  itens.push(...require("./boxes").estornarDoElite(id,inicio));
+  const hub=require("./player-hub"),sai=itens.filter(i=>!hub.temItemDeCaixa(id,i.campo,i.item)&&!temNoPasse(id,i.campo,i.item));
+  if(sai.length)hub.tirarVisuais(id,sai);
   resumos.delete(id);
   return Number(e.id);
 }

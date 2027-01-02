@@ -291,14 +291,36 @@ function estornarCompras(dep,chega,now=Date.now()){
     if(chega())break;
     store.run("UPDATE box_compras SET reverted_at=CURRENT_TIMESTAMP WHERE id=?",c.id);
     store.run("UPDATE boxes SET estornada_em=? WHERE id=?",now,c.box_id);
-    for(const i of store.all("SELECT campo,item FROM itens_conta WHERE box_id=?",c.box_id))tirados.push(i);
-    store.run("DELETE FROM itens_conta WHERE box_id=?",c.box_id);
-    store.run("UPDATE cupons_conta SET expira_em=MIN(expira_em,?) WHERE box_id=?",now,c.box_id);
+    tirados.push(...tirarPremios(id,c.box_id,now));
     store.audit("box.compra.estornada",Number(c.id),id,JSON.stringify({deposito:Number(dep.id)||0,valor_cents:Number(c.valor_cents)}));
     out.push(Number(c.id));
   }
   if(tirados.length)require("./player-hub").tirarVisuais(id,tirados);
   return out;
+}
+
+/** Tira da conta o que saiu de uma Box estornada. Devolve os visuais, para sair do perfil de quem estava usando. */
+function tirarPremios(id,boxId,now){
+  const itens=store.all("SELECT campo,item FROM itens_conta WHERE box_id=?",boxId);
+  store.run("DELETE FROM itens_conta WHERE box_id=?",boxId);
+  store.run("UPDATE cupons_conta SET expira_em=MIN(expira_em,?) WHERE box_id=?",now,boxId);
+  store.run("UPDATE vales SET expira_em=MIN(expira_em,?) WHERE box_id=? AND usado_ref IS NULL",now,boxId);
+  store.run("DELETE FROM mission_claims WHERE discord_id=? AND mission_id=? AND periodo='box'",id,"box:"+Number(boxId));
+  return itens;
+}
+/**
+ * Passe Elite estornado: as Box que só ele dá (partida, segunda do dia e trilha Elite), ganhas desde o início daquele mês,
+ * saem. Fechada some; aberta fica no histórico como estornada, sem o prêmio. Devolve os visuais tirados.
+ */
+function estornarDoElite(discordId,desde,now=Date.now()){
+  const id=String(discordId),itens=[];
+  for(const b of store.all(`SELECT id,aberta_em FROM boxes WHERE discord_id=? AND ganha_em>=? AND estornada_em IS NULL
+      AND (motivo LIKE 'partida:%' OR motivo LIKE 'gratis:%:2' OR motivo LIKE 'passe:%:elite:%')`,id,Number(desde)||0)){
+    if(!b.aberta_em){store.run("DELETE FROM boxes WHERE id=? AND aberta_em IS NULL",b.id);continue;}
+    store.run("UPDATE boxes SET estornada_em=? WHERE id=?",now,b.id);
+    itens.push(...tirarPremios(id,b.id,now));
+  }
+  return itens;
 }
 
 /* ---------------- organização ---------------- */
@@ -364,5 +386,5 @@ function painel(discordId,now=Date.now()){
   };
 }
 
-module.exports={paraAbrir,RARIDADES,PRECO,CHANCE,PARTIDAS_DIA,LIBERA_DIAS,TETO_HIDRA_CONTA,TETO_HIDRA_GRANDE,TETO_HIDRA_ANO,conferir,entregar,abrir,gratis,abrirGratis,sortear,daPartida,daPartidaDe,
+module.exports={paraAbrir,RARIDADES,PRECO,CHANCE,PARTIDAS_DIA,LIBERA_DIAS,TETO_HIDRA_CONTA,TETO_HIDRA_GRANDE,TETO_HIDRA_ANO,estornarDoElite,conferir,entregar,abrir,gratis,abrirGratis,sortear,daPartida,daPartidaDe,
   proximo,comprar,chaveDe,estornarCompras,caixa,porJogador,compras,gastoDe,entregas,registrarEntrega,desfazerEntrega,painel};

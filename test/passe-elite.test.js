@@ -113,3 +113,26 @@ test("estorno do depósito gasto no Elite tira o Elite",()=>{
   assert.equal(missions.elite(id),false);
   assert.equal(referrals.balance(id).available,0);
 });
+
+test("estorno do Elite leva os visuais e as Box que só ele deu; o que é grátis fica",()=>{
+  const boxes=require("../src/boxes"),id=user();
+  deposit(id,2990);xp(id,20000);missions.comprarElite(id);missions.painel(id);boxes.conferir(id);
+  boxes.abrirGratis(id);boxes.abrirGratis(id);
+  boxes.daPartida(1,[{discord_id:id,lado:1}],2);boxes.daPartida(2,[{discord_id:id,lado:1}],2);
+  const todas=()=>store.all("SELECT * FROM boxes WHERE discord_id=? ORDER BY id",id),soElite=b=>/^(partida:|passe:.*:elite:|gratis:.*:2$)/.test(b.motivo);
+  for(const b of todas().filter(soElite).slice(0,12))boxes.abrir(id,b.id);
+  const antes=todas(),gratisAntes=antes.filter(b=>!soElite(b)).length,abertas=antes.filter(b=>soElite(b)&&b.aberta_em);
+  assert.ok(abertas.length>5&&antes.some(b=>soElite(b)&&!b.aberta_em));assert.ok(missions.temNoPasse(id,"efeito","galaxia"));
+  const moldura=store.row("SELECT campo,item FROM itens_conta WHERE discord_id=? AND box_id IN ("+abertas.map(b=>Number(b.id)).join(",")+")",id);assert.ok(moldura);
+  hub.saveLook(id,{...hub.hub(id).look,efeito:"galaxia"});
+  assert.ok(missions.estornarElite(id));
+  const fim=todas();
+  assert.equal(fim.filter(b=>!soElite(b)).length,gratisAntes);assert.ok(fim.filter(b=>!soElite(b)).every(b=>!b.estornada_em));
+  assert.equal(fim.filter(soElite).length,abertas.length);assert.ok(fim.filter(soElite).every(b=>b.estornada_em));
+  const ids=fim.filter(soElite).map(b=>Number(b.id)).join(",");
+  assert.equal(store.row(`SELECT COUNT(*) v FROM itens_conta WHERE box_id IN (${ids})`).v,0);
+  assert.equal(store.row(`SELECT COUNT(*) v FROM cupons_conta WHERE box_id IN (${ids}) AND expira_em>?`,Date.now()).v,0);
+  assert.equal(store.row(`SELECT COUNT(*) v FROM vales WHERE box_id IN (${ids}) AND usado_ref IS NULL AND expira_em>?`,Date.now()).v,0);
+  assert.equal(missions.temNoPasse(id,"efeito","galaxia"),false);assert.notEqual(hub.hub(id).look.efeito,"galaxia");
+  assert.equal(missions.trava(id,"efeito","galaxia"),"elite");
+});
