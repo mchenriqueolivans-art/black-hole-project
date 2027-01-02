@@ -221,8 +221,8 @@ test("dias: valida data, limite de 7, passado e dia que já rodou fica preso",()
 test("mediador: só quem o dono escolhe entra, e não mexe na partida que joga",()=>{
   limpa();conta(CHEFE);const [a]=time("Joga"),x=user(),p=ps()[0];di.inscrever(a,p.id);
   assert.equal(medPag(x).c,403);assert.match(medPost("dias",{jogo:J,dia:data(1)},x),/erro=Só o mediador/);assert.throws(()=>di.porMediador(x,x),/Só o dono/);
-  assert.ok(!view.diarioPage(sess(x),di.ver(x,J),{}).includes("/mediador"),"o painel é do site: o Diário do launcher não tem link");
-  di.porMediador(CHEFE,a);di.porMediador(CHEFE,x);assert.throws(()=>di.porMediador(CHEFE,"ninguem"),/Conta não encontrada/);
+  assert.ok(!view.diarioPage(sess(x),di.ver(x,J),{}).includes("/mediador"),"quem não media não vê o atalho");
+  di.porMediador(CHEFE,a);di.porMediador(CHEFE,x);assert.ok(view.diarioPage(sess(x),di.ver(x,J),{}).includes('href="/jogo/el-rush/mediador"'),"quem media tem o atalho na entrada do Diário, também no launcher");assert.throws(()=>di.porMediador(CHEFE,"ninguem"),/Conta não encontrada/);
   assert.equal(medPag(a).c,200);assert.match(medPag(a).x,/Quem joga não media/);assert.match(medPost("sala",{jogo:J,id:p.id,sala:"1",senha:"2"},a),/erro=Você joga/);
   assert.throws(()=>di.tirarMediador(a,x),/Só o dono/);
   di.tirarMediador(CHEFE,x);assert.equal(medPag(x).c,403);
@@ -305,4 +305,17 @@ test("mediador que joga não tira nem cancela o próprio dia; quem não joga pod
   assert.deepEqual(di.edicaoAtual(J).dias,[data(),data(1)]);assert.equal(di.inscritos(ps()[2].id).length,1);assert.ok(ps().every(p=>p.status==="aberta"),"nada pela metade");
   assert.match(medPost("dias",{jogo:J,dia:[data(),data(1),data(2)]},t[1]),/ok=/,"marcar mais dias pode");
   assert.match(medPost("dias",{jogo:J,dia:data(1)},fora),/ok=/);assert.deepEqual(di.edicaoAtual(J).dias,[data(1)]);
+});
+
+test("mediador de clicar: um botão por time, só os lugares que existem e a próxima partida que falta",()=>{
+  limpa();conta(CHEFE);const ts=[time("Alfa"),time("Beta")],[p,q]=ps(),i=t=>di.inscritos(p.id).find(y=>y.nome===t).id,tela=(u="")=>medPag(CHEFE,u).x;
+  for(const t of ts)di.inscrever(t[0],[p.id,q.id]);
+  as(15,40);assert.match(tela(),/Crie a sala da partida/);assert.ok(!/data-di-podio/.test(tela()),"antes de começar não dá para lançar");
+  as(17,5);const x=tela("?p="+p.id);
+  assert.equal((x.match(/data-time="/g)||[]).length,2);assert.equal((x.match(/data-lugar="/g)||[]).length,2,"com 2 times não pede o 3º");
+  for(const k of ["campeao","segundo","terceiro"])assert.ok(x.includes('type="hidden" name="'+k+'"'));
+  // O formulário manda os três campos sempre; vazio é lugar não marcado.
+  assert.match(medPost("resultado",{jogo:J,id:p.id,campeao:i("Beta"),segundo:i("Alfa"),terceiro:""},CHEFE),/ok=Resultado/);
+  assert.match(medPost("resultado",{jogo:J,id:q.id,campeao:"",segundo:"",terceiro:""},CHEFE),/erro=/);
+  const fim=tela("?p="+p.id);assert.match(fim,/Partida das 17:00/);assert.ok(fim.includes("p="+q.id)&&/Falta o resultado dela/.test(fim));assert.ok(!/Faltou marcar/.test(fim));
 });

@@ -40,39 +40,55 @@ function dias(session,v){
     ${futuros(v).length?`<form id="di-desliga" method="post" action="/mediador/cancelar-dia" data-di-confirma="${futuros(v).length>1?`Cancelar os ${futuros(v).length} dias marcados?`:`Cancelar o dia ${dataBR(futuros(v)[0])}?`} ${AVISO}">${campos(session,v)}</form>`:""}`;
 }
 
-/** A partida escolhida, em dois passos sempre à vista: 1 a sala, 2 o resultado com os pontos. Depois, o resumo. */
+const nomeJogo=id=>{const g=require("../../src/games").findGame(id);return g?g.name:"jogo";};
+const ordem=n=>n+"º";
+/** O pódio 3D (web/images/podio-mediador.webp). conteudo(lugar) devolve o que fica em cima de cada bloco. */
+const palcoPodio=(n,conteudo,k="")=>`<div class="pdo ${k}"><img src="/images/podio-mediador.webp" alt="" width="1400" height="597" decoding="async">${[2,1,3].map(x=>`<div class="lgr v${x}${x>n?" sem":""}">${x>n?"":conteudo(x)}</div>`).join("")}</div>`;
+
+/**
+ * A partida escolhida. Dono, 2 Jan 2027: "imagine alguém de fora, ela quer organizar os campeonatos só clicando em quem ganhou,
+ * quem ficou em 1, 2 e 3". Um trabalho por vez: criar a sala, esperar a partida, montar o pódio clicando nos times.
+ */
 function partida(session,v){
-  const p=v.partida,o={id:p.id},aberta=p.status==="aberta",jogando=v.agora>=p.inicio;
+  const p=v.partida,o={id:p.id},aberta=p.status==="aberta",jogando=v.agora>=p.inicio,n=Math.min(3,v.times.length);
   const id=t=>`<span class="tid">${escudo(t.guilda,t.nome)}<span><b>${h(t.nome)}</b><small>${h(t.jogadores.join(", "))}</small></span></span>`;
   const mudar=(rota,texto,aviso)=>`<form method="post" action="/mediador/${rota}" data-di-confirma="${aviso}">${campos(session,v,o)}<button class="lk2" type="submit">${texto}</button></form>`;
-  const topo=(t,s)=>`<header><div><h2 class="t">Partida ${p.numero}, às ${p.hora}</h2><p>${s}</p></div>${t}</header>`;
+  const topo=(t,s)=>`<header><div><h2 class="t">Partida das ${p.hora}</h2><p>${s}</p></div>${t}</header>`;
   if(v.joga)return topo("","Você joga essa partida.")+`<p class="vz0">Quem joga não media: outro mediador abre a sala e lança o resultado.</p>`;
+  // A próxima partida que espera alguma coisa do mediador, para ele não precisar procurar.
+  const todas=v.dias.flatMap(d=>d.ps),outra=todas.find(x=>x.id!==p.id&&x.pede);
+  const segue=outra?`<a class="go" href="${base(v)}?dia=${outra.dia}&p=${outra.id}"><b class="t">Partida das ${outra.hora}</b><span>${outra.pede==="resultado"?"Falta o resultado dela":"Falta a sala dela"}</span></a>`:`<p class="vz0">Nenhuma outra partida precisa de você agora.</p>`;
   if(!aberta){
-    const l=v.times.filter(t=>t.lugar).sort((a,b)=>a.lugar-b.lugar);
-    return topo(mudar("corrigir",p.status==="cancelada"?"Reabrir partida":"Corrigir resultado",p.status==="cancelada"?"Reabrir essa partida?":`Corrigir o resultado? O prêmio de ${PREMIO} sai da carteira do time até você lançar de novo.`),p.status==="cancelada"?"Partida cancelada, ninguém ganha nem perde pontos.":"Resultado lançado e prêmio pago.")
-      +(l.length?`<ol class="pod">${l.map(t=>`<li class="c${t.lugar}"><i>${t.lugar}º</i>${id(t)}<em>${t.lugar===1?"+ "+PREMIO:"Não perde pontos"}</em></li>`).join("")}</ol>`:"")
-      +(p.status==="finalizada"&&l.length<Math.min(3,v.times.length)?`<p class="vz0">Faltou marcar ${l.length<2?"o 2º e o 3º":"o 3º"} lugar. Use Corrigir resultado para completar.</p>`:"");
+    const l=v.times.filter(t=>t.lugar),em=x=>l.find(t=>t.lugar===x),cancelada=p.status==="cancelada";
+    return topo(mudar("corrigir",cancelada?"Reabrir partida":"Corrigir resultado",cancelada?"Reabrir essa partida?":`Corrigir o resultado? O prêmio de ${PREMIO} sai da carteira do time até você lançar de novo.`),cancelada?"Partida cancelada, ninguém ganha nem perde pontos.":"Resultado lançado e prêmio pago.")
+      +(l.length?palcoPodio(n,x=>{const t=em(x);return t?`<span class="no">${escudo(t.guilda,t.nome)}<b>${h(t.nome)}</b>${x===1?`<em>+ ${PREMIO}</em>`:""}</span>`:"";},"fim"):"")
+      +(!cancelada&&l.length<n?`<p class="vz0 mei">Faltou marcar ${l.length<2&&n>2?"o 2º e o 3º":`o ${ordem(l.length+1)}`} lugar. Use Corrigir resultado para completar.</p>`:"")+`<div class="seg">${segue}</div>`;
   }
-  const sala=`<form class="fs" method="post" action="/mediador/sala">${campos(session,v,o)}<label><span>ID da sala</span><input name="sala" required maxlength="32" value="${h(p.sala_id||"")}" autocomplete="off" spellcheck="false"></label><label><span>Senha</span><input name="senha" required maxlength="24" value="${h(p.senha||"")}" autocomplete="off" spellcheck="false"></label><button class="go" type="submit"><b class="t">${p.sala_id?"Trocar":"Abrir sala"}</b></button></form>`;
-  const passo=(n,t,s,corpo)=>`<section class="pas-m"><h3><i>${n}</i>${t}</h3><p>${s}</p>${corpo}</section>`;
+  const atual=p.sala_id?2:1;
+  const fluxo=`<ol class="flx" aria-label="Passos da partida">${["Criar a sala","Times jogando","Montar o pódio"].map((t,i)=>`<li class="${i+1<atual?"ok":i+1===atual?"on":""}"${i+1===atual?' aria-current="step"':""}>${t}</li>`).join("")}</ol>`;
   const abre=new Date(p.inicio-di.ABRE_MS-3*3600000).toISOString().slice(11,16);
-  const passoSala=passo(1,"Código e senha da sala",p.sala_id?(jogando?"Os times já estão vendo.":`Salvos. Os times veem às ${abre}.`):jogando?"Falta preencher: os times estão esperando.":`Crie a sala no El Rush e cole aqui. Os times veem às ${abre}.`,sala);
+  const sala=`<form class="fs" method="post" action="/mediador/sala">${campos(session,v,o)}<label><span>ID da sala</span><input name="sala" required maxlength="32" value="${h(p.sala_id||"")}" autocomplete="off" spellcheck="false"></label><label><span>Senha</span><input name="senha" required maxlength="24" value="${h(p.senha||"")}" autocomplete="off" spellcheck="false"></label><button class="go" type="submit"><b class="t">${p.sala_id?"Trocar":"Salvar sala"}</b></button></form>`;
   const cancela=mudar("cancelar","Cancelar partida",`Cancelar a partida das ${p.hora}? Ninguém ganha prêmio nem perde pontos.`);
-  if(!v.times.length)return topo(jogando?"":cancela,jogando?"Ninguém se inscreveu.":"Ainda sem times inscritos.")+(jogando?"":passoSala);
-  if(!jogando)return topo(cancela,`${plural(v.times.length,"time inscrito","times inscritos")}, ${v.times.filter(t=>t.naSala).length} na sala.`)+passoSala
-    +passo(2,"Resultado e pontuação",`Libera às ${p.hora}, quando a partida começa. Aqui você marca o campeão, o 2º e o 3º.`,"")+`<ul class="tms">${v.times.map(t=>`<li class="${t.naSala?"on":""}">${id(t)}<em>${t.naSala?"Na sala":"Inscrito"}</em></li>`).join("")}</ul>`;
-  const cel=(t,k,n)=>`<label class="rd r${n}"><input type="radio" name="${k}" value="${t.id}"><span aria-hidden="true">${n}º</span><span class="so">${h(t.nome)} em ${n}º lugar</span></label>`;
-  return topo(cancela,p.sala_id?"Partida rolando ou esperando o resultado.":"A partida começou sem código de sala.")+passoSala
-    +passo(2,"Resultado e pontuação",`O campeão leva ${PREMIO} e +${PONTOS} no rank. 2º e 3º não perdem. O resto perde ${PONTOS}, a partir do Prata.`,`<form class="res" method="post" action="/mediador/resultado" data-di-podio="${PREMIO}">${campos(session,v,o)}<ul class="tms">${v.times.map(t=>`<li data-nome="${h(t.nome)}">${id(t)}<em class="pts" data-pts data-pts-de="-${PONTOS}" title="Pontos no rank">-${PONTOS}</em><div class="rds">${cel(t,"campeao",1)}${cel(t,"segundo",2)}${cel(t,"terceiro",3)}</div></li>`).join("")}</ul>
-      <button class="go" type="submit" disabled><b class="t">Lançar resultado</b><span>Escolha o campeão</span></button></form>`);
+  const blocoSala=`<section class="qst"><h3>${p.sala_id?"A sala está pronta":"Crie a sala da partida"}</h3><p>${p.sala_id?`Os times recebem o ID e a senha sozinhos às ${abre}. Depois é só esperar: às ${p.hora} você volta aqui e clica em quem ganhou.`:`Abra o ${h(nomeJogo(v.game))}, crie uma sala e escreva aqui o ID e a senha. Os times recebem sozinhos às ${abre}.`}</p>${sala}</section>`;
+  if(!v.times.length)return topo(jogando?"":cancela,jogando?"Ninguém se inscreveu.":"Ainda sem times inscritos.")+(jogando?`<div class="seg">${segue}</div>`:fluxo+blocoSala);
+  if(!jogando)return topo(cancela,`${plural(v.times.length,"time inscrito","times inscritos")}, ${v.times.filter(t=>t.naSala).length} na sala.`)+fluxo+blocoSala
+    +`<ul class="tms">${v.times.map(t=>`<li class="${t.naSala?"on":""}">${id(t)}<em>${t.naSala?"Na sala":"Inscrito"}</em></li>`).join("")}</ul>`;
+  return topo(cancela,`${plural(v.times.length,"time jogou","times jogaram")}. O campeão leva ${PREMIO}.`)
+    +`<form class="res" method="post" action="/mediador/resultado" data-di-podio="${PREMIO}" data-n="${n}">${campos(session,v,o)}${["campeao","segundo","terceiro"].map(k=>`<input type="hidden" name="${k}">`).join("")}
+      <div class="mon"><div class="qst" role="status"><h3 data-pergunta>Quem ganhou?</h3><p data-dica>Clique no time campeão.</p></div>
+        ${palcoPodio(n,x=>`<button type="button" data-lugar="${x}" aria-label="${ordem(x)} lugar, vazio"><i aria-hidden="true">?</i></button>`,"esc-p")}
+        <div class="fim-p"><button class="lk2" type="button" data-limpa hidden>Começar de novo</button><button class="go" type="submit" disabled><b class="t">Lançar resultado</b><span>Clique em quem ganhou</span></button></div></div>
+      <div class="tcs">${v.times.map(t=>`<button type="button" class="tc" data-time="${t.id}" data-nome="${h(t.nome)}" aria-pressed="false">${id(t)}<em data-fica></em></button>`).join("")}</div></form>`
+    +`<details class="sla"${p.sala_id?"":" open"}><summary>${p.sala_id?"Ver ou trocar o código da sala":"Essa partida começou sem código de sala. Preencha se os times ainda estão esperando."}</summary>${sala}</details>`;
 }
 
 function partidas(session,v){
   const D=v.dias.find(d=>d.dia===v.dia);
-  const nav=v.dias.length>1?`<nav class="dsm" aria-label="Dias">${v.dias.map(d=>{const n=d.ps.filter(p=>p.pede).length;return `<a href="${base(v)}?dia=${d.dia}"${d.dia===v.dia?' aria-current="page"':""}>${semana(d.dia)} ${dataBR(d.dia)}${n?`<i>${n}</i>`:""}</a>`;}).join("")}</nav>`:"<span></span>";
-  const dias=`<div class="dst">${nav}${futuros(v).includes(v.dia)?`<form method="post" action="/mediador/cancelar-dia" data-di-confirma="Cancelar o dia ${dataBR(v.dia)} inteiro? ${AVISO}">${campos(session,v)}<input type="hidden" name="dia" value="${v.dia}"><button class="dsl" type="submit">Cancelar o dia ${dataBR(v.dia)}</button></form>`:""}</div>`;
-  return `<div class="mdw">${dias}<div class="md2"><nav class="mps" aria-label="Partidas de ${semana(v.dia)} ${dataBR(v.dia)}">${D.ps.map(p=>{const [k,t]=ESTADO(p,v.agora);return `<a href="${base(v)}?dia=${v.dia}&p=${p.id}"${p.id===v.partida.id?' aria-current="page"':""}><b class="t nu">${p.hora}</b><span><em class="${k}">${t}</em><small>${p.n} de ${di.VAGAS} times</small></span></a>`;}).join("")}</nav>
-    <section class="mpt">${partida(session,v)}</section></div></div>`;
+  const nav=v.dias.length>1?`<nav class="dsm" aria-label="Dias">${v.dias.map(d=>{const n=d.ps.filter(p=>p.pede).length;return `<a href="${base(v)}?dia=${d.dia}"${d.dia===v.dia?' aria-current="page"':""}>${semana(d.dia)} ${dataBR(d.dia)}${n?`<i>${n}</i>`:""}</a>`;}).join("")}</nav>`:"";
+  // Cancelar o dia fica no fim, longe do trabalho de sempre: é raro e não tem volta.
+  const cancelaDia=futuros(v).includes(v.dia)?`<form class="fds" method="post" action="/mediador/cancelar-dia" data-di-confirma="Cancelar o dia ${dataBR(v.dia)} inteiro? ${AVISO}">${campos(session,v)}<input type="hidden" name="dia" value="${v.dia}"><button class="lk2" type="submit">Cancelar o dia ${dataBR(v.dia)}</button></form>`:"";
+  return `<div class="mdw">${nav}<nav class="mps" aria-label="Partidas de ${semana(v.dia)} ${dataBR(v.dia)}">${D.ps.map(p=>{const [k,t]=ESTADO(p,v.agora);return `<a href="${base(v)}?dia=${v.dia}&p=${p.id}"${p.id===v.partida.id?' aria-current="page"':""}><b class="t nu">${p.hora}</b><span><em class="${k}">${t}</em><small>${p.n} de ${di.VAGAS} times</small></span></a>`;}).join("")}</nav>
+    <section class="mpt">${partida(session,v)}</section>${cancelaDia}</div>`;
 }
 
 /** Pontuação dos dias marcados juntos: a mesma conta do Resultado Final que os jogadores veem. */

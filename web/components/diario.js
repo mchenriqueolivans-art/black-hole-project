@@ -34,12 +34,12 @@ const proxima=v=>`<div class="nx">${v.proxima?"Próxima partida em"+contagem(v.p
  * Entrada do Diário (dono, 31 Dez 2026: refeita do zero, vidro e premium). A arte do squad ocupa a tela inteira e um
  * painel de vidro só diz o que é e quando joga. Sem dia marcado pelo mediador não há como entrar.
  */
-function modos(v){
+function modos(v,media=false){
   const jogo=`/jogo/${h(v.game)}/diario`,aberto=Boolean(v.dia);
   const quando=v.dias.length?`${v.dias.length>1?"Dias":"Dia"} ${lista(v.dias.map(d=>`${semana(d)} ${dataBR(d)}`))}, a partir das 16h.`:"Os próximos dias ainda vão ser marcados.";
   const fato=(n,t)=>`<div><b>${n}</b><span>${t}</span></div>`;
   const breve=n=>`<li>${n}<span>${cadeado}Em breve</span></li>`;
-  return `<header class="ent-topo"><h1>Diário</h1><ul class="vid ent-modos" aria-label="Modos"><li class="on" aria-current="true">Squad</li>${breve("Duo")}${breve("Solo")}</ul><button class="ent-ver" type="button" data-di-rever hidden>Ver abertura</button></header>
+  return `<header class="ent-topo"><h1>Diário</h1><ul class="vid ent-modos" aria-label="Modos"><li class="on" aria-current="true">Squad</li>${breve("Duo")}${breve("Solo")}</ul>${media?`<a class="ent-med" href="/jogo/${h(v.game)}/mediador">Painel do mediador</a>`:""}<button class="ent-ver" type="button" data-di-rever hidden>Ver abertura</button></header>
     <section class="vid ent" aria-label="Diário Squad">
       <div class="ent-q"><h2>Squad</h2><p>${quando}</p>${v.temFinal?`<a class="vf" href="${jogo}?ver=final">Ver o resultado final ›</a>`:""}</div>
       <div class="ent-f">${fato(PREMIO,"por vitória")}${fato(di.HORAS.length,"partidas por dia")}${fato("Grátis","a inscrição")}</div>
@@ -188,7 +188,7 @@ function diarioPage(session,v,{ver="",dia="",ok="",erro="",puxar=false}={}){
   if(!v.dia&&(ver==="time"||ver==="horarios"))ver="modos";
   const qual=f?"final":ver==="final"?v.tela||"modos":ver==="horarios"?(cheio?"horarios":"time"):ver==="modos"||ver==="time"?ver:v.tela||"modos";
   const venceu=qual==="resultado"&&v.partida.venceu;
-  const [fundo,corpo]=qual==="final"?["w",final(v,f,dia)]:qual==="modos"?["v",modos(v)]:qual==="time"?["t",espera(session,v,{puxar})]:qual==="horarios"?["m",inscricao(session,v,dia)]:qual==="sala"?["s",sala(session,v)]
+  const [fundo,corpo]=qual==="final"?["w",final(v,f,dia)]:qual==="modos"?["v",modos(v,di.podeMediar(session.userId))]:qual==="time"?["t",espera(session,v,{puxar})]:qual==="horarios"?["m",inscricao(session,v,dia)]:qual==="sala"?["s",sala(session,v)]
     :qual==="valendo"?["t",valendo(v)]:[v.partida.venceu?"w":"t",resultado(session,v)];
   const arte={v:"diario-tiroteio",t:"heroi-el-rush",m:"jogo-el-rush-banner",s:"jogo-el-rush-banner",w:"gloria-trofeu"}[fundo];
   const derrota=qual==="resultado"&&!v.partida.venceu;

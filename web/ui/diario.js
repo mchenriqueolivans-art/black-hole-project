@@ -20,7 +20,20 @@
     var alvo=b.querySelector("u")||b;
     navigator.clipboard.writeText(b.getAttribute("data-di-copia")).then(function(){alvo.textContent="Copiado";},function(){alvo.textContent="Não copiou";});
     setTimeout(function(){alvo.textContent="Copiar";},2000);});});
-  todos("[data-di-confirma]").forEach(function(f){f.addEventListener("submit",function(e){if(!confirm(f.getAttribute("data-di-confirma")))e.preventDefault();});});
+  // Painel no meio da tela para confirmar e para explicar erro (dono: o motivo escrito e um botão de fechar).
+  var envia=function(f){f.dataset.sim="1";f.requestSubmit();setTimeout(function(){delete f.dataset.sim;},0);};
+  var painel=function(o){var d=document.createElement("dialog"),cria=function(t,k,x,pai){var n=document.createElement(t);if(k)n.className=k;if(x)n.textContent=x;(pai||d).appendChild(n);return n;};
+    d.className="dpn";var x=cria("button","fx","×");x.type="button";x.setAttribute("aria-label","Fechar");x.onclick=function(){d.close();};
+    var h2=cria("h2","",o.titulo);h2.id="dpn-t";d.setAttribute("aria-labelledby","dpn-t");
+    if(o.lista){var ul=cria("ol");o.lista.forEach(function(l,i){var li=cria("li","l"+(i+1),"",ul);cria("i","",l[0],li);cria("b","",l[1],li);if(l[2])cria("em","",l[2],li);});}
+    if(o.texto)cria("p","",o.texto);var pe=cria("div","pe");
+    if(o.volta){var vb=cria("button","vlt",o.volta,pe);vb.type="button";vb.onclick=function(){d.close();};}
+    var ok=cria("button","sim"+(o.perigo?" per":""),o.ok,pe);ok.type="button";ok.onclick=function(){d.close();if(o.faz)o.faz();};
+    d.addEventListener("click",function(e){if(e.target===d)d.close();});d.addEventListener("close",function(){d.remove();});
+    el.appendChild(d);d.showModal();(o.perigo?vb:ok).focus();};
+  todos("[data-di-confirma]").forEach(function(f){f.addEventListener("submit",function(e){if(f.dataset.sim)return;e.preventDefault();var t=f.getAttribute("data-di-confirma"),c0=t.indexOf("?")+1;
+    painel({titulo:t.slice(0,c0),texto:t.slice(c0).trim(),ok:"Sim, confirmar",volta:"Voltar",perigo:true,faz:function(){envia(f);}});});});
+  if(el.hasAttribute("data-di-med"))todos(".aviso.err").forEach(function(a){var t=a.textContent;a.remove();painel({titulo:"Não deu certo",texto:t,ok:"Entendi"});});
 
   // Tela de espera: nome do time e a lista da guilda.
   var nome=el.querySelector("#di-nome");
@@ -52,7 +65,7 @@
   setInterval(function(){
     if(document.hidden||el.dataset.foi)return;
     fetch(el.getAttribute("data-di-estado"),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===403&&!sujo){sozinha();location.reload();}return r.ok?r.json():null;}).then(function(j){
-      if(!j||j.v===v||el.dataset.foi)return;
+      if(!j||j.v===v||el.dataset.foi||el.querySelector(".dpn"))return;
       if(j.tela&&j.tela!==tela){sozinha();location.replace(base);return;}
       if(el.querySelector("[data-di-auto]"))return; // resultado: a contagem não recomeça
       if(sujo||el.dataset.abertura)return;var a=document.activeElement;
@@ -67,17 +80,31 @@
   if(cal){var ds=Array.prototype.slice.call(cal.querySelectorAll("input[name=dia]")),sv=cal.querySelector(".go"),st=sv.querySelector("span"),poe=function(k,t){cal.querySelector("[data-soma="+k+"]").textContent=t;};
     cal.addEventListener("change",function(){var n=ds.filter(function(x){return x.checked;}).length,mudou=ds.some(function(x){return x.checked!==x.defaultChecked;});
       poe("dias",n);poe("partidas",n*6);poe("premio","R$ "+n*Number(cal.getAttribute("data-di-dias")));sv.disabled=!mudou;st.textContent=!mudou?"Mude a marcação para salvar":n?"Abre as inscrições na hora":"O Diário fica fechado";});
-    cal.addEventListener("submit",function(e){var p=ds.filter(function(x){return x.defaultChecked&&!x.checked&&Number(x.getAttribute("data-n"));});
-      if(p.length&&!confirm("Tem time inscrito em dia que você desmarcou. As inscrições desse dia serão apagadas. Continuar?"))e.preventDefault();});}
+    cal.addEventListener("submit",function(e){if(cal.dataset.sim)return;var p=ds.filter(function(x){return x.defaultChecked&&!x.checked&&Number(x.getAttribute("data-n"));});
+      if(p.length){e.preventDefault();painel({titulo:"Tirar dia com time inscrito?",texto:"Tem time inscrito em dia que você desmarcou. As inscrições desse dia serão apagadas.",ok:"Sim, tirar",volta:"Voltar",perigo:true,faz:function(){envia(cal);}});}});}
+  // Pódio de clicar: cada clique num time põe ele no primeiro lugar vazio; clicar de novo (no time ou no bloco) tira.
   var pod=el.querySelector("[data-di-podio]");
-  if(pod){var la=pod.querySelector(".go"),lt=la.querySelector("span"),quem=function(k){var r=pod.querySelector("input[name="+k+"]:checked");return r?r.closest("li").getAttribute("data-nome"):"";};
-    pod.addEventListener("click",function(e){var r=e.target;if(r.type!=="radio")return;if(r.dataset.on==="1"){r.checked=false;}
-      if(r.checked)r.closest("li").querySelectorAll("input").forEach(function(x){if(x!==r)x.checked=false;});
-      pod.querySelectorAll("input[type=radio]").forEach(function(x){x.dataset.on=x.checked?"1":"";});
-      pod.querySelectorAll("li").forEach(function(li){var s=li.querySelector("input:checked"),p=li.querySelector("[data-pts]");p.textContent=!s?p.getAttribute("data-pts-de"):s.name==="campeao"?p.getAttribute("data-pts-de").replace("-","+"):"0";p.dataset.on=!s?"":s.name==="campeao"?"1":"0";});
-      var a=quem("campeao"),b=quem("segundo"),c3=quem("terceiro");la.disabled=!a||(c3&&!b);lt.textContent=!a?"Escolha o campeão":c3&&!b?"Falta o 2º lugar":a+" ganha "+pod.getAttribute("data-di-podio");});
-    pod.addEventListener("submit",function(e){var b=quem("segundo"),c3=quem("terceiro"),n=pod.querySelectorAll("li").length;
-      if(!confirm("Campeão: "+quem("campeao")+", "+pod.getAttribute("data-di-podio")+" na carteira.\n"+(b?"2º lugar: "+b+"\n":"")+(c3?"3º lugar: "+c3+"\n":"")+(n>1&&!b||n>2&&!c3?"Você não marcou "+(b?"o 3º":"o 2º e o 3º")+": esses times vão perder pontos.\n":"")+"\nLançar?"))e.preventDefault();});}
+  if(pod){var LUG=["campeao","segundo","terceiro"],tot=Number(pod.getAttribute("data-n")),fica=[null,null,null],la=pod.querySelector(".go"),lt=la.querySelector("span"),premio=pod.getAttribute("data-di-podio");
+    var tcs=Array.prototype.slice.call(pod.querySelectorAll("[data-time]")),vaga=function(n){return pod.querySelector('[data-lugar="'+(n+1)+'"]');},nomeDe=function(n){return fica[n]?fica[n].getAttribute("data-nome"):"";};
+    var pinta2=function(voa){sujo=true;
+      var vz=-1,i;for(i=0;i<tot&&vz<0;i++)if(!fica[i])vz=i;
+      var buraco=vz>=0&&fica.slice(vz).some(Boolean),qtd=fica.filter(Boolean).length;
+      for(i=0;i<tot;i++){var b=vaga(i),t=fica[i];pod.elements[LUG[i]].value=t?t.getAttribute("data-time"):"";b.parentNode.classList.toggle("agora",i===vz);b.textContent="";
+        if(t){var no=document.createElement("span"),nm=document.createElement("b");no.className="no";nm.textContent=nomeDe(i);no.appendChild(t.querySelector(".esc").cloneNode(true));no.appendChild(nm);b.appendChild(no);b.setAttribute("aria-label",(i+1)+"º lugar: "+nomeDe(i)+". Clique para tirar");
+          if(voa===i&&no.animate&&!matchMedia("(prefers-reduced-motion:reduce)").matches){var d=t.getBoundingClientRect(),f=no.getBoundingClientRect();no.animate([{transform:"translate("+(d.left+d.width/2-f.left-f.width/2)+"px,"+(d.top+d.height/2-f.top-f.height/2)+"px) scale(.8)",opacity:.5},{transform:"none",opacity:1}],{duration:420,easing:"cubic-bezier(.16,1,.3,1)"});}}
+        else{var q0=document.createElement("i");q0.textContent="?";q0.setAttribute("aria-hidden","true");b.appendChild(q0);b.setAttribute("aria-label",(i+1)+"º lugar, vazio");}}
+      tcs.forEach(function(t){var n=fica.indexOf(t),m=t.querySelector("[data-fica]");t.setAttribute("aria-pressed",String(n>=0));t.setAttribute("data-l",n>=0?n+1:"");m.textContent=n>=0?(n?(n+1)+"º lugar":"Campeão"):fica[0]&&vz<0?"Perdeu":"";});
+      pod.querySelector("[data-pergunta]").textContent=vz===0?"Quem ganhou?":vz>0?"Quem ficou em "+(vz+1)+"º?":"Pódio pronto";
+      pod.querySelector("[data-dica]").textContent=vz===0?"Clique no time campeão.":vz>0?"Clique no time. Errou? Clique nele de novo para tirar.":"Confira os nomes e lance o resultado.";
+      pod.querySelector("[data-limpa]").hidden=!qtd;pod.classList.toggle("cheio",vz<0);
+      la.disabled=!fica[0]||buraco;lt.textContent=!fica[0]?"Clique em quem ganhou":buraco?"Falta o "+(vz+1)+"º lugar":nomeDe(0)+" ganha "+premio;};
+    tcs.forEach(function(t){t.addEventListener("click",function(){var n=fica.indexOf(t);if(n>=0){fica[n]=null;return pinta2();}
+      for(n=0;n<tot&&fica[n];n++);if(n>=tot)return painel({titulo:"O pódio já está cheio",texto:"Para trocar, clique no bloco do lugar errado. O time sai e você escolhe outro.",ok:"Entendi"});fica[n]=t;pinta2(n);});});
+    for(var z=0;z<tot;z++)(function(n){vaga(n).addEventListener("click",function(){if(fica[n]){fica[n]=null;pinta2();}});})(z);
+    pod.querySelector("[data-limpa]").addEventListener("click",function(){fica=[null,null,null];pinta2();});
+    pinta2();sujo=false;
+    pod.addEventListener("submit",function(e){if(pod.dataset.sim)return;e.preventDefault();var l=[];for(var i=0;i<tot;i++)l.push([(i+1)+"º",nomeDe(i)||"Ninguém marcado",i===0?"+ "+premio:""]);var falta=tot-fica.filter(Boolean).length;
+      painel({titulo:"Está certo assim?",lista:l,texto:falta?"Você não marcou "+(falta===2?"o 2º e o 3º":"o "+(tot)+"º")+" lugar. Sem marcar, esse"+(falta===2?"s times perdem":" time perde")+" pontos no rank.":"O prêmio cai na hora na carteira do time campeão.",ok:"Lançar resultado",volta:"Voltar",faz:function(){envia(pod);}});});}
 
   // Vitória: o prêmio sobe até o valor.
   todos("[data-di-soma]").forEach(function(e){if(!el.classList.contains("nova"))return;var ate=Number(e.getAttribute("data-di-soma")),fim=e.textContent,t0=performance.now()+1100;
