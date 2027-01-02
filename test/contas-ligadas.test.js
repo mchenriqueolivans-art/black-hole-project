@@ -51,3 +51,21 @@ test("mesmo PC no Hidra (peça igual) é pista forte; conta banida aparece marca
   store.run("INSERT INTO hidra_bans(discord_id,kind,reason,created_by,created_at) VALUES(?,?,?,?,?)",b,"account","teste","1",Date.now());
   assert.equal(L.linkedAccounts(a)[0].banned,true);
 });
+
+test("Partida Valendo: visita única antiga não trava; uso de verdade trava; a staff solta um par (2 Jan 2027)",()=>{
+  const dono=id(),amigo=id(),outro=id(),now=Date.now(),nav=L.newBrowserId();
+  L.record(dono,{browserId:nav},now-30*DAY);L.record(dono,{browserId:nav},now);      // o dono usa o navegador sempre
+  L.record(amigo,{browserId:nav},now-20*DAY);                                         // o amigo entrou uma vez, há 20 dias
+  assert.equal(L.aparelhoEmComum([[dono],[amigo]],now),null,"visita única de 20 dias atrás não conta");
+  assert.ok(L.aparelhoEmComum([[dono],[amigo]],now-10*DAY),"com 5 dias da visita ainda travava");
+  L.record(outro,{browserId:nav},now-3*DAY);L.record(outro,{browserId:nav},now-1*DAY);  // visita recente
+  assert.ok(L.aparelhoEmComum([[dono],[outro]],now),"visita recente trava");
+  L.liberarPar("staff",dono,outro);
+  assert.equal(L.aparelhoEmComum([[dono],[outro]],now),null,"par liberado pela staff não trava");
+  assert.equal(L.linkedAccounts(dono).find(x=>x.discord_id===outro).liberada,true,"continua aparecendo para a staff, marcada");
+  L.liberarPar("staff",outro,dono,false);
+  assert.ok(L.aparelhoEmComum([[dono],[outro]],now),"voltar a travar desfaz");
+  process.env.CONTAS_LIBERADAS=`${outro}:${dono}`;
+  assert.equal(L.aparelhoEmComum([[dono],[outro]],now),null,"par da variável CONTAS_LIBERADAS também solta");
+  delete process.env.CONTAS_LIBERADAS;
+});

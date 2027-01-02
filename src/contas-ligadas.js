@@ -17,6 +17,12 @@ require("./community"); // migrações antes do primeiro uso.
 const BROWSER_COOKIE="bh_nav";
 const BROWSER_MAX_AGE=365*86400;
 const IP_DAYS=30;
+/* Trava mais leve (dono, 2 Jan 2027: "e se ficar travando jogadores que realmente gostam de ir X1"): uma conta que
+ * entrou UMA vez num navegador (menos de 1 dia de uso) e não voltou há mais de 15 dias não conta mais como o mesmo
+ * aparelho na Partida Valendo. Uso de verdade (vários dias) e o mesmo PC no Hidra continuam travando. */
+const VISITA_DIAS=15;
+/** Pares que a staff disse que NÃO são a mesma pessoa: hidra_settings 'contas_liberadas' + env CONTAS_LIBERADAS="id:id,id:id". */
+const LIBERADAS_KEY="contas_liberadas";
 const IP_MAX_ACCOUNTS=5;
 const IP_KEEP_DAYS=90;
 const ID=/^\d{16,22}$/;
@@ -85,7 +91,8 @@ function linkedAccounts(discordId,now=Date.now()){
   }
   let name=id=>id;
   try{const hidra=require("./hidra-ac");name=id=>hidra.accountName(id);}catch{/* sem nome: mostra o ID */}
-  return [...found.values()].map(x=>({...x,name:name(x.discord_id),strong:x.reasons.some(r=>r.strong),
+  const livres=liberadas();
+  return [...found.values()].map(x=>({...x,name:name(x.discord_id),strong:x.reasons.some(r=>r.strong),liberada:livres.has(par(me,x.discord_id)),
       banned:Boolean(store.row("SELECT 1 x FROM hidra_bans WHERE discord_id=? AND lifted_at IS NULL LIMIT 1",x.discord_id))}))
     .sort((a,b)=>Number(b.strong)-Number(a.strong)||Number(b.banned)-Number(a.banned)||String(a.name).localeCompare(String(b.name),"pt-BR"));
 }
@@ -95,19 +102,42 @@ function linkedAccounts(discordId,now=Date.now()){
  * ([[ids],[ids],...]) e devolve o primeiro par de times DIFERENTES com o mesmo navegador ou o mesmo PC (só sinais
  * fortes; mesma internet não conta, porque pode ser irmão ou lan house), ou null.
  */
-function aparelhoEmComum(times){
+const par=(a,b)=>[String(a),String(b)].sort().join(":");
+function liberadas(){
+  const out=new Set();
+  for(const x of String(process.env.CONTAS_LIBERADAS||"").split(/[\s,;]+/)){const [a,b]=x.split(":");if(ID.test(a||"")&&ID.test(b||"")&&a!==b)out.add(par(a,b));}
+  try{const row=store.row("SELECT value FROM hidra_settings WHERE key=?",LIBERADAS_KEY);for(const x of JSON.parse(row?.value||"[]"))out.add(String(x));}catch{/* valor estragado: ignora */}
+  return out;
+}
+const liberado=(a,b)=>liberadas().has(par(a,b));
+/** A staff marca (sim=true) ou desmarca que duas contas NÃO são a mesma pessoa. */
+function liberarPar(actor,a,b,sim=true){
+  a=String(a||"");b=String(b||"");
+  if(!ID.test(a)||!ID.test(b)||a===b){const e=new Error("Contas inválidas.");e.status=400;e.expose=true;throw e;}
+  let lista=[];
+  try{lista=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",LIBERADAS_KEY)?.value||"[]").map(String);}catch{lista=[];}
+  const k=par(a,b);lista=lista.filter(x=>x!==k);if(sim)lista.push(k);
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,LIBERADAS_KEY,JSON.stringify(lista),String(actor||""),Date.now());
+  store.audit(sim?"contas.liberou":"contas.religou",null,String(actor||""),k);
+  return sim;
+}
+
+function aparelhoEmComum(times,now=Date.now()){
   const lado=new Map();
   times.forEach((ids,i)=>ids.forEach(id=>{if(ID.test(String(id)))lado.set(String(id),i);}));
   if(new Set(lado.values()).size<2)return null;
   const ids=[...lado.keys()],q=ids.map(()=>"?").join(",");
-  const visto=new Map();
+  const visto=new Map(),livres=liberadas();
   const acha=(chave,id)=>{
     if(!visto.has(chave)){visto.set(chave,[id]);return null;}
-    const outro=visto.get(chave).find(x=>lado.get(x)!==lado.get(id));
+    const outro=visto.get(chave).find(x=>lado.get(x)!==lado.get(id)&&!livres.has(par(x,id)));
     visto.get(chave).push(id);
     return outro?[outro,id]:null;
   };
-  for(const r of store.all(`SELECT discord_id,value_hash FROM account_marks WHERE kind='browser' AND discord_id IN (${q})`,...ids)){
+  // Visita antiga e única (menos de 1 dia de uso, parada há mais de VISITA_DIAS) não conta.
+  for(const r of store.all(`SELECT discord_id,value_hash FROM account_marks WHERE kind='browser' AND discord_id IN (${q})
+      AND NOT (last_at<? AND last_at-first_at<?)`,...ids,now-VISITA_DIAS*DAY,DAY)){
     const par=acha("nav:"+r.value_hash,String(r.discord_id));if(par)return par;
   }
   for(const r of store.all(`SELECT discord_id,hw_machine,hw_board,hw_disk FROM hidra_devices WHERE discord_id IN (${q})`,...ids))
@@ -117,4 +147,4 @@ function aparelhoEmComum(times){
   return null;
 }
 
-module.exports={aparelhoEmComum,BROWSER_COOKIE,BROWSER_MAX_AGE,IP_DAYS,IP_MAX_ACCOUNTS,record,linkedAccounts,newBrowserId,validBrowserId};
+module.exports={aparelhoEmComum,liberarPar,liberado,VISITA_DIAS,BROWSER_COOKIE,BROWSER_MAX_AGE,IP_DAYS,IP_MAX_ACCOUNTS,record,linkedAccounts,newBrowserId,validBrowserId};

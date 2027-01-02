@@ -20,7 +20,7 @@ const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const codeLimiter=createLimiter({limit:8});         // código do launcher: por conta, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos","/api/ac/amostra","/api/ac/atualizacao"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar","/admin/hidra/virustotal","/admin/hidra/cofre/familia"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar","/admin/hidra/virustotal","/admin/hidra/cofre/familia","/admin/hidra/contas-liberar"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -552,6 +552,8 @@ async function handleAdmin(req,res,u,session){
     else if(p==="/admin/hidra/fila/liberar")require("../hidra-veredito").release(session.userId,String(form.get("discord_id")||""),{note:String(form.get("nota")||"")});
     else if(p==="/admin/hidra/veredito/limites")require("../hidra-veredito").setLimits(session.userId,{graves:form.get("graves"),medios:form.get("medios"),leves:form.get("leves"),dias:form.get("dias")});
     else if(p==="/admin/hidra/desbanir"){hidra.liftBan(session.userId,String(form.get("discord_id")||""));done="desbanido";}
+    // Contas ligadas: "não são a mesma pessoa" solta a trava do mesmo aparelho na Partida Valendo entre as duas (dono, 2 Jan 2027).
+    else if(p==="/admin/hidra/contas-liberar")require("../contas-ligadas").liberarPar(session.userId,String(form.get("a")||""),String(form.get("b")||""),String(form.get("acao")||"")!=="religar");
     else if(p==="/admin/hidra/servidor"){
       // Aba Discord: marca/desmarca um servidor como de cheat (vale para todos os jogadores).
       const D=require("../hidra-discord");

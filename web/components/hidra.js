@@ -631,11 +631,12 @@ function discordTab(session,d,dc,back){
   const linkRows=linked.map(x=>`<tr${x.banned?' data-sev="high"':""}>
       <td><a href="/admin/hidra/jogador/${h(x.discord_id)}"><b>${h(x.name)}</b></a><small class="bh-hd-sub">${h(x.discord_id)}</small></td>
       <td><span class="bh-hd-links">${x.reasons.map(r=>`<span class="bh-hd-link" data-strong="${r.strong?"1":"0"}" title="${h(when(r.at))}">${h(r.text)}</span>`).join("")}</span></td>
-      <td>${x.banned?'<span class="bh-hd-sev" data-sev="high">Banida</span>':x.strong?'<span class="bh-hd-sev" data-sev="medium">pista forte</span>':'<span class="bh-hd-sub">pista fraca</span>'}</td></tr>`).join("");
+      <td>${x.banned?'<span class="bh-hd-sev" data-sev="high">Banida</span>':x.liberada?'<span class="bh-hd-sub">não é a mesma pessoa</span>':x.strong?'<span class="bh-hd-sev" data-sev="medium">pista forte</span>':'<span class="bh-hd-sub">pista fraca</span>'}</td>
+      <td>${x.strong?form(session,"/admin/hidra/contas-liberar",{a:d.discord_id,b:x.discord_id,acao:x.liberada?"religar":"liberar"},x.liberada?"Voltar a travar":"Não são a mesma pessoa","ghost","/admin/hidra/jogador/"+d.discord_id):""}</td></tr>`).join("");
   return panel("Conta do Discord",who,{hint:"Dados que o próprio Discord entrega no login. Conta criada há poucos dias pode ser conta secundária (smurf) de quem já foi banido."})
-    +panel("Contas ligadas"+(linked.length?" ("+linked.length+")":""),table("Contas ligadas",'<th>Conta</th><th>Por quê</th><th></th>',linkRows,
-      "Nenhuma conta ligada. O navegador e a internet passam a ser anotados a cada login com o Discord (desde 3 Dez); o PC vem do Hidra AC.",3),
-      {hint:"Prováveis contas secundárias do mesmo jogador. Mesmo navegador e mesmo PC são pistas fortes. Mesma internet é pista fraca: pode ser família ou lan house (internet com mais de 5 contas não aparece). Nada aqui bane ou alerta sozinho.",flush:true})
+    +panel("Contas ligadas"+(linked.length?" ("+linked.length+")":""),table("Contas ligadas",'<th>Conta</th><th>Por quê</th><th></th><th></th>',linkRows,
+      "Nenhuma conta ligada. O navegador e a internet passam a ser anotados a cada login com o Discord (desde 3 Dez); o PC vem do Hidra AC.",4),
+      {hint:"Prováveis contas secundárias do mesmo jogador. Mesmo navegador e mesmo PC são pistas fortes. Mesma internet é pista fraca: pode ser família ou lan house (internet com mais de 5 contas não aparece). Nada aqui bane ou alerta sozinho. Na Partida Valendo, conta do mesmo navegador ou PC não joga contra esta; \"Não são a mesma pessoa\" solta essa trava entre as duas (ex.: amigo que entrou uma vez no seu PC).",flush:true})
     +panel("Servidores em que ele está",summary+table("Servidores do Discord",'<th>Servidor</th><th>Pista</th><th class="is-num">Outros jogadores do site</th><th></th>',rows,"Nenhum servidor guardado ainda.",4),
       {hint:"Marcar como cheat vale para todos: o servidor aparece em vermelho em qualquer jogador que esteja nele. Nome suspeito é só pista (ex.: servidor de macro de mouse). Estar num servidor não é prova: nada aqui bane ou alerta sozinho.",flush:true});
 }
