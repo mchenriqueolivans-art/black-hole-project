@@ -82,6 +82,8 @@ const entrySpent=discordId=>Number(store.row(`SELECT COALESCE(SUM(m.pay_cents),0
   JOIN squad_rooms r ON r.id=m.room_id JOIN registrations reg ON reg.id=r.registration_id JOIN tournaments t ON t.id=r.tournament_id
   WHERE m.discord_id=? AND m.paid_at IS NOT NULL
     AND reg.status NOT IN ('cancelled','refused') AND t.status!='cancelled' AND COALESCE(t.test_mode,0)=0
+    -- vale-inscrição não é dinheiro: não sobe nível nem libera bônus (dono, 2 Jan 2027)
+    AND NOT EXISTS(SELECT 1 FROM squad_payments sp WHERE sp.room_id=m.room_id AND sp.discord_id=m.discord_id AND sp.status='approved' AND sp.vale_id IS NOT NULL)
     AND NOT EXISTS(SELECT 1 FROM campeonato_jogador cj WHERE cj.tournament_id=t.id)
     AND EXISTS(SELECT 1 FROM official_tournaments o WHERE o.tournament_id=t.id)`,String(discordId))?.v||0);
 /*
@@ -149,7 +151,7 @@ function balance(discordId){
   const spent=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_spends WHERE discord_id=? AND reverted_at IS NULL",discordId).v)
     +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL",discordId).v)
     // Inscri\u00e7\u00f5es de campeonato pagas pela carteira (dono, 12 Dez 2026); devolvidas n\u00e3o contam.
-    +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM squad_payments WHERE discord_id=? AND status='approved'",discordId).v)
+    +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM squad_payments WHERE discord_id=? AND status='approved' AND vale_id IS NULL",discordId).v)
     // Plano Pro da guilda (dono, 15 Dez 2026).
     +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM guild_plan_payments WHERE discord_id=? AND status='approved'",discordId).v);
   // Depósitos ainda na carência: contam para gastar, não para sacar.

@@ -48,8 +48,7 @@ const LOOK=Object.freeze({
 });
 /*
  * Itens que SÓ saem nos Airdrops da loja (dono, 2026-12-08). Aparecem em Aparência com cadeado "Airdrop".
- * Por enquanto ninguém tem: as caixas ainda são só demonstração, então ninguém consegue equipar.
- * Quando as caixas virarem de verdade, temItemDeCaixa() passa a olhar o inventário da pessoa.
+ * Desde 2 Jan 2027 saem também nas Box que a pessoa ganha jogando (src/boxes.js): temItemDeCaixa() olha itens_conta.
  */
 const SO_CAIXA=Object.freeze({
   fundo:Object.freeze(["aurora","hiperespaco","supernova","singularidade","ouro"]),
@@ -57,8 +56,8 @@ const SO_CAIXA=Object.freeze({
   efeito:Object.freeze(["neon","arcoiris","galaxia","ouro"]),
 });
 const soCaixa=(campo,id)=>(SO_CAIXA[campo]||[]).includes(id);
-// eslint-disable-next-line no-unused-vars
-const temItemDeCaixa=(discordId,campo,id)=>false;
+/** Item que a conta ganhou numa Box (src/boxes.js). */
+const temItemDeCaixa=(discordId,campo,id)=>Boolean(store.row("SELECT 1 x FROM itens_conta WHERE discord_id=? AND campo=? AND item=?",String(discordId),String(campo),String(id)));
 const lookOf=v=>{
   const o=v&&typeof v==="object"?v:{};
   const pega=(k,def)=>LOOK[k].some(([id])=>id===o[k])?o[k]:def;

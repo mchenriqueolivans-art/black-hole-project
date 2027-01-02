@@ -119,7 +119,7 @@ function missionsPage(session,{flash="",error=""}={}){
 
     <div class="bh-mv-abas" role="tablist" aria-label="Missões" data-mv-abas hidden>${abas}</div>
     <div class="bh-mv-grupos">${grupos}</div>
-    <p class="bh-mv-nota">Cada campeonato jogado vale +${n(p.xpCampeonato)} XP. Fundo, moldura e nome você usa em <a href="/minha-conta/aparencia">Aparência</a>.</p>
+    <p class="bh-mv-nota">Cada campeonato jogado vale +${n(p.xpCampeonato)} XP. Fundo, moldura e nome você usa em <a href="/minha-conta/aparencia">Aparência</a>. 3 missões diárias no mesmo dia dão uma <a href="/minha-conta/boxes">Box</a>.</p>
   </div>
 </div>`;
   return c.page({title:"Missões",body,styles:["account.css","identity.css","player-hub.css","missoes.css"],scripts:["ui/missoes.js"]});

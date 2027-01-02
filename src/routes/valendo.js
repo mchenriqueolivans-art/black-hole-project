@@ -18,7 +18,7 @@ const POSTS=new Set(["/valendo/criar","/valendo/entrar","/valendo/pagar","/valen
   "/valendo/squad","/valendo/squad/codigo","/valendo/combinar","/valendo/squad/entrar","/valendo/squad/sair","/valendo/squad/expulsar","/valendo/convite/cancelar","/valendo/procurar","/valendo/pronto","/valendo/parar",
   "/valendo/mudar","/valendo/convidar","/valendo/amigo","/valendo/codigo",
   "/valendo/iniciar","/valendo/trocar","/valendo/remover","/valendo/lider","/valendo/cancelar","/valendo/assistir","/valendo/assistir/sair","/valendo/sala/convidar",
-  "/valendo/votar","/valendo/sala/combinar","/valendo/sala/pronto","/valendo/revanche","/valendo/chat","/valendo/chat/denunciar"]);
+  "/valendo/vale","/valendo/votar","/valendo/sala/combinar","/valendo/sala/pronto","/valendo/revanche","/valendo/chat","/valendo/chat/denunciar"]);
 const CHAT_RE=/^\/valendo\/(\d{1,9})\/chat$/;
 const isPath=path=>HUB_RE.test(path)||PARTIDA_RE.test(path)||CHAT_RE.test(path)||POSTS.has(path);
 const json=(res,status,data)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});res.end(JSON.stringify(data));};
@@ -98,7 +98,7 @@ async function post(res,path,form,session,{redirect,payHandoff}){
     }
     // Entrar é de graça (dono, 1 Jan 2027): a parte sai da carteira no Pronto.
     if(path==="/valendo/entrar"){const p=pv.entrar(me,id,form.get("lado"));redirect(res,back(p.id)+q("Você entrou! A sua parte só é paga no Pronto."));return true;}
-    if(path==="/valendo/pagar"){const p=pv.pagar(me,id);redirect(res,(p.status==="pagando"?"/jogo/"+p.game_id+"/valendo":back(p.id))+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Pago. Esperando os outros jogadores."));return true;}
+    if(path==="/valendo/pagar"){const p=pv.pagar(me,id,{vale:form.get("vale")==="1"});redirect(res,(p.status==="pagando"?"/jogo/"+p.game_id+"/valendo":back(p.id))+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Pago. Esperando os outros jogadores."));return true;}
     if(path==="/valendo/pix"){
       const p=pv.partida(id);
       if(!p)throw Object.assign(new Error("Partida não encontrada."),{expose:true});
@@ -114,7 +114,7 @@ async function post(res,path,form,session,{redirect,payHandoff}){
       redirect(res,back(p.id)+q(p.status==="finalizada"?"Resultado confirmado. O prêmio já caiu na carteira de quem ganhou.":p.status==="disputa"?"Os capitães discordaram. A staff vai decidir.":"Resultado enviado. Esperando o outro capitão."));return true;}
     // Negar partida (dono, 29 Dez 2026): pausa a partida e o saque dos jogadores e leva para o ticket do Discord.
     if(path==="/valendo/negar"){const sit=require("../situacoes");sit.negar(me,id,form.get("motivo"));payHandoff(sit.ticketUrl(),"ticket do Discord");return true;}
-    if(path==="/valendo/squad"){const f=pv.montarSquad(me,{gameId:jogo,porTime:form.get("por_time"),valor:form.get("valor")});
+    if(path==="/valendo/squad"){const f=pv.montarSquad(me,{gameId:jogo,porTime:form.get("por_time"),valor:form.get("valor"),vale:form.get("vale")==="1"});
       redirect(res,hub+q(f.status==="procurando"?PROCURANDO:f.status==="achou"?ACHOU:"Squad criado. Chame seus amigos no +."));return true;}
     // Código da minha equipe (dono, 31 Dez 2026): cria o squad só quando a pessoa pede para ver ou copiar.
     if(path==="/valendo/squad/codigo"){pv.meuCodigo(me,{gameId:jogo,porTime:form.get("por_time"),valor:form.get("valor")});redirect(res,hub);return true;}
@@ -157,6 +157,7 @@ async function post(res,path,form,session,{redirect,payHandoff}){
     if(path==="/valendo/convite/cancelar"){const r=pv.cancelarConvite(me,form.get("para"));redirect(res,hub+q("Convite cancelado. "+r.para.name+" não vai mais ver o seu chamado."));return true;}
     if(path==="/valendo/procurar"){const f=pv.procurar(me,id);redirect(res,hub+q(f&&f.status==="achou"?ACHOU:PROCURANDO));return true;}
     if(path==="/valendo/pronto"){const sim=form.get("sim")!=="0";pv.marcarPronto(me,id,sim,{valor:form.get("valor_cents"),porTime:form.get("por_time"),combinado:form.get("combinado")});redirect(res,hub+q(sim?"Você está pronto.":"Pronto retirado."));return true;}
+    if(path==="/valendo/vale"){const sim=form.get("sim")==="1";pv.usarVale(me,sim);redirect(res,hub+q(sim?"Vale ligado. Ele paga a sua parte ao achar partida.":"Vale guardado. A sua parte sai da carteira."));return true;}
     if(path==="/valendo/parar"){pv.pararBusca(me);redirect(res,hub+q("Busca parada."));return true;}
   }catch(error){
     const where=path==="/valendo/criar"?hub+"?modo=sala&abrir=criar"

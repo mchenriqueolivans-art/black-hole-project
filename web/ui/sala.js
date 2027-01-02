@@ -1030,6 +1030,16 @@
         if(r&&r.url){location.href=r.url;return;}
         done(r);
       }).catch(function(e){p.disabled=false;w.disabled=!enough;fail(e);});});
+    // Vale-inscrição ganho numa Box (dono, 2 Jan 2027): cobre a parte inteira, sem troco.
+    var cupomVale=data.wallet&&data.wallet.vale;
+    if(cupomVale){
+      var g=el("button","bh-sala-payopt");g.type="button";
+      g.appendChild(el("span","bh-sala-payic","🎟️"));var gx=el("span");gx.appendChild(el("b",null,"Vale-inscrição de "+money(cupomVale)));
+      gx.appendChild(el("small",null,cupomVale>owes?"Paga a sua parte. O que sobra do vale não volta":"Paga a sua parte, sem usar o saldo"));g.appendChild(gx);
+      g.addEventListener("click",function(){g.disabled=true;w.disabled=true;p.disabled=true;
+        api("POST","/api/salas/"+roomId+"/pagar",{vale:true}).then(done).catch(function(e){g.disabled=false;w.disabled=!enough;p.disabled=false;fail(e);});});
+      opts.appendChild(g);
+    }
     opts.appendChild(w);opts.appendChild(p);card.appendChild(opts);
     card.appendChild(el("p","bh-sala-muted bh-sala-paynote","Se o time for cancelado ou recusado antes do campeonato, o valor volta para a sua carteira."));
   }

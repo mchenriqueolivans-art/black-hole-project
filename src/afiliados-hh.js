@@ -52,6 +52,15 @@ const pct=(cents,p)=>Math.floor(Number(cents)*p/100);
 const CUPONS=Object.freeze({MENDINGODOSUPORTE2027:5});
 const cupomDe=raw=>{const c=String(raw??"").trim().toUpperCase().replace(/\s+/g,"");return CUPONS[c]?c:"";};
 const chaveCupom=(c,buyer)=>`cupom:${c}:${String(buyer)}`;
+// Cupom ganho numa Box (dono, 2 Jan 2027): só a conta que ganhou usa, uma vez e até vencer.
+const CUPOM_BOX=/^BOX[A-HJ-NP-Z2-9]{10}$/;
+const cupomDaBox=(raw,buyer)=>{const c=String(raw??"").trim().toUpperCase().replace(/\s+/g,"");
+  return CUPOM_BOX.test(c)?store.row("SELECT codigo,pct,expira_em FROM cupons_conta WHERE codigo=? AND discord_id=?",c,String(buyer))||null:null;};
+/** Código e % do cupom para esta conta (o do suporte ou o dela da Box), ou null. */
+function cupomPara(raw,buyer,now=Date.now()){
+  const c=cupomDe(raw);if(c)return {code:c,pct:CUPONS[c]};
+  const b=cupomDaBox(raw,buyer);return b&&Number(b.expira_em)>now?{code:b.codigo,pct:Number(b.pct)}:null;
+}
 /*
  * Auditoria 2026-12-12: o cupom só fica gasto se o pedido dele foi pago, ou se ainda está aberto (até 1 h,
  * o tempo de pagar). Checkout que falhou, link abandonado ou pedido cancelado devolvem o cupom.
@@ -67,7 +76,7 @@ function cupomUsado(c,buyer){
 }
 /** Marca o cupom como usado pela conta (dentro da transação da compra). Uso ainda valendo quebra a transação. */
 function usarCupom(code,buyerId,orderId){
-  const c=cupomDe(code);if(!c)return false;
+  const c=(cupomPara(code,buyerId)||{}).code;if(!c)return false;
   if(cupomUsado(c,buyerId))throw new Error("Voc\u00ea j\u00e1 usou este cupom.");
   // O pedido antigo deste cupom (aberto há mais de 1 h) é cancelado aqui, na mesma transação: o link dele
   // não pode mais ser pago (confirmOrderPayment recusa pedido cancelado), então o cupom não vale duas vezes.
@@ -89,11 +98,11 @@ function quote(buyerId,slug,code){
   const raw=String(code??"").trim();
   const none={base,price:base,discountPct:0,discount:0,affiliate:null,code:"",error:""};
   if(!raw)return none;
-  const cupom=cupomDe(raw);
+  const achado=cupomPara(raw,buyerId),cupom=achado&&achado.code;
   if(cupom){
     if(cupomUsado(cupom,buyerId))return {...none,error:"Voc\u00ea j\u00e1 usou este cupom."};
-    const discount=pct(base,CUPONS[cupom]);
-    return {base,price:base-discount,discountPct:CUPONS[cupom],discount,affiliate:null,code:cupom,cupom:true,error:""};
+    const discount=pct(base,achado.pct);
+    return {base,price:base-discount,discountPct:achado.pct,discount,affiliate:null,code:cupom,cupom:true,error:""};
   }
   const owner=ownerOf(raw);
   if(!owner)return {...none,error:"Código não encontrado."};
@@ -229,4 +238,4 @@ function staffList(){
     WHERE c.product='hidra' OR c.status='a_liberar' ORDER BY c.id DESC LIMIT 60`);
 }
 
-module.exports={termsAcceptedAt,usarCupom,CUPONS,termsAccepted,acceptTerms,planTable,normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};
+module.exports={cupomUsado,termsAcceptedAt,usarCupom,CUPONS,termsAccepted,acceptTerms,planTable,normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};

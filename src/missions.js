@@ -258,16 +258,16 @@ function elite(discordId){
  */
 function trava(discordId,campo,id,{nivel=null,temElite=null}={}){
   const hub=require("./player-hub");
+  if(hub.temItemDeCaixa(discordId,campo,id))return 0;          // ganhou numa Box: pode usar em qualquer nível
   const nv=nivel==null?nivelAtual(discordId):nivel;
   const gratis=nivelPedido(campo,id);
   if(gratis)return gratis>nv?gratis:0;
   const e=(TRANCADOS_ELITE[campo]||{})[id];
   if(e){
-    if(hub.temItemDeCaixa(discordId,campo,id))return 0;
     if(!(temElite==null?elite(discordId):temElite))return "elite";
     return e>nv?e:0;
   }
-  if(hub.soCaixa(campo,id)&&!hub.temItemDeCaixa(discordId,campo,id))return "caixa";
+  if(hub.soCaixa(campo,id))return "caixa";
   return 0;
 }
 
@@ -287,4 +287,4 @@ function comprarElite(discordId){
   });
 }
 
-module.exports={ELITE,ELITE_PRECO,TEMPORADA,TRANCADOS_ELITE,elite,trava,comprarElite,XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,resgatarTodas,nivelPedido,nivelAtual,semana,TRANCADOS};
+module.exports={prepara:tabela,limpaResumo:id=>resumos.delete(String(id)),ELITE,ELITE_PRECO,TEMPORADA,TRANCADOS_ELITE,elite,trava,comprarElite,XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,resgatarTodas,nivelPedido,nivelAtual,semana,TRANCADOS};

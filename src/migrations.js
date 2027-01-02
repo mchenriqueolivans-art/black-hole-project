@@ -1965,6 +1965,98 @@ const MIGRATIONS=Object.freeze([
       ALTER TABLE referral_rewards_v88 RENAME TO referral_rewards;
       CREATE INDEX referral_rewards_owner ON referral_rewards(discord_id,id);
       CREATE INDEX referral_rewards_origem ON referral_rewards(source_discord_id);`)
+  },
+  {
+    version:89,
+    name:"box_e_vale_inscricao",
+    // Box ganha jogando (src/boxes.js) e vale-inscrição (src/vales.js), dono, 2 Jan 2027. O vale não duplica porque o
+    // BANCO não deixa: uma linha por vale, que aponta para um pagamento só; o pagamento só aceita o vale que aponta para
+    // ele; devolver o pagamento solta o vale na mesma transação (com pelo menos 1 dia para usar de novo).
+    up:db=>db.exec(`CREATE TABLE boxes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        raridade TEXT NOT NULL CHECK(raridade IN ('comum','rara','epica','lendaria','singularidade')),
+        motivo TEXT NOT NULL,
+        ganha_em INTEGER NOT NULL,
+        aberta_em INTEGER,
+        aberta_mes TEXT,
+        premio_tipo TEXT,
+        premio_valor INTEGER NOT NULL DEFAULT 0,
+        premio TEXT,
+        UNIQUE(discord_id,motivo),
+        CHECK((aberta_em IS NULL)=(premio IS NULL))
+      );
+      CREATE INDEX boxes_conta ON boxes(discord_id,aberta_em);
+      CREATE INDEX boxes_mes ON boxes(aberta_mes,premio_tipo) WHERE aberta_em IS NOT NULL;
+      CREATE UNIQUE INDEX boxes_singularidade ON boxes(motivo) WHERE raridade='singularidade';
+      CREATE TRIGGER boxes_abre_uma_vez BEFORE UPDATE ON boxes WHEN OLD.aberta_em IS NOT NULL
+        BEGIN SELECT RAISE(ABORT,'box ja aberta'); END;
+      CREATE TABLE itens_conta (
+        discord_id TEXT NOT NULL,
+        campo TEXT NOT NULL,
+        item TEXT NOT NULL,
+        box_id INTEGER NOT NULL UNIQUE REFERENCES boxes(id),
+        criado_em INTEGER NOT NULL,
+        PRIMARY KEY(discord_id,campo,item)
+      );
+      CREATE TABLE cupons_conta (
+        codigo TEXT PRIMARY KEY,
+        discord_id TEXT NOT NULL,
+        pct INTEGER NOT NULL CHECK(pct BETWEEN 1 AND 30),
+        box_id INTEGER NOT NULL UNIQUE REFERENCES boxes(id),
+        expira_em INTEGER NOT NULL
+      );
+      CREATE INDEX cupons_conta_dono ON cupons_conta(discord_id);
+      CREATE TABLE vales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        valor_cents INTEGER NOT NULL CHECK(valor_cents BETWEEN 100 AND 5000),
+        box_id INTEGER NOT NULL UNIQUE REFERENCES boxes(id),
+        criado_em INTEGER NOT NULL,
+        expira_em INTEGER NOT NULL,
+        usado_onde TEXT CHECK(usado_onde IN ('valendo','campeonato')),
+        usado_ref INTEGER,
+        usado_em INTEGER,
+        CHECK((usado_onde IS NULL)=(usado_ref IS NULL))
+      );
+      CREATE INDEX vales_conta ON vales(discord_id,usado_ref);
+      CREATE UNIQUE INDEX vales_um_por_pagamento ON vales(usado_onde,usado_ref) WHERE usado_ref IS NOT NULL;
+      CREATE TRIGGER vales_fixo BEFORE UPDATE OF discord_id,valor_cents,box_id ON vales
+        BEGIN SELECT RAISE(ABORT,'vale nao muda de dono nem de valor'); END;
+      CREATE TRIGGER vales_um_lugar BEFORE UPDATE OF usado_ref ON vales WHEN OLD.usado_ref IS NOT NULL AND NEW.usado_ref IS NOT NULL
+        BEGIN SELECT RAISE(ABORT,'vale ja usado'); END;
+      ALTER TABLE pv_fila_membros ADD COLUMN usar_vale INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE pv_jogadores ADD COLUMN vale_id INTEGER;
+      ALTER TABLE squad_payments ADD COLUMN vale_id INTEGER;
+      CREATE UNIQUE INDEX pv_jogadores_vale ON pv_jogadores(vale_id) WHERE vale_id IS NOT NULL AND devolvido_em IS NULL;
+      CREATE UNIQUE INDEX squad_payments_vale ON squad_payments(vale_id) WHERE vale_id IS NOT NULL AND status='approved';
+      CREATE TRIGGER pv_jogadores_vale_ins BEFORE INSERT ON pv_jogadores WHEN NEW.vale_id IS NOT NULL
+        BEGIN SELECT RAISE(ABORT,'vale so entra por vales.prender'); END;
+      CREATE TRIGGER squad_payments_vale_ins BEFORE INSERT ON squad_payments WHEN NEW.vale_id IS NOT NULL
+        BEGIN SELECT RAISE(ABORT,'vale so entra por vales.prender'); END;
+      CREATE TRIGGER pv_jogadores_vale_upd BEFORE UPDATE OF vale_id ON pv_jogadores
+        WHEN NEW.vale_id IS NULL OR OLD.vale_id IS NOT NULL OR NEW.devolvido_em IS NOT NULL OR NEW.pago_em IS NULL
+          OR NOT EXISTS(SELECT 1 FROM vales v WHERE v.id=NEW.vale_id AND v.usado_onde='valendo' AND v.usado_ref=NEW.id AND v.discord_id=NEW.discord_id AND v.valor_cents>=NEW.pago_cents)
+        BEGIN SELECT RAISE(ABORT,'vale invalido'); END;
+      CREATE TRIGGER squad_payments_vale_upd BEFORE UPDATE OF vale_id ON squad_payments
+        WHEN NEW.vale_id IS NULL OR OLD.vale_id IS NOT NULL OR NEW.status<>'approved'
+          OR NOT EXISTS(SELECT 1 FROM vales v WHERE v.id=NEW.vale_id AND v.usado_onde='campeonato' AND v.usado_ref=NEW.id AND v.discord_id=NEW.discord_id AND v.valor_cents>=NEW.amount_cents)
+        BEGIN SELECT RAISE(ABORT,'vale invalido'); END;
+      CREATE TRIGGER pv_jogadores_vale_volta AFTER UPDATE OF devolvido_em ON pv_jogadores
+        WHEN NEW.vale_id IS NOT NULL AND OLD.devolvido_em IS NULL AND NEW.devolvido_em IS NOT NULL
+        BEGIN UPDATE vales SET usado_onde=NULL,usado_ref=NULL,usado_em=NULL,expira_em=MAX(expira_em,(CAST(strftime('%s','now') AS INTEGER)+86400)*1000)
+          WHERE id=NEW.vale_id AND usado_onde='valendo' AND usado_ref=NEW.id; END;
+      CREATE TRIGGER squad_payments_vale_volta AFTER UPDATE OF status ON squad_payments
+        WHEN NEW.vale_id IS NOT NULL AND OLD.status='approved' AND NEW.status='refunded'
+        BEGIN UPDATE vales SET usado_onde=NULL,usado_ref=NULL,usado_em=NULL,expira_em=MAX(expira_em,(CAST(strftime('%s','now') AS INTEGER)+86400)*1000)
+          WHERE id=NEW.vale_id AND usado_onde='campeonato' AND usado_ref=NEW.id; END;
+      -- Pagamento com vale devolvido não volta a valer: o vale já está solto e pode estar em outro lugar.
+      CREATE TRIGGER pv_jogadores_vale_fim BEFORE UPDATE OF devolvido_em ON pv_jogadores
+        WHEN OLD.vale_id IS NOT NULL AND OLD.devolvido_em IS NOT NULL AND NEW.devolvido_em IS NULL
+        BEGIN SELECT RAISE(ABORT,'pagamento com vale ja devolvido'); END;
+      CREATE TRIGGER squad_payments_vale_fim BEFORE UPDATE OF status ON squad_payments
+        WHEN OLD.vale_id IS NOT NULL AND OLD.status='refunded' AND NEW.status<>'refunded'
+        BEGIN SELECT RAISE(ABORT,'pagamento com vale ja devolvido'); END;`)
   }
 ]);
 

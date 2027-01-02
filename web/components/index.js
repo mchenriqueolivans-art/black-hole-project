@@ -75,7 +75,12 @@ function navLinks({compact=false}={}){
   try{lv=require("../../src/missions").resumo(session.userId);}catch(error){lv=null;}
   const missoesOn=path==="/minha-conta/missoes";
   const missoesLink=`<a href="/minha-conta/missoes" class="bh-mi i-missao"${missoesOn?' aria-current="page"':""}><span class="bh-mi-t">Missões</span>${lv&&lv.prontas>0?`<span class="bh-mi-n" aria-label="${lv.prontas} para resgatar">${lv.prontas}</span>`:""}</a>`;
-  const accountOn=profileOn||missoesOn||guildsOn||affOn||(isOrg&&(adminOn||champOn||hidraArea));
+  // Box ganhas jogando (dono, 2 Jan 2027), com o número das que estão para abrir.
+  let boxN=0;
+  try{boxN=require("../../src/boxes").paraAbrir(session.userId);}catch{}
+  const boxOn=path==="/minha-conta/boxes";
+  const boxLink=`<a href="/minha-conta/boxes" class="bh-mi i-box"${boxOn?' aria-current="page"':""}><span class="bh-mi-t">Boxes</span>${boxN?`<span class="bh-mi-n" aria-label="${boxN} para abrir">${boxN}</span>`:""}</a>`;
+  const accountOn=profileOn||missoesOn||boxOn||guildsOn||affOn||(isOrg&&(adminOn||champOn||hidraArea));
   // Carteira (dono, 2026-12-03): saldo escondido dentro do menu "Meu perfil" (no celular, no menu); clicar abre a janela (ui/carteira.js).
   // Layout 3 "Carteira com rótulo" (dono, 2026-12-06): ícone de carteira, "Carteira" pequeno em cima do saldo e o olho.
   const WALLET_ICO='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></svg>';
@@ -91,10 +96,10 @@ function navLinks({compact=false}={}){
       <span class="bh-elo-foot"><span>${h(e.next?e.texto:`Rank máximo · ${e.texto}`)}</span>${e.next?`<b>${h(e.next)}</b>`:""}</span></div>`;
   }catch(error){eloCard="";}
   // Celular (dono, 30 Dez 2026): a carteira já está no topo; as abas só entram no menu das telas que não têm a barra de baixo.
-  if(compact)return (temBarra()?"":items)+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+missoesLink+guildLink+affLink+medLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  if(compact)return (temBarra()?"":items)+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+missoesLink+boxLink+guildLink+affLink+medLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
   // Dono (2026-12-03): carteira visível no menu do topo, à direita de "Meu perfil".
   return items+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${missoesLink}${guildLink}${affLink}${medLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
+    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${missoesLink}${boxLink}${guildLink}${affLink}${medLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
 }
 // Celular (dono, 30 Dez 2026: "o menu está muito escondido"): a carteira fica à vista no topo, ao lado do botão do menu.
 function topoCarteira(){

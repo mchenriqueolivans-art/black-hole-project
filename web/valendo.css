@@ -1134,3 +1134,8 @@ body[data-jogo="fortnite"] .bh-lob-bg>i{background-image:url(/images/heroi-fortn
 .bh-pe-fim.is-ganhei{border-left-color:var(--y);background:color-mix(in srgb,var(--y) 14%,#111)}.bh-pe-fim.is-ganhei small{color:var(--y)}
 .bh .bh-pe-espera{margin:0;padding:14px;background:#111;color:#d4d4d4;font-size:1rem;max-width:none}.bh-pe-espera b{font-family:var(--cd);font-size:1.5rem;color:var(--y);font-variant-numeric:tabular-nums}
 .bh-pe-votos[hidden]{display:none}
+
+/* Vale-inscrição na fila (dono, 2 Jan 2027): sempre no roxo da marca, para não parecer o botão de pagar. */
+.bh-lob-box.is-vale{min-width:150px;background:rgba(59,7,100,.72);border-color:rgba(196,181,253,.5)}
+.bh-lob-box.is-vale small{color:#ddd6fe}.bh-lob-box.is-vale b{font-size:1.5rem}
+.bh-lob-box.is-vale:hover{border-color:#fff}.bh-lob-box.is-vale.is-on{background:#6d28d9;border-color:#fff}

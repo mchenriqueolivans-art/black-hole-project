@@ -246,8 +246,9 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     const lado=L=>`<div class="bh-lob-side">${L.jogadores.map(j=>card(j,{me:j.id===me,cap:j.capitao,status:j.pago?"pago":"falta",trato:L.combinado&&vw.eu&&vw.eu.lado===L.lado?tratoDe(j):""})).join("")}</div>`;
     stage=`<p class="bh-lob-found">Partida encontrada! · ${h(vw.formato)} · ${h(reais(vw.valor))} por jogador · prêmio ${h(reais(vw.pote))}</p>
       <div class="bh-lob-cards is-vs n-${vw.porTime}">${lado(vw.lados[0])}<span class="bh-lob-vs" aria-hidden="true">VS</span>${lado(vw.lados[1])}</div>`;
+    const valeP=vw.eu&&!vw.eu.pago&&ativa.origem==="fila"&&vw.eu.parte===vw.valor?pv.valePara(me,vw.eu.parte):null;
     bar=vw.eu&&!vw.eu.pago
-      ?`<form method="post" action="/valendo/pagar">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button class="bh-lob-play" type="submit"${saldo<vw.eu.parte?" disabled":""}><span>Pagar ${h(reais(vw.eu.parte))}</span><small>Tempo para pagar <b data-pv-clock="${Number(vw.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b></small></button></form>
+      ?(valeP?`<form method="post" action="/valendo/pagar">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><input type="hidden" name="vale" value="1"><button class="bh-lob-box is-btn is-vale" type="submit"><small>Usar vale de</small><b>${h(reais(valeP.valor_cents))}</b></button></form>`:"")+`<form method="post" action="/valendo/pagar">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button class="bh-lob-play" type="submit"${saldo<vw.eu.parte?" disabled":""}><span>Pagar ${h(reais(vw.eu.parte))}</span><small>Tempo para pagar <b data-pv-clock="${Number(vw.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b></small></button></form>
         <form method="post" action="/valendo/pix">${csrf(session)}<input type="hidden" name="id" value="${vw.id}"><button class="bh-lob-box is-btn" type="submit"><small>Ou pague com</small><b>Pix</b></button></form>`
       :`<div class="bh-lob-play is-wait is-paid"><span>Pago ✓</span><small>Esperando os outros · <b data-pv-clock="${Number(vw.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b></small></div>`;
   }else{
@@ -318,7 +319,12 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     }else{
       play=`<form method="post" action="/valendo/squad">${csrf(session)}${hid()}<input type="hidden" name="por_time" value="1"><input type="hidden" name="valor" value="${v/100}"><button class="bh-lob-play" type="submit"><span>Jogar</span><small>${h(reais(v))} · procurar partida</small></button></form>`;
     }
-    bar=sqBox+play+valBox;
+    // Vale-inscrição (dono, 2 Jan 2027): no lobby, um botão ao lado do Jogar; já no squad, liga e desliga.
+    const meuVale=sq?sq.vale:(x=>x?{valor:Number(x.valor_cents)}:null)(pv.valePara(me,v));
+    let valeBox="";
+    if(meuVale&&!sq&&faltam<=0)valeBox=`<form method="post" action="/valendo/squad">${csrf(session)}${hid()}<input type="hidden" name="por_time" value="1"><input type="hidden" name="valor" value="${v/100}"><input type="hidden" name="vale" value="1"><button class="bh-lob-box is-btn is-vale" type="submit"><small>Jogar com</small><b>Vale de ${h(reais(meuVale.valor))}</b></button></form>`;
+    else if(meuVale&&sq)valeBox=`<form method="post" action="/valendo/vale">${csrf(session)}${hid()}<input type="hidden" name="sim" value="${meuVale.usando?0:1}"><button class="bh-lob-box is-btn is-vale${meuVale.usando?" is-on":""}" type="submit" aria-pressed="${meuVale.usando?"true":"false"}"><small>${meuVale.usando?"Vale ligado":"Usar vale de"}</small><b>${h(reais(meuVale.valor))}</b></button></form>`;
+    bar=sqBox+play+valeBox+valBox;
   }
   // Aviso curto, numa linha só (dono, 29 Dez 2026): o valor já está na caixa ao lado.
   const hint=!achou?`<p class="bh-lob-hint">O valor sai da carteira ao achar partida · sem saldo, ${pv.PRAZO_PAGAR_MIN} min para pagar · ${pv.taxaPct()?`taxa de ${pctTxt(pv.taxaPct())} no prêmio`:"sem taxa"}</p>`:"";

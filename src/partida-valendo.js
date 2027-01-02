@@ -94,7 +94,7 @@ function walletTotals(discordId,holdArg){
   const devolveu=sum("SELECT COALESCE(SUM(amount_cents),0) v FROM pv_estornos WHERE discord_id=?",id);
   const recuperou=sum("SELECT COALESCE(SUM(amount_cents),0) v FROM pv_estornos WHERE de_id=?",id);
   return {
-    out:sum("SELECT COALESCE(SUM(pago_cents),0) v FROM pv_jogadores WHERE discord_id=? AND pago_em IS NOT NULL AND devolvido_em IS NULL",id)-recuperou,
+    out:sum("SELECT COALESCE(SUM(pago_cents),0) v FROM pv_jogadores WHERE discord_id=? AND pago_em IS NOT NULL AND devolvido_em IS NULL AND vale_id IS NULL",id)-recuperou,
     in:sum("SELECT COALESCE(SUM(amount_cents),0) v FROM pv_premios WHERE discord_id=? AND revertido_em IS NULL",id)-devolveu,
     // Na espera: prêmio recente, menos o que já voltou daquela mesma partida.
     held:sum(`SELECT COALESCE(SUM(MAX(0,p.amount_cents-COALESCE((SELECT SUM(e.amount_cents) FROM pv_estornos e WHERE e.partida_id=p.partida_id AND e.discord_id=p.discord_id),0))),0) v
@@ -112,7 +112,7 @@ function estornarPremios(dep,basta=()=>false){
   const de=String(dep.discord_id),out=[];
   const pagas=store.all(`SELECT j.partida_id,j.pago_cents,p.taxa_pct FROM pv_jogadores j JOIN pv_partidas p ON p.id=j.partida_id
     WHERE j.discord_id=? AND j.pago_em IS NOT NULL AND j.devolvido_em IS NULL AND p.status='finalizada' AND p.vencedor IS NOT NULL
-      AND j.lado!=p.vencedor AND j.pago_em>=COALESCE(?,j.pago_em)
+      AND j.vale_id IS NULL AND j.lado!=p.vencedor AND j.pago_em>=COALESCE(?,j.pago_em)
       AND NOT EXISTS(SELECT 1 FROM pv_estornos e WHERE e.partida_id=j.partida_id AND e.de_id=j.discord_id)
     ORDER BY j.id DESC`,de,dep.approved_at||null);
   for(const x of pagas){
@@ -136,7 +136,7 @@ function estornarPremios(dep,basta=()=>false){
   // No combinado da fila vale o mesmo para qualquer um que pagou mais do que a parte normal ou ficou com menos do prêmio.
   const patrocinou=store.all(`SELECT j.partida_id,j.pago_cents,p.valor_cents,j.deve_cents FROM pv_jogadores j JOIN pv_partidas p ON p.id=j.partida_id
     WHERE j.discord_id=? AND ((j.capitao=1 AND p.paga='capitao') OR j.deve_cents IS NOT NULL) AND j.pago_em IS NOT NULL AND j.devolvido_em IS NULL AND p.status='finalizada'
-      AND j.lado=p.vencedor AND j.pago_em>=COALESCE(?,j.pago_em)
+      AND j.vale_id IS NULL AND j.lado=p.vencedor AND j.pago_em>=COALESCE(?,j.pago_em)
       AND NOT EXISTS(SELECT 1 FROM pv_estornos e WHERE e.partida_id=j.partida_id AND e.de_id=j.discord_id)
     ORDER BY j.id DESC`,de,dep.approved_at||null);
   for(const x of patrocinou){
@@ -600,7 +600,7 @@ function liberar(pid){
 }
 
 /* ---------------- fila (x1, duo, trio) ---------------- */
-function montarSquad(userId,{gameId,porTime,valor}={}){
+function montarSquad(userId,{gameId,porTime,valor,vale=false}={}){
   checaJogo(gameId);
   const n=Number(porTime),v=cents(valor);
   if(![1,2,3,4].includes(n))fail("Escolha X1, Duo, Trio ou Squad.");
@@ -610,6 +610,7 @@ function montarSquad(userId,{gameId,porTime,valor}={}){
     const id=Number(store.run("INSERT INTO pv_fila(game_id,por_time,valor_cents,codigo,capitao_id) VALUES(?,?,?,?,?)",String(gameId),n,v,codigo("SQ"),String(userId)).lastInsertRowid);
     store.run("INSERT INTO pv_fila_membros(fila_id,discord_id) VALUES(?,?)",id,String(userId));
     store.audit("valendo.fila.squad",id,String(userId),JSON.stringify({por_time:n,valor_cents:v}));
+    if(vale)usarVale(userId,true);                              // X1 já sai procurando: a escolha do vale vem junto com o Jogar
     if(n===1)procurar(userId,id);
     return fila(id);
   });
@@ -802,7 +803,7 @@ function mudarSquad(userId,{porTime,valor}={}){
     const ms=membros(f.id).length;
     if(n<ms)fail(`O squad já tem ${ms} jogadores. Para ${NOME_FILA[n]}, alguém precisa sair antes.`,409);
     store.run("UPDATE pv_fila SET por_time=?,valor_cents=? WHERE id=?",n,v,f.id);
-    if(n!==f.por_time||v!==f.valor_cents){store.run("UPDATE pv_fila_membros SET pronto_em=NULL WHERE fila_id=?",f.id);desfazCombinado(f.id);} // aceitaram outro valor
+    if(n!==f.por_time||v!==f.valor_cents){store.run("UPDATE pv_fila_membros SET pronto_em=NULL,usar_vale=0 WHERE fila_id=?",f.id);desfazCombinado(f.id);} // aceitaram outro valor
     if(n<=ms)store.run("UPDATE pv_convites SET status='cancelled' WHERE fila_id=? AND status='pending'",f.id);
     store.audit("valendo.fila.mudou",f.id,String(userId),JSON.stringify({por_time:n,valor_cents:v}));
     return fila(f.id);
@@ -978,7 +979,10 @@ function casar(filaId){
   });
   store.audit("valendo.fila.achou",pid,null,JSON.stringify({squads:[o.id,f.id]}));
   // Quem deu Pronto e tem saldo paga na hora (dono, 31 Dez 2026). Sem saldo, continua com o prazo para pagar ou fazer Pix.
-  for(const sq of [o,f])for(const m of membros(sq.id)){const v=devidoDe(sq,m);if(!v||(m.pronto_em&&saldo(m.discord_id)>=v))pagar(m.discord_id,pid);}   // não paga nada: já entra pago
+  for(const sq of [o,f])for(const m of membros(sq.id)){const v=devidoDe(sq,m);
+    // Pediu para usar o vale: só paga com ele (sumiu nesse meio-tempo? não cobra a carteira sem a pessoa mandar).
+    const comVale=Boolean(m.usar_vale)&&!sq.combinado;
+    if(!v||(m.pronto_em&&(comVale?valePara(m.discord_id,v):saldo(m.discord_id)>=v)))pagar(m.discord_id,pid,{vale:comVale});}   // não paga nada: já entra pago
   // Site fechado: avisa cada jogador no privado do Discord (depois de gravar; se a gravação falhar, não acha a partida e não envia).
   setImmediate(()=>{try{void require("./aviso-fila").avisar(pid);}catch(error){console.error("[fila] aviso no privado:",error.message);}});
   return fila(f.id);
@@ -986,8 +990,21 @@ function casar(filaId){
 
 /** Quanto este jogador paga nesta partida: o combinado do squad dele ou o valor normal. */
 const parteDe=(p,j)=>j&&j.deve_cents!=null?Number(j.deve_cents):Number(p.valor_cents);
-/** Fila: pagar a parte depois de achar a partida. */
-function pagar(userId,partidaId,{depositoId=null}={}){
+/** Vale-inscrição que cobre a parte desta conta (src/vales.js), ou null. Só na fila: na sala a pessoa escolhe o adversário. */
+const valePara=(userId,parte)=>require("./vales").paraPagar(userId,parte);
+/** Liga ou desliga "usar o meu vale" no squad da fila. */
+function usarVale(userId,sim=true){
+  return store.tx(()=>{
+    const f=filaDe(userId);
+    if(!f)fail("Você não está num squad da fila.",404);
+    if(sim&&f.combinado)fail("Com o valor combinado entre o time, o vale não entra. Volte para cada um pagar a sua parte.",409);
+    if(sim&&!valePara(userId,f.valor_cents))fail(`Você não tem um vale que cubra ${money(f.valor_cents)}.`,409);
+    store.run("UPDATE pv_fila_membros SET usar_vale=? WHERE fila_id=? AND discord_id=?",sim?1:0,f.id,String(userId));
+    return fila(f.id);
+  });
+}
+/** Fila: pagar a parte depois de achar a partida. vale:true usa o vale-inscrição no lugar da carteira. */
+function pagar(userId,partidaId,{depositoId=null,vale=false}={}){
   return store.tx(()=>{
     expirar();
     const p=partida(partidaId);
@@ -997,9 +1014,12 @@ function pagar(userId,partidaId,{depositoId=null}={}){
     if(!eu)fail("Você não está nessa partida.",403);
     if(eu.pago_em)return partida(p.id);
     const parte=parteDe(p,eu);
-    const pay=parte?cobra(userId,parte,{depositoId}):{pago_cents:0,deposito_id:null};
+    // O vale só paga a parte normal: no combinado, um jogador pagaria a parte do outro com ele.
+    const usa=vale&&parte?(p.origem==="fila"&&eu.deve_cents==null&&valePara(userId,parte))||fail("Você não tem um vale que pague esta partida.",409):null;
+    const pay=parte?usa?{pago_cents:parte,deposito_id:null}:cobra(userId,parte,{depositoId}):{pago_cents:0,deposito_id:null};
     store.run("UPDATE pv_jogadores SET pago_cents=?,pago_em=CURRENT_TIMESTAMP,deposito_id=? WHERE id=?",pay.pago_cents,pay.deposito_id,eu.id);
-    store.audit("valendo.pagou",p.id,String(userId),"");
+    if(usa)require("./vales").prender(usa,userId,"valendo",eu.id);
+    store.audit("valendo.pagou",p.id,String(userId),usa?"vale:"+usa.id:"");
     if(!store.row("SELECT 1 FROM pv_jogadores WHERE partida_id=? AND saiu_em IS NULL AND pago_em IS NULL",p.id))liberar(p.id);
     return partida(p.id);
   });
@@ -1187,6 +1207,12 @@ function barradosPorAparelho(f,ids){
   return store.all("SELECT id FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando' AND id<>?",f.game_id,f.por_time,f.valor_cents,f.id)
     .filter(x=>mesmoAparelho([ids,membros(x.id).map(m=>m.discord_id)])).length;
 }
+/** Vale de quem está olhando: {valor, usando} se tem um que cobre a parte, ou null. */
+function valeDaFila(f,eu){
+  if(!eu||f.combinado)return null;
+  const v=valePara(eu.discord_id,f.valor_cents);
+  return v?{valor:Number(v.valor_cents),usando:Boolean(eu.usar_vale)}:null;
+}
 function verFila(f,viewerId){
   if(!f)return null;
   const ms=membros(f.id),barrados=f.status==="procurando"?barradosPorAparelho(f,ms.map(m=>m.discord_id)):0;
@@ -1196,6 +1222,7 @@ function verFila(f,viewerId){
   return {id:f.id,codigo:f.codigo,status:f.status,porTime:f.por_time,nome:NOME_FILA[f.por_time],valor:f.valor_cents,game:f.game_id,
     combinado:Boolean(f.combinado),recebeIgual:!f.combinado||ms.some(m=>m.recebe_pct==null),total,premio,termo:termoDe(f,ms.find(m=>m.discord_id===String(viewerId))||{}),
     capitao:f.capitao_id===String(viewerId),membros:ms.map((m,i)=>({...pessoa(m.discord_id,f.game_id),id:m.discord_id,paga:devidoDe(f,m),recebe:partes[i],recebePct:m.recebe_pct,capitao:m.discord_id===f.capitao_id,pronto:m.discord_id===f.capitao_id?f.status==="procurando":Boolean(m.pronto_em)})),barrados,
+    vale:valeDaFila(f,ms.find(m=>m.discord_id===String(viewerId))),
     faltam:Math.max(0,f.por_time-ms.length),procurandoDesde:f.procurando_em?Date.parse(f.procurando_em.replace(" ","T")+"Z"):null,
     naFila:sum("SELECT COUNT(*) v FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando'",f.game_id,f.por_time,f.valor_cents)-barrados,
     outras:f.status==="procurando"?outrasFilas(f):[]};
@@ -1231,6 +1258,6 @@ function minhas(userId,limit=10){
     ORDER BY p.id DESC LIMIT ?`,String(userId),limit).map(p=>ver(p,userId));
 }
 
-module.exports={votar,combinarSala,darPronto,comecar,pedirRevanche,revancheDe,VOTA_MS,REVANCHE_MS,SALA_ABERTA_MIN,ATIVAS,naSala,espectadores,combinar,meuCodigo,parteDe,partesDoTime,taxaPct,taxaDe,premioDe,estornarPremios,dividirPremio,configSala,trocar,podeIniciar,passarLideranca,remover,editarSala,cancelarSala,assistir,pararDeAssistir,convidarSala,MODOS_JOGO,EQUIPES,QTD_BR,OPCOES,OPCOES_DO,MAX_ESPECTADORES,mudarSquad,convidar,convitesPara,pendentesDoSquad,chamados,MAX_CHAMADOS,responderConvite,partidaPorCodigo,CONVITE_MS,JOGOS,MIN_CENTS,MAX_CENTS,VALORES_FILA,PRAZO_PAGAR_MIN,NOME_FORMATO,NOME_FILA,ValendoError,cents,
+module.exports={usarVale,valePara,votar,combinarSala,darPronto,comecar,pedirRevanche,revancheDe,VOTA_MS,REVANCHE_MS,SALA_ABERTA_MIN,ATIVAS,naSala,espectadores,combinar,meuCodigo,parteDe,partesDoTime,taxaPct,taxaDe,premioDe,estornarPremios,dividirPremio,configSala,trocar,podeIniciar,passarLideranca,remover,editarSala,cancelarSala,assistir,pararDeAssistir,convidarSala,MODOS_JOGO,EQUIPES,QTD_BR,OPCOES,OPCOES_DO,MAX_ESPECTADORES,mudarSquad,convidar,convitesPara,pendentesDoSquad,chamados,MAX_CHAMADOS,responderConvite,partidaPorCodigo,CONVITE_MS,JOGOS,MIN_CENTS,MAX_CENTS,VALORES_FILA,PRAZO_PAGAR_MIN,NOME_FORMATO,NOME_FILA,ValendoError,cents,
   walletTotals,partida,ativaDe,filaDe,criarSala,entrar,sair,cancelar,montarSquad,entrarSquad,sairSquad,expulsarDoSquad,foiTirado,cancelarConvite,marcarPronto,procurar,pararBusca,
   pagar,pagarDoDeposito,expirar,reportar,decidir,definirSenha,paraStaff,pendentesStaff,ver,verFila,abertas,minhas,fila};

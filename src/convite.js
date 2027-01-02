@@ -9,8 +9,8 @@
  * Conta falsa não adianta: ela só devolveria uma parte do que a própria pessoa gastou.
  *
  * Lucro com o convidado, só com dinheiro que passou da espera (mínimo ESPERA_DIAS, contra estorno):
- *   loja (preço − taxa do pagamento − comissão de afiliado) + plano Pro + metade do Passe Elite (a outra metade cobre os
- *   vales) + a parte dele no que sobrou de cada campeonato oficial (inscrições − prêmios) + a parte dele na taxa da
+ *   loja (preço − taxa do pagamento − comissão de afiliado) + plano Pro + o que sobra do Passe Elite (60% cobre os
+ *   vales; o que foi pago com vale-inscrição não é lucro) + a parte dele no que sobrou de cada campeonato oficial (inscrições − prêmios) + a parte dele na taxa da
  *   Partida Valendo − taxa dos depósitos dele − prêmios do Diário que ele ganhou.
  * Compra desfeita depois: o bônus que ela pagou sai do saldo (do elo mais alto para o mais baixo).
  */
@@ -30,7 +30,7 @@ const TAXA_SEM_INFO=.05; // pagamento direto sem a taxa real gravada: conta 5%, 
 
 /** Quanto sobrou de um campeonato oficial: inscrições pagas − prêmios (o maior entre o prometido e o pago). Nunca negativo. */
 function sobraDoCampeonato(t){
-  const entrou=v("SELECT SUM(amount_cents) v FROM squad_payments WHERE tournament_id=? AND status='approved'",t.id);
+  const entrou=v("SELECT SUM(amount_cents) v FROM squad_payments WHERE tournament_id=? AND status='approved' AND vale_id IS NULL",t.id);
   const pago=v("SELECT SUM(amount_cents) v FROM prize_payouts WHERE tournament_id=? AND reverted_at IS NULL",t.id);
   const {prizeCents}=require("./wallet");let prometido=0;
   for(const texto of [t.prize_first,t.prize_second,t.prize_third,t.prize_mvp]){
@@ -49,15 +49,15 @@ function lucro(discordId){
     FROM orders o WHERE o.discord_id=? AND o.status='paid' AND COALESCE(o.paid_at,o.created_at)<=datetime('now',?)
       AND NOT EXISTS(SELECT 1 FROM campeonato_jogador cj JOIN camp_dinheiro cd ON cd.tournament_id=cj.tournament_id AND cd.kind='taxa' AND cd.reverted_at IS NULL WHERE cj.order_id=o.id)`,id,ate)
     +v("SELECT SUM(amount_cents) v FROM guild_plan_payments WHERE discord_id=? AND status='approved' AND created_at<=datetime('now',?)",id,ate)
-    +Math.floor(v("SELECT SUM(amount_cents) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at<=datetime('now',?)",id,ate)/2);
+    +Math.floor(v("SELECT SUM(amount_cents) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at<=datetime('now',?)",id,ate)*(100-require("./vales").FUNDO_PCT)/100);
   for(const t of store.all(`SELECT t.id,t.prize_first,t.prize_second,t.prize_third,t.prize_mvp,SUM(p.amount_cents) dele FROM squad_payments p JOIN tournaments t ON t.id=p.tournament_id
-      WHERE p.discord_id=? AND p.status='approved' AND p.created_at<=datetime('now',?) AND t.status!='cancelled' AND COALESCE(t.test_mode,0)=0
+      WHERE p.discord_id=? AND p.status='approved' AND p.vale_id IS NULL AND p.created_at<=datetime('now',?) AND t.status!='cancelled' AND COALESCE(t.test_mode,0)=0
         AND EXISTS(SELECT 1 FROM official_tournaments o WHERE o.tournament_id=t.id) AND NOT EXISTS(SELECT 1 FROM campeonato_jogador c WHERE c.tournament_id=t.id)
       GROUP BY t.id`,id,ate)){
     const c=sobraDoCampeonato(t);if(c.entrou>0)ganhos+=Math.floor(c.sobra*Number(t.dele)/c.entrou);
   }
   for(const p of store.all(`SELECT p.taxa_cents,j.pago_cents dele,(SELECT SUM(x.pago_cents) FROM pv_jogadores x WHERE x.partida_id=p.id AND x.pago_em IS NOT NULL AND x.devolvido_em IS NULL) todos
-      FROM pv_jogadores j JOIN pv_partidas p ON p.id=j.partida_id WHERE j.discord_id=? AND j.pago_em IS NOT NULL AND j.devolvido_em IS NULL AND p.status='finalizada' AND p.taxa_cents>0 AND p.finalizada_em<=datetime('now',?)`,id,ate))
+      FROM pv_jogadores j JOIN pv_partidas p ON p.id=j.partida_id WHERE j.discord_id=? AND j.vale_id IS NULL AND j.pago_em IS NOT NULL AND j.devolvido_em IS NULL AND p.status='finalizada' AND p.taxa_cents>0 AND p.finalizada_em<=datetime('now',?)`,id,ate))
     if(Number(p.todos)>0)ganhos+=Math.floor(Number(p.taxa_cents)*Number(p.dele)/Number(p.todos));
   const custos=v(`SELECT SUM(COALESCE(taxa_cents,ROUND(amount_cents*${Number(require("./fin-taxas").mpBp())||99}/10000.0))) v FROM wallet_deposits WHERE discord_id=? AND status='approved'`,id)
     +require("./diario").premiosDe(id);
