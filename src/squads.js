@@ -480,7 +480,7 @@ function readyToPay(r,t){
   if(!r.prize_mode)return "O capitão precisa escolher a divisão do prêmio.";
   return "";
 }
-function pay(me,roomId){
+function pay(me,roomId,{vale=false}={}){
   return store.tx(()=>{
     const r=room(roomId);
     if(!r||r.status!=="open")fail("Sala não encontrada ou já confirmada.");
@@ -491,7 +491,7 @@ function pay(me,roomId){
     const why=readyToPay(r,t);
     if(why)fail(why);
     // Campeonato pago de verdade: a parte sai da carteira (payWithWallet) ou do Pix (payWithPix).
-    if(Number(t.fee_cents)>0&&!config.simulatedPayments)return payWithWallet(me,roomId);
+    if(Number(t.fee_cents)>0&&!config.simulatedPayments)return payWithWallet(me,roomId,{vale});
     if(m.paid_at)return {status:"already"};
     store.run("UPDATE squad_members SET paid_at=CURRENT_TIMESTAMP,pay_cents=? WHERE room_id=? AND discord_id=?",dues(r,t).get(String(me))||0,r.id,String(me));
     store.audit("squad.paid_simulated",r.id,String(me),String(dues(r,t).get(String(me))||0));
@@ -506,7 +506,13 @@ function pay(me,roomId){
  * Pagar a parte com o saldo da carteira (dono, 12 Dez 2026). Tudo numa transa\u00e7\u00e3o: confere a sala e o
  * saldo, grava o pagamento (desconta do saldo) e marca pago. O valor sempre vem do servidor (dues).
  */
-function payWithWallet(me,roomId,{depositId=null}={}){
+/** Vale-inscrição que paga a parte desta pessoa aqui, em centavos, ou 0 (campeonato de jogador não aceita). */
+function valeDaSala(me,t,r){
+  if(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",t.id))return 0;
+  const v=require("./vales").paraPagar(me,dues(r,t).get(String(me))||0);
+  return v?Number(v.valor_cents):0;
+}
+function payWithWallet(me,roomId,{depositId=null,vale=false}={}){
   return store.tx(()=>{
     const r=room(roomId);
     if(!r||r.status!=="open")fail("Sala não encontrada ou já confirmada.");
@@ -520,11 +526,20 @@ function payWithWallet(me,roomId,{depositId=null}={}){
     const due=Number(dues(r,t).get(String(me))||0);
     if(due<=0)fail("Você não tem parte a pagar nesta inscrição.");
     const referrals=require("./referrals");
+    // Vale-inscrição (dono, 2 Jan 2027): paga a parte inteira no lugar da carteira. Em campeonato criado por jogador não
+    // entra: a sobra das inscrições vai para o organizador e o vale viraria dinheiro.
+    let usa=null;
+    if(vale){
+      if(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",t.id))fail("O vale só entra nos campeonatos da BLACK HOLE. Neste, pague com a carteira ou Pix.");
+      usa=require("./vales").paraPagar(me,due);
+      if(!usa)fail(`Você não tem um vale que cubra ${referrals.money(due)}.`);
+    }
     const have=referrals.balance(String(me)).available;
-    if(have<due)fail(`Saldo insuficiente: sua parte é ${referrals.money(due)} e você tem ${referrals.money(Math.max(0,have))}. Pague por Pix ou deposite na carteira.`);
-    store.run("INSERT INTO squad_payments(room_id,tournament_id,discord_id,amount_cents,deposit_id) VALUES(?,?,?,?,?)",r.id,t.id,String(me),due,depositId);
+    if(!usa&&have<due)fail(`Saldo insuficiente: sua parte é ${referrals.money(due)} e você tem ${referrals.money(Math.max(0,have))}. Pague por Pix ou deposite na carteira.`);
+    const pid=Number(store.run("INSERT INTO squad_payments(room_id,tournament_id,discord_id,amount_cents,deposit_id) VALUES(?,?,?,?,?)",r.id,t.id,String(me),due,depositId).lastInsertRowid);
+    if(usa)require("./vales").prender(usa,me,"campeonato",pid);
     store.run("UPDATE squad_members SET paid_at=CURRENT_TIMESTAMP,pay_cents=? WHERE room_id=? AND discord_id=?",due,r.id,String(me));
-    store.audit("squad.paid_wallet",r.id,String(me),JSON.stringify({amount_cents:due,deposit:depositId}));
+    store.audit("squad.paid_wallet",r.id,String(me),JSON.stringify({amount_cents:due,deposit:depositId,vale:usa?usa.id:undefined}));
     const confirmed=tryConfirm(r.id);
     try{store.all("SELECT discord_id d FROM squad_members WHERE room_id=? AND paid_at IS NOT NULL",r.id).forEach(x=>referrals.syncPlayer(x.d));}
     catch(error){console.error("[afiliados] inscrição",error?.message);}
@@ -916,7 +931,7 @@ function view(me,roomId,session=null,now=Date.now()){
     ready:readyToPay(r,t),
     simulated:Boolean(config.simulatedPayments),
     // Saldo da carteira de quem est\u00e1 vendo, para escolher entre carteira e Pix.
-    wallet:mine&&!mine.reserve&&Number(t.fee_cents)>0?{available:Math.max(0,require("./referrals").balance(String(me)).available)}:null,
+    wallet:mine&&!mine.reserve&&Number(t.fee_cents)>0?{available:Math.max(0,require("./referrals").balance(String(me)).available),vale:valeDaSala(me,t,r)}:null,
     cancel_ms:r.captain_id===String(me)?cancelWindow(r,t,now):0,
     me:{id:String(me),captain:r.captain_id===String(me),member:Boolean(mine),reserve:Boolean(mine&&mine.reserve),
       paid:Boolean(mine&&mine.paid_at),owes:mine&&!mine.reserve?(owed.get(String(me))||0):0,

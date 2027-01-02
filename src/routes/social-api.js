@@ -138,7 +138,7 @@ const SOCIAL_ROUTES=[
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/convidar$`),access:"member",write:true,run:safe(ctx=>squads.invite(me(ctx),ctx.params[0],body(ctx).ids))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/premio$`),access:"member",write:true,run:safe(ctx=>squads.setPrize(me(ctx),ctx.params[0],String(body(ctx).modo||""),body(ctx).dono))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/pagamento-modo$`),access:"member",write:true,run:safe(ctx=>squads.setPayMode(me(ctx),ctx.params[0],String(body(ctx).modo||""),body(ctx).valores))},
-  {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/pagar$`),access:"member",write:true,run:safe(ctx=>squads.pay(me(ctx),ctx.params[0]))},
+  {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/pagar$`),access:"member",write:true,run:safe(ctx=>squads.pay(me(ctx),ctx.params[0],{vale:body(ctx).vale===true}))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/confirmar$`),access:"member",write:true,run:safe(ctx=>squads.confirmFree(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/sair$`),access:"member",write:true,run:safe(ctx=>squads.leave(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/cancelar-inscricao$`),access:"member",write:true,run:safe(ctx=>squads.cancelRegistration(me(ctx),ctx.params[0],{remove:body(ctx).excluir===true}))},

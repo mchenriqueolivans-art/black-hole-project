@@ -108,7 +108,7 @@ function missionsPage(session,{flash="",error=""}={}){
       <div class="bh-mv-passeh">
         <div class="bh-mv-passet"><span class="bh-mv-eyebrow" id="mv-passe-t">Passe da temporada 1 · ${h(account.display_name)}</span>
           <h1 class="bh-mv-frase" data-mv-texto>${frase}</h1>
-          <small class="bh-mv-sub"><b data-mv-total>${n(p.xp)} XP</b> · cada campeonato jogado vale +${n(p.xpCampeonato)} XP · fundo, moldura e nome liberam em <a href="/minha-conta/aparencia">Aparência</a></small></div>
+          <small class="bh-mv-sub"><b data-mv-total>${n(p.xp)} XP</b> · cada campeonato jogado vale +${n(p.xpCampeonato)} XP · fundo, moldura e nome liberam em <a href="/minha-conta/aparencia">Aparência</a> · 3 diárias no mesmo dia dão uma <a href="/minha-conta/boxes">Box</a></small></div>
         <div class="bh-mv-todas">
           ${comprar}
           <form method="post" action="/minha-conta/missoes" data-mv-form data-mv-todas>${csrf(session)}<input type="hidden" name="missao" value="todas"><button class="bh-mv-todasbtn" type="submit"${p.prontas?"":" disabled"}>Resgatar todas<span data-mv-prontas>${p.prontas?` · ${p.prontas}`:""}</span></button></form>

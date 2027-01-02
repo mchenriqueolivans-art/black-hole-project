@@ -48,6 +48,7 @@ const SETTINGS_ACCENT="/minha-conta/configura%C3%A7%C3%B5es";
 const APARENCIA="/minha-conta/aparencia";
 // Meu perfil › Missões (dono, 2026-12-06): XP, missões com Resgatar e o passe da temporada.
 const MISSOES="/minha-conta/missoes";
+const BOXES="/minha-conta/boxes";   // Box ganhas jogando (dono, 2 Jan 2027)
 const CAREER_ERRORS=new Map([
   ["tamanho",`A imagem deve ter no máximo ${Math.round(playerProfileUploads.PLAYER_MAX_IMAGE_BYTES/1048576)} MB.`],
   ["formato","Envie uma imagem PNG, JPEG ou WebP válida."],
@@ -494,7 +495,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||require("./routes/valendo").isPath(path)||require("./routes/diario").isPath(path)||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path===BOXES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||require("./routes/valendo").isPath(path)||require("./routes/diario").isPath(path)||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo-padrao","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -534,6 +535,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           saldo:"Saldo insuficiente para o Passe Elite. Deposite pela carteira e tente de novo.",elite:"Você já tem o Passe Elite desta temporada."};
         const flash=u.searchParams.get("elite")==="1"?"Passe Elite liberado! Os prêmios dourados já são seus conforme o nível.":ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"";
         send(res,200,require("../web/components/missions-page").missionsPage(session,{flash,error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
+      }
+      if(path===BOXES){
+        send(res,200,require("../web/components/boxes-page").boxesPage(session,{error:String(u.searchParams.get("erro")||"").slice(0,200),
+          aberta:Number(u.searchParams.get("aberta")||0),entregue:u.searchParams.get("entregue")==="1"}));return true;
       }
       if(path===APARENCIA){
         const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões.",
@@ -702,6 +707,25 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           throw error;
         }
       }
+      if(path===BOXES){
+        // ui/box.js pede JSON e anima até o prêmio; sem JavaScript, volta para a página com ele no topo.
+        const json=/application\/json/i.test(String(req.headers.accept||""));
+        const caixas=require("./boxes");
+        try{
+          if(form.get("acao")==="entregar"){
+            if(!session.isAdmin){errorPage(res,403,"Só a organização entrega essa Box.");return true;}
+            caixas.entregar(session.userId,form.get("para"),form.get("raridade"));redirect(res,BOXES+"?entregue=1");return true;
+          }
+          const aberta=caixas.abrir(session.userId,form.get("box"));
+          if(json)send(res,200,JSON.stringify(require("../web/components/boxes-page").resposta(aberta,session.userId)),"application/json; charset=utf-8");
+          else redirect(res,BOXES+"?aberta="+aberta.id);
+        }catch(error){
+          if(!error||!error.expose)throw error;
+          if(json)send(res,Number(error.status)||400,JSON.stringify({ok:false,error:String(error.message)}),"application/json; charset=utf-8");
+          else redirect(res,BOXES+"?erro="+encodeURIComponent(String(error.message)));
+        }
+        return true;
+      }
       if(path===MISSOES){
         // ui/missoes.js pede JSON (resgate sem recarregar a página); sem JavaScript, volta com aviso.
         const json=/application\/json/i.test(String(req.headers.accept||""));
@@ -715,6 +739,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
             return true;
           }
           const xp=qual==="todas"?missoes.resgatarTodas(session.userId):missoes.resgatar(session.userId,qual);
+          require("./boxes").conferir(session.userId);
           if(json){const p=missoes.painel(session.userId);send(res,200,JSON.stringify({ok:true,xp,total:p.xp,nivel:p.nivel,prontas:p.prontas}),"application/json; charset=utf-8");}
           else redirect(res,MISSOES+"?xp="+xp);
         }catch(error){

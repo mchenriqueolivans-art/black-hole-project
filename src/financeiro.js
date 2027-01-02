@@ -81,7 +81,7 @@ const FONTES=[
   {key:"passe",label:"Passe Elite",col:"created_at",sql:"SELECT {b} b,SUM(amount_cents) v FROM passe_elite WHERE reverted_at IS NULL AND {w} GROUP BY b"},
   {key:"camp",label:"Campeonatos (inscrição − prêmio)",col:"p.created_at",
    sql:`SELECT {b} b,SUM(p.amount_cents) v FROM squad_payments p JOIN tournaments t ON t.id=p.tournament_id
-     WHERE p.status='approved' AND COALESCE(t.test_mode,0)=0 AND p.tournament_id NOT IN (SELECT tournament_id FROM campeonato_jogador) AND {w} GROUP BY b`,
+     WHERE p.status='approved' AND p.vale_id IS NULL AND COALESCE(t.test_mode,0)=0 AND p.tournament_id NOT IN (SELECT tournament_id FROM campeonato_jogador) AND {w} GROUP BY b`,
    menos:{col:"x.created_at",sql:`SELECT {b} b,SUM(x.amount_cents) v FROM prize_payouts x WHERE x.reverted_at IS NULL
      AND x.tournament_id NOT IN (SELECT tournament_id FROM campeonato_jogador) AND {w} GROUP BY b`}},
   {key:"plano",label:"Plano Pro de guilda",col:"created_at",sql:"SELECT {b} b,SUM(amount_cents) v FROM guild_plan_payments WHERE status='approved' AND {w} GROUP BY b"},
@@ -167,7 +167,7 @@ function mpReal(j){
 }
 const depSerie=(j,from)=>serie(j,DEP_COL,from,`SELECT {b} b,SUM(amount_cents) v FROM wallet_deposits WHERE status='approved' AND {w} GROUP BY b`);
 const saqSerie=(j,from)=>serie(j,"decided_at",from,"SELECT {b} b,SUM(amount_cents) v FROM referral_withdrawals WHERE status='paid' AND {w} GROUP BY b");
-const pvSerie=(j,from)=>serie(j,"pago_em",from,"SELECT {b} b,SUM(pago_cents) v FROM pv_jogadores WHERE pago_em IS NOT NULL AND devolvido_em IS NULL AND {w} GROUP BY b");
+const pvSerie=(j,from)=>serie(j,"pago_em",from,"SELECT {b} b,SUM(pago_cents) v FROM pv_jogadores WHERE pago_em IS NOT NULL AND devolvido_em IS NULL AND vale_id IS NULL AND {w} GROUP BY b");
 const pedSerie=(j,from)=>serie(j,"created_at",from,"SELECT {b} b,COUNT(*) v FROM referral_withdrawals WHERE {w} GROUP BY b");
 /** Total só da janela anterior (from=prev, to=from). */
 function anterior(j,fn){const jj={...j,to:j.from};return totalDe(fn(jj,j.prev));}

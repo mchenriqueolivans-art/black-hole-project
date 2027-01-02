@@ -380,6 +380,11 @@ function adminList({q="",now=Date.now()}={}){
   rows.sort((a,b)=>Number(b.device?.last_seen_at||0)-Number(a.device?.last_seen_at||0)||a.who.nome.localeCompare(b.who.nome));
   return rows;
 }
+/** HIDRA Optimizer permanente dado pela organização (prêmio da Box Singularidade). Não mexe em licença revogada. */
+function liberarParaSempre(discordId,now=Date.now()){
+  if(!ID.test(String(discordId||"")))throw new HermesError(400,"conta_invalida","Conta inválida.");
+  touchAccount(String(discordId),{granted_until:LIFETIME_END},now);
+}
 function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}={}){
   if(!ID.test(String(discordId||"")))throw new HermesError(400,"conta_invalida","Conta inválida.");
   const id=String(discordId);
@@ -404,5 +409,5 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
   return true;
 }
 
-module.exports={HermesError,PLAN_DAYS,LIFETIME_SLUGS,LIFETIME_END,bonusOrders,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
+module.exports={liberarParaSempre,HermesError,PLAN_DAYS,LIFETIME_SLUGS,LIFETIME_END,bonusOrders,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
   issueReceipt,publicKeyBase64,resetKeyCache,signText,authorizeDevice,createLoginCode,activate,renew,logout,adminList,activeCount,adminAction,profile,licenseView,accountId};

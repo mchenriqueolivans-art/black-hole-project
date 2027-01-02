@@ -27,7 +27,7 @@ function calcular({premio,fee,vagas,entrou=0,pagos=0}){
     prejuizo:Math.max(0,premio-maximo),minimo:fee>0?Math.ceil(premio/fee):null,faltaAgora:Math.max(0,premio-(Number(entrou)||0))};
 }
 function doCampeonato(t){
-  const entrou=store.row(`SELECT COALESCE(SUM(amount_cents),0) v,COUNT(DISTINCT room_id) n FROM squad_payments WHERE tournament_id=? AND status='approved'`,t.id)||{};
+  const entrou=store.row(`SELECT COALESCE(SUM(amount_cents),0) v,COUNT(DISTINCT room_id) n FROM squad_payments WHERE tournament_id=? AND status='approved' AND vale_id IS NULL`,t.id)||{};
   const pagos=Number(store.row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status='confirmed'",t.id)?.n)||0;
   return calcular({premio:premioCents(CAMPOS.map(k=>t[k])),fee:t.fee_cents,vagas:t.capacity,entrou:Number(entrou.v)||0,pagos});
 }

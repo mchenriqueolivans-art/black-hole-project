@@ -104,7 +104,7 @@ function revokeSpentDeposit(dep){
   // Ainda negativo: inscri\u00e7\u00f5es de campeonato pagas depois desse dep\u00f3sito (12 Dez 2026) saem: a parte volta a
   // ficar em aberto e, com as inscri\u00e7\u00f5es ainda abertas, o time sai da lista e volta a montar.
   if(referrals.balance(dep.discord_id).available<0){
-    const pays=store.all(`SELECT * FROM squad_payments WHERE discord_id=? AND status='approved' AND created_at>=COALESCE(?,created_at) ORDER BY id DESC`,String(dep.discord_id),dep.approved_at||null);
+    const pays=store.all(`SELECT * FROM squad_payments WHERE discord_id=? AND status='approved' AND vale_id IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC`,String(dep.discord_id),dep.approved_at||null);
     for(const p of pays){
       if(referrals.balance(dep.discord_id).available>=0)break;
       const room0=store.row("SELECT r.status,t.status tstatus FROM squad_rooms r JOIN tournaments t ON t.id=r.tournament_id WHERE r.id=?",p.room_id);
@@ -137,7 +137,7 @@ function revokeSpentDeposit(dep){
   if(referrals.balance(dep.discord_id).available<0){
     const pv=require("./partida-valendo");
     const pays=store.all(`SELECT j.partida_id FROM pv_jogadores j JOIN pv_partidas p ON p.id=j.partida_id WHERE j.discord_id=? AND j.pago_em IS NOT NULL
-      AND j.devolvido_em IS NULL AND j.saiu_em IS NULL AND p.status IN ('aberta','pagando') AND j.pago_em>=COALESCE(?,j.pago_em) ORDER BY j.id DESC`,String(dep.discord_id),dep.approved_at||null);
+      AND j.devolvido_em IS NULL AND j.vale_id IS NULL AND j.saiu_em IS NULL AND p.status IN ('aberta','pagando') AND j.pago_em>=COALESCE(?,j.pago_em) ORDER BY j.id DESC`,String(dep.discord_id),dep.approved_at||null);
     for(const x of pays){
       if(referrals.balance(dep.discord_id).available>=0)break;
       try{pv.sair(dep.discord_id,x.partida_id,{estorno:true});revoked.push("valendo-"+x.partida_id);}catch(error){store.audit("valendo.chargeback_kept",x.partida_id,dep.discord_id,String(error&&error.message||"").slice(0,120));}
