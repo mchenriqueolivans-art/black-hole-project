@@ -59,6 +59,11 @@ const PISTAS=[
   // conta, apps e o resto
   ["loja.renova",/\b(cancel\w*|parar|renov\w*)\b.*\b(assinatura|plano|mensalidade|cobranca)\b|\b(assinatura|plano)\b.*\b(renova|sozinho|automatic\w*)\b/],
   ["loja.pagamento",/\b(paguei|comprei|assinei)\b.*\b(continua|ainda)\b.*\b(pedindo|bloquead\w*|sem)\b/],
+  // pergunta curta e direta (dono, 12 Dez 2026): só a frase inteira, para não roubar "como funciona o otimizador no notebook"
+  ["opt.oque",/\bcomo (e que )?(funciona|trabalha) (o |esse )?(hidra )?(optimizer|otimi[sz]ador)( de voces)?\??$/],
+  ["opt.jogo",/\bcomo (funciona|fica|roda) (o )?(hidra )?(optimizer|otimi[sz]ador) (no|na|em|com|pro|para o) (valorant|fortnite|free ?fire|fate trigger|superhero|gta\w*|warzone|cs2?)\b/],
+  ["site.link",/\bqual (e )?(o )?(link do )?(seu|teu|nosso) site\??$/],
+  ["ac.instalar",/\b(como|onde|quero|queria|preciso)\b.*\b(baix\w*|instal\w*)\b (o |esse )?(hidra )?(ac|anticheat)\b/],
   ["opt.oque",/\b(optimizer|otimizador)\b.*\b(seguro|confiavel|perigoso)\b/],
   ["opt.reembolso",/^(?!.*\b(partidas?|valendo|apost\w*|fila|el rush|x1|campeonato|torneio|inscricao|perdi|entrada|se eu contestar)\b).*\b(estorno|reembols\w*)\b/],
   ["opt.reembolso",/\b(cancelar|devolver|desfazer) (a |uma |minha )?compra\b|\bcomprei\b.*\b(arrepend\w*|desist\w*)\b/],
