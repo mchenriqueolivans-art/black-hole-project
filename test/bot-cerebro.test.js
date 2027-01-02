@@ -31,7 +31,7 @@ test("entende perguntas reais, com gíria e erro de digitação",()=>{
 test("pergunta direta e comum recebe a resposta, não outra pergunta",async t=>{
   for(const [m,esperado] of Object.entries({"como funciona o otimisador?":"opt.oque","como funciona o otimizador?":"opt.oque",
     "qual seu site":"site.link","qual é o seu site?":"site.link","como baixo o hidra ac":"ac.instalar","onde instalo o hidra ac no pc":"ac.instalar",
-    "como funciona o otimizador no valorant":"opt.jogo","como funciona o otimizador no notebook":"opt.requisitos"}))await t.test(m,()=>assert.equal(topico(m),esperado));
+    "como funciona o otimizador no valorant":"opt.oque","como funciona o otimizador no notebook":"opt.requisitos"}))await t.test(m,()=>assert.equal(topico(m),esperado));
   await t.test("oi tudo bem? como baixo o hidra ac",()=>{
     const r=responder("oi tudo bem? como baixo o hidra ac",{},{nome:"Ana"});
     assert.equal(r.topico,"ac.instalar");assert.match(r.texto,/Tudo certo por aqui/);

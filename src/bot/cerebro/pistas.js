@@ -61,7 +61,7 @@ const PISTAS=[
   ["loja.pagamento",/\b(paguei|comprei|assinei)\b.*\b(continua|ainda)\b.*\b(pedindo|bloquead\w*|sem)\b/],
   // pergunta curta e direta (dono, 12 Dez 2026): só a frase inteira, para não roubar "como funciona o otimizador no notebook"
   ["opt.oque",/\bcomo (e que )?(funciona|trabalha) (o |esse )?(hidra )?(optimizer|otimi[sz]ador)( de voces)?\??$/],
-  ["opt.jogo",/\bcomo (funciona|fica|roda) (o )?(hidra )?(optimizer|otimi[sz]ador) (no|na|em|com|pro|para o) (valorant|fortnite|free ?fire|fate trigger|superhero|gta\w*|warzone|cs2?)\b/],
+  ["opt.oque",/\bcomo (funciona|fica|roda) (o )?(hidra )?(optimizer|otimi[sz]ador) (no|na|em|com|pro|para o) (valorant|fortnite|free ?fire|fate trigger|superhero|gta\w*|warzone|cs2?)\b/],
   ["site.link",/\bqual (e )?(o )?(link do )?(seu|teu|nosso) site\??$/],
   ["ac.instalar",/\b(como|onde|quero|queria|preciso)\b.*\b(baix\w*|instal\w*)\b (o |esse )?(hidra )?(ac|anticheat)\b/],
   ["opt.oque",/\b(optimizer|otimizador)\b.*\b(seguro|confiavel|perigoso)\b/],
