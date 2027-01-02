@@ -9,7 +9,14 @@
   function nota(t){var v=lista.querySelector(".bh-sc-nota");if(v)v.remove();if(!t)return;lista.appendChild(el("li","bh-sc-nota",t));lista.scrollTop=lista.scrollHeight;}
   function poe(m){
     var li=el("li",(m.meu?"is-meu ":"")+"is-t"+m.lado+(m.time?" is-time":""));
-    li.appendChild(el("b","",m.meu?"Você":m.nome));if(m.time)li.appendChild(el("em","","Time"));li.appendChild(el("span","",m.texto));
+    li.appendChild(el("b","",m.meu?"Você":m.nome));if(m.time)li.appendChild(el("em","","Time"));
+    // Sala do jogo mandada pelo formulário (dono, 2 Jan 2027): vira um cartão com ID e senha para copiar.
+    var sala=/^Sala do jogo · ID: (\S{1,40})(?: · Senha: (\S{1,40}))?$/.exec(m.texto);
+    if(sala){li.classList.add("is-sala");var k=el("div","bh-sc-sala");
+      [["ID da sala",sala[1]],["Senha",sala[2]||""]].forEach(function(x){if(!x[1])return;var r=el("p");r.appendChild(el("small","",x[0]));r.appendChild(el("code","",x[1]));
+        var c=el("button","bh-sc-cp","Copiar");c.type="button";c.setAttribute("data-sc-cp",x[1]);r.appendChild(c);k.appendChild(r);});
+      li.appendChild(k);}
+    else li.appendChild(el("span","",m.texto));
     if(!m.meu){var d=el("button","bh-sc-den","Denunciar");d.type="button";d.setAttribute("data-sc-den",m.id);li.appendChild(d);}
     lista.appendChild(li);
   }
@@ -43,7 +50,17 @@
     f.setAttribute("aria-busy","true");
     manda(f.getAttribute("action"),new FormData(f)).then(function(){c.value="";depois(0);},function(x){nota(x);}).then(function(){f.removeAttribute("aria-busy");c.focus({preventScroll:true});});
   });
+  // ID e senha da sala: vão como uma mensagem do chat, no formato que o cartão acima reconhece.
+  document.addEventListener("submit",function(e){
+    var f=e.target;if(!f.matches||!f.matches("[data-sc-sala]"))return;e.preventDefault();
+    var c=caixa&&caixa.querySelector("[data-sc-form]");if(!c)return;
+    var id=f.elements.sid.value.trim().replace(/\s+/g,""),se=f.elements.ssenha.value.trim().replace(/\s+/g,"");if(!id)return;
+    var d=new FormData(c);d.set("texto","Sala do jogo · ID: "+id+(se?" · Senha: "+se:""));
+    manda(c.getAttribute("action"),d).then(function(){f.reset();depois(0);},function(x){nota(x);});
+  });
   document.addEventListener("click",function(e){
+    var cp=e.target.closest?e.target.closest("[data-sc-cp]"):null;
+    if(cp){var t=cp.getAttribute("data-sc-cp");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){cp.textContent="Copiado";setTimeout(function(){cp.textContent="Copiar";},1500);},function(){cp.textContent=t;});return;}
     var p=e.target.closest?e.target.closest("[data-sc-para],[data-sc-den]"):null;if(!p)return;
     if(p.hasAttribute("data-sc-para")){
       var h=p.form.elements.time,time=h.value!=="1";h.value=time?"1":"0";p.textContent=time?"Time":"Todos";p.classList.toggle("is-time",time);
@@ -53,6 +70,12 @@
     p.disabled=true;var f=caixa.querySelector("[data-sc-form]"),d=new FormData(f);d.set("msg",p.getAttribute("data-sc-den"));d.delete("texto");
     manda("/valendo/chat/denunciar",d).then(function(){p.textContent="Denunciada";},function(x){p.textContent=String(x);});
   });
+  // Votação de quem ganhou abre 15 s depois de a partida começar: conta na tela e mostra os botões na hora.
+  setInterval(function(){
+    var agora=Date.now();
+    document.querySelectorAll("[data-pe-conta]").forEach(function(p){var b=p.querySelector("b"),f=Math.ceil((Number(p.getAttribute("data-pe-conta"))-agora)/1000);if(f<=0)p.remove();else if(b)b.textContent=f;});
+    document.querySelectorAll("[data-pe-libera]").forEach(function(f){if(Number(f.getAttribute("data-pe-libera"))<=agora){f.removeAttribute("data-pe-libera");f.hidden=false;}});
+  },500);
   document.addEventListener("bh:tela",liga);document.addEventListener("bh:mudou",liga);
   document.addEventListener("visibilitychange",function(){if(!document.hidden&&caixa)depois(0);});
   liga();

@@ -43,6 +43,12 @@ async function get(res,path,u,session,{send,errorPage}){
     // Partida já aberta/valendo: vai direto para a página dela (senha, resultado). Pagando: o lobby mostra o VS.
     const ativa=pv.ativaDe(session.userId);
     if(ativa&&ativa.status!=="pagando"){res.writeHead(303,{Location:"/valendo/"+ativa.id});res.end();return true;}
+    // Fila de cada jogo é só dele (dono, 2 Jan 2027): quem tem squad ou partida em outro jogo volta para a tela daquele
+    // jogo (a busca já só junta squads do mesmo jogo; assim a tela do Free Fire nunca mostra um squad do El Rush).
+    const doJogo=(ativa&&ativa.game_id)||(pv.filaDe(session.userId)||{}).game_id;
+    if(doJogo&&doJogo!==hub[1]&&pv.JOGOS.has(doJogo)){
+      const g=require("../games").findGame(doJogo),msg=`Você já está na fila do ${g?g.name:doJogo}. Saia dela para jogar em outro jogo.`;
+      res.writeHead(303,{Location:"/jogo/"+doJogo+"/valendo?erro="+encodeURIComponent(msg)});res.end();return true;}
     send(res,200,view.hubPage(session,hub[1],{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200),
       modo:String(u.searchParams.get("modo")||""),valor:String(u.searchParams.get("valor")||""),filtro:String(u.searchParams.get("f")||""),
       abrir:["amigos","criar"].includes(u.searchParams.get("abrir"))?u.searchParams.get("abrir"):""}));
@@ -72,8 +78,8 @@ async function get(res,path,u,session,{send,errorPage}){
 
 async function post(res,path,form,session,{redirect,payHandoff}){
   const me=session.userId,id=Number(form.get("id"));
-  const jogo=String(form.get("jogo")||"el-rush");
-  const hub="/jogo/"+(pv.JOGOS.has(jogo)?jogo:"el-rush")+"/valendo";
+  const jogo=String(form.get("jogo")||require("../jogo-recursos").primeiro("valendo"));
+  const hub="/jogo/"+(pv.JOGOS.has(jogo)?jogo:require("../jogo-recursos").primeiro("valendo"))+"/valendo";
   const hubModo=hub+(form.get("por_time")?"?modo="+encodeURIComponent(String(form.get("por_time")).slice(0,2))+"&valor="+encodeURIComponent(String(form.get("valor")||"").slice(0,6)):"");
   const back=pid=>"/valendo/"+Number(pid);
   // Chat da partida: responde em JSON, a tela não recarrega.

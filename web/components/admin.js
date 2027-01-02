@@ -65,6 +65,8 @@ const NAV_PAINEL=[
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
   ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],
   ["situacoes","Resolver situação","/admin/situacoes",'<path d="M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 21h8"/>'],
+  // Funções de cada jogo (dono, 2 Jan 2027): liga Partida Valendo, Diário etc. por jogo, sem reiniciar.
+  ["jogos","Jogos","/admin/jogos",'<rect x="2.5" y="7" width="19" height="11" rx="4"/><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M18 13.5h.01"/>'],
   ["valendo","Partidas valendo","/admin/valendo",'<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>'],
 ];
 const NAV_CAMP=[

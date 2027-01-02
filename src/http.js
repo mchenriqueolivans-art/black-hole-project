@@ -272,6 +272,7 @@ async function route(req,res,u,current) {
     if(await hidraRoutes.handleAdmin(req,res,u,current)) return;
     if(await hermesRoutes.handleAdmin(req,res,u,current)) return;
     if(await require("./routes/admin-security").handle(req,res,u,current)) return;
+    if(await require("./routes/admin-jogos").handle(req,res,u,current)) return;
     if(await adminRoutes.handle(req,res,u,current)) return;
   }
   return errorPage(res,404,"Página não encontrada.");

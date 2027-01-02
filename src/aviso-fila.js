@@ -23,7 +23,7 @@ function mensagem(p,{base=config.publicBaseUrl,para="",contra=[],imagem=null,pag
     content:`${para?`<@${para}> `:""}🎮 ${quem?`**${quem} ${nomes.length>1?"entraram":"entrou"} para jogar contra ${p.por_time>1?"o seu time":"você"}!**`:"**Sua partida foi encontrada!**"}${pago?" A sua parte já saiu da carteira. Volte para a partida.":` Volte para o site e pague a sua parte em até ${pv.PRAZO_PAGAR_MIN} minutos.`}`,
     embeds:[{color:ROXO,title:`${emoji("galaxia")} PARTIDA ENCONTRADA`,
       description:`**${emoji("dinheiro")} ${parte==null||parte===Number(p.valor_cents)?"Valor por jogador":"Você paga (combinado do time)"}:** ${reais(parte==null?p.valor_cents:parte)}\n**${emoji("premio")} Prêmio do time:** ${reais(premio)}\n**${emoji("jogo")} Modo:** ${jogo} · ${pv.NOME_FORMATO[p.por_time]}${fim?`\n**⏱️ O tempo acaba:** <t:${fim}:R>`:""}`,
-      image:{url:imagem?"attachment://partida.png":`${site}/images/jogo-el-rush-banner.webp`},footer:{text:"BLACK HOLE"}}],
+      image:{url:imagem?"attachment://partida.png":`${site}/images/${p.game_id&&p.game_id!=="el-rush"&&/^[a-z0-9-]{1,32}$/.test(p.game_id)?`jogo-${p.game_id}-destaque`:"jogo-el-rush-banner"}.webp`},footer:{text:"BLACK HOLE"}}],
     files:imagem?[{attachment:imagem,name:"partida.png"}]:[],
     components:[{type:1,components:[{type:2,style:5,label:"Voltar para a partida",emoji:{name:"🎮"},url:`${site}/jogo/${p.game_id}/valendo`}]}],
     allowedMentions:para?{users:[String(para)]}:{parse:[]}

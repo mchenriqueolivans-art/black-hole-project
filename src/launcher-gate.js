@@ -229,6 +229,18 @@ async function versoes(){
 
 async function handle(req,res,u){
   const p=u.pathname;
+  // Lista de jogos do launcher (dono, 2 Jan 2027: "algo padrão do nosso projeto"): nome, cores e funções de cada jogo
+  // vêm daqui, iguais ao site. Aberta (não tem nada da conta); o launcher guarda a última e usa sem internet.
+  if(p==="/launcher/jogos.json"){
+    if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+    const R=require("./jogo-recursos"),soon=require("./community").GUILDS_SOON;
+    const jogos=require("./games").GAMES.map(g=>({id:g.id,nome:g.name,tipo:g.type,frase:g.intro,cor:g.cor,texto:g.texto,
+      recursos:{...R.doJogo(g.id),guilda:!soon.has(g.id)}}));
+    const body=JSON.stringify({v:1,jogos});
+    res.writeHead(200,headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
+    res.end(req.method==="HEAD"?undefined:body);
+    return true;
+  }
   if(p==="/launcher/versoes.json"){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
     const body=JSON.stringify(await versoes());
@@ -243,9 +255,10 @@ async function handle(req,res,u){
   // Botões de fila do Discord: no Windows a página tenta abrir o launcher (1.0.30 ou mais novo); celular vai direto ao site.
   if(p===FILA){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
-    const site="/jogo/el-rush/valendo",semCache={"Cache-Control":"no-store","X-Robots-Tag":"noindex"};
+    const R=require("./jogo-recursos"),pedido=String(new URL(req.url,"http://x").searchParams.get("jogo")||""),jogo=R.tem(pedido,"valendo")?pedido:R.primeiro("valendo");
+    const site="/jogo/"+jogo+"/valendo",semCache={"Cache-Control":"no-store","X-Robots-Tag":"noindex"};
     if(!/Windows NT/.test(String(req.headers["user-agent"]||""))||doApp(req)){res.writeHead(302,headers({Location:site,...semCache}));res.end();return true;}
-    send(res,200,require("../web/components/launcher-login").abrirFila({app:"blackhole-launcher://fila",site}),undefined,semCache);
+    send(res,200,require("../web/components/launcher-login").abrirFila({app:"blackhole-launcher://fila"+(jogo==="el-rush"?"":"/"+jogo),site}),undefined,semCache);
     return true;
   }
   if(p==="/launcher/baixar"){

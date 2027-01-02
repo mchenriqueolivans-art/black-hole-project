@@ -58,7 +58,7 @@ function navLinks({compact=false}={}){
   const guildsOn=path==="/minhas-guildas",affOn=path==="/afiliados";
   // Mediador do Diário (dono, 30 Dez 2026): painel no site, fora do launcher. Só aparece para quem pode mediar.
   let medLink="";
-  try{if(require("../../src/diario").podeMediar(session.userId))medLink=link("Mediador do Diário","/jogo/el-rush/mediador",path==="/jogo/el-rush/mediador","bh-mi i-trophy");}catch{}
+  try{if(require("../../src/diario").podeMediar(session.userId)){const mj="/jogo/"+require("../../src/jogo-recursos").primeiro("diario")+"/mediador";medLink=link("Mediador do Diário",mj,path===mj,"bh-mi i-trophy");}}catch{}
   const affLink=link("Afiliados","/afiliados",affOn,"bh-mi i-aff");
   // Anti-cheat dos campeonatos (dono, 2026-12-01): "Hidra AC" no menu é SÓ da organização e abre o
   // painel. O jogador chega em /hidra pelo endereço que o próprio app mostra.
