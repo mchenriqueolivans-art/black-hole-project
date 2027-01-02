@@ -166,6 +166,43 @@ test("HIDRA nas Box baixas: no máximo 7 dias por conta no mês; sem venda, não
   assert.ok(grandes<=boxes.TETO_HIDRA_GRANDE,"15 e 30 dias no mês: "+grandes);
 });
 
+test("dias da Box não sobrevivem à compra reembolsada, e contam uma vez no painel",()=>{
+  const H=require("../src/hermes-licenca"),D=864e5,a=user(),agora=Date.now();
+  const p=store.row("SELECT id FROM products WHERE slug LIKE 'hermes-%' AND slug!='hermes-max' LIMIT 1")?.id;
+  const id=caixa(a,"rara");
+  store.run("UPDATE boxes SET aberta_em=?,aberta_mes='2027-01',premio_tipo='hidra',premio_valor=3,premio=? WHERE id=?",agora,JSON.stringify({tipo:"hidra",valor:3}),id);
+  const so=H.licenseOf(a,agora).endsAt;assert.ok(Math.abs(so-agora-3*D)<2000,"3 dias da Box");
+  assert.equal(H.adminList({q:a,now:agora}).length,1);
+  assert.ok(p,"produto hermes no banco");
+  const cols=store.all("PRAGMA table_info(orders)").filter(c=>c.notnull&&c.dflt_value==null&&!c.pk).map(c=>c.name);
+  const base={discord_id:a,product_id:p,status:"paid",paid_at:new Date(agora-1000).toISOString()};
+  for(const c of cols)if(!(c in base))base[c]=c.includes("cents")?100:"x"+a;
+  const o=store.run(`INSERT INTO orders(${Object.keys(base)}) VALUES(${Object.keys(base).map(()=>"?")})`,...Object.values(base)).lastInsertRowid;
+  assert.ok(H.licenseOf(a,agora).endsAt>so+20*D,"compra soma com a Box");
+  store.run("UPDATE orders SET status='refunded' WHERE id=?",o);
+  assert.ok(Math.abs(H.licenseOf(a,agora).endsAt-so)<2000,"reembolsou: sobram só os dias da Box");
+});
+test("vale não limpa o aviso de depósito sem jogar, e segue quem recebeu o prêmio por doação",()=>{
+  const F=require("../src/financeiro"),Q=require("../src/saque-na-hora"),a=user(),b=user(2000),c=user();darVale(a);
+  store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,created_at,approved_at) VALUES(?,2000,'approved',datetime('now','-1 hours'),datetime('now','-1 hours'))",a);
+  const p=acha(a,b,{valeA:true});const w=id=>({discord_id:id,created_at:store.row("SELECT datetime('now','+1 minutes') d").d});
+  assert.ok(store.row("SELECT vale_id v FROM pv_jogadores WHERE partida_id=? AND discord_id=?",p.id,a).v,"a pagou com vale");
+  assert.ok(F.sacouSemJogar(w(a)),"vale não é gasto");
+  const lado=store.row("SELECT lado v FROM pv_jogadores WHERE partida_id=? AND discord_id=?",p.id,b).v;
+  store.run("UPDATE pv_partidas SET status='finalizada',vencedor=?,finalizada_em=CURRENT_TIMESTAMP WHERE id=?",lado,p.id);
+  const tem=id=>Q.avisos(w(id)).some(x=>x.code==="vale");
+  assert.equal(tem(b),true);assert.equal(tem(c),false);
+  store.run("INSERT INTO wallet_donations(from_id,to_id,amount_cents) VALUES(?,?,500)",b,c);assert.equal(tem(c),true,"recebeu de quem ganhou com vale");
+});
+test("capitão não paga a parte do time com vale",()=>{
+  const a=user();darVale(a,2000);const t=cup(),r=sala(a,t);
+  store.run("UPDATE tournaments SET players_per_team=4,mode='squad',fee_cents=2000 WHERE id=?",t.id);store.run("UPDATE squad_rooms SET pay_mode='captain' WHERE id=?",r.id);
+  for(let i=0;i<3;i++)store.run("INSERT INTO squad_members(room_id,discord_id,slot) VALUES(?,?,?)",r.id,user(),i+2);
+  assert.throws(()=>squads.pay(a,r.id,{vale:true}),/só a sua parte normal/);
+  assert.equal(vales.livres(a).length,1,"vale intacto");
+  store.run("UPDATE squad_rooms SET pay_mode='equal' WHERE id=?",r.id);assert.equal(squads.pay(a,r.id,{vale:true}).status,"paid","a parte normal (R$ 5) entra");
+});
+
 test("fundo: 60% do Passe Elite banca os vales e nunca passa disso",()=>{
   const livre0=vales.fundo().livre;assert.equal(livre0,0);
   const comprador=user(900000);let preso=vales.fundo().preso;
@@ -178,7 +215,7 @@ test("fundo: 60% do Passe Elite banca os vales e nunca passa disso",()=>{
 });
 
 test("ganhar Box: 3 missões no dia, 7 dias seguidos, 20 no mês; conferir de novo não cria outra",()=>{
-  const a=user();store.run("UPDATE schema_migrations SET applied_at='2026-01-01 00:00:00' WHERE version=87");
+  const a=user();store.run("UPDATE schema_migrations SET applied_at='2026-01-01 00:00:00' WHERE name='box_e_vale_inscricao'");
   const dia=i=>new Date(Date.UTC(2026,2,1)+i*DIA).toISOString().slice(0,10);
   const faz=(i,q)=>{for(let k=0;k<q;k++)store.run("INSERT INTO mission_claims(discord_id,mission_id,periodo,xp) VALUES(?,?,?,10)",a,"d"+k,dia(i));};
   for(let i=0;i<20;i++)faz(i,3);faz(20,2);

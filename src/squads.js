@@ -507,9 +507,16 @@ function pay(me,roomId,{vale=false}={}){
  * saldo, grava o pagamento (desconta do saldo) e marca pago. O valor sempre vem do servidor (dues).
  */
 /** Vale-inscrição que paga a parte desta pessoa aqui, em centavos, ou 0 (campeonato de jogador não aceita). */
+/** O vale paga só a parte normal de quem usa: capitão que assume o time inteiro não transforma a parte dos outros em vale. */
+function passaDaParte(me,r,t,due){
+  const fee=Number(t.fee_cents)||0,n=titularCount(t),base=Math.floor(fee/n);
+  return due>base+(r.captain_id===String(me)?fee-base*n:0);
+}
 function valeDaSala(me,t,r){
   if(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",t.id))return 0;
-  const v=require("./vales").paraPagar(me,dues(r,t).get(String(me))||0);
+  const due=Number(dues(r,t).get(String(me))||0);
+  if(passaDaParte(me,r,t,due))return 0;
+  const v=require("./vales").paraPagar(me,due);
   return v?Number(v.valor_cents):0;
 }
 function payWithWallet(me,roomId,{depositId=null,vale=false}={}){
@@ -531,6 +538,7 @@ function payWithWallet(me,roomId,{depositId=null,vale=false}={}){
     let usa=null;
     if(vale){
       if(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",t.id))fail("O vale só entra nos campeonatos da BLACK HOLE. Neste, pague com a carteira ou Pix.");
+      if(passaDaParte(me,r,t,due))fail("O vale paga só a sua parte normal. Para pagar a parte de outra pessoa, use a carteira ou Pix.");
       usa=require("./vales").paraPagar(me,due);
       if(!usa)fail(`Você não tem um vale que cubra ${referrals.money(due)}.`);
     }

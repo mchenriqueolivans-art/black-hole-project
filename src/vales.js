@@ -4,7 +4,7 @@
  * Partida Valendo. Não vira saldo, não dá para sacar nem passar para outra conta e tem validade.
  *
  * Não duplica: cada vale é UMA linha, e essa linha só aponta para um pagamento por vez (usado_onde + usado_ref).
- * Quem garante é o banco (migração 87), não só este arquivo:
+ * Quem garante é o banco (migração 89), não só este arquivo:
  *   - o pagamento só aceita vale_id se o vale já aponta para ele e é da mesma conta;
  *   - dois pagamentos ativos não podem ter o mesmo vale_id (índice único);
  *   - pagamento devolvido (partida cancelada, time recusado...) solta o vale sozinho, por gatilho;

@@ -1931,7 +1931,7 @@ const MIGRATIONS=Object.freeze([
       ALTER TABLE pv_times ADD COLUMN caiu_ate INTEGER;`)
   },
   {
-    version:87,
+    version:89,
     name:"box_e_vale_inscricao",
     // Box ganha jogando (src/boxes.js) e vale-inscrição (src/vales.js), dono, 2 Jan 2027. O vale não duplica porque o
     // BANCO não deixa: uma linha por vale, que aponta para um pagamento só; o pagamento só aceita o vale que aponta para

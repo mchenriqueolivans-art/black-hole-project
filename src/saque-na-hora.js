@@ -79,11 +79,16 @@ function avisos(w){
   for(const v of vitorias)porAdversario.set(v.x,(porAdversario.get(v.x)||new Set()).add(v.id));
   for(const [x,ps] of porAdversario)if(ps.size>=3){out.push({code:"mesmo-adversario",texto:`Ganhou ${ps.size} partidas valendo de ${nome(x)} em 7 dias`});break;}
   // Prêmio que veio de adversário com vale-inscrição (2 Jan 2027): o dono confere antes, para dois amigos não trocarem vale por Pix.
-  const comVale=store.row(`SELECT COUNT(DISTINCT p.id) n FROM pv_partidas p
+  // Vale também para quem recebeu o prêmio por doação ou aluguel de alguém que ganhou assim.
+  const ganhosComVale=x=>Number(store.row(`SELECT COUNT(DISTINCT p.id) n FROM pv_partidas p
     JOIN pv_jogadores me ON me.partida_id=p.id AND me.discord_id=? AND me.lado=p.vencedor AND me.saiu_em IS NULL
     JOIN pv_jogadores o ON o.partida_id=p.id AND o.vale_id IS NOT NULL AND o.devolvido_em IS NULL
-    WHERE p.status='finalizada' AND p.finalizada_em>datetime('now','-30 days')`,id);
-  if(Number(comVale?.n)>0)out.push({code:"vale",texto:`Ganhou ${comVale.n} partida${comVale.n>1?"s":""} com vale-inscrição no pote em 30 dias`});
+    WHERE p.status='finalizada' AND p.finalizada_em>datetime('now','-30 days')`,x).n);
+  const comVale=ganhosComVale(id);
+  if(comVale>0)out.push({code:"vale",texto:`Ganhou ${comVale} partida${comVale>1?"s":""} com vale-inscrição no pote em 30 dias`});
+  else for(const r of store.all(`SELECT from_id x FROM wallet_donations WHERE to_id=?1 AND status='approved' AND created_at>datetime('now','-30 days')
+    UNION SELECT from_id FROM guild_rent_payments WHERE to_id=?1 AND status='approved' AND created_at>datetime('now','-30 days')`,id))
+    if(ganhosComVale(r.x)>0){out.push({code:"vale",texto:`Recebeu dinheiro de ${nome(r.x)}, que ganhou partida com vale-inscrição no pote em 30 dias`});break;}
   const novos=new Map();
   // Capitão que pagou o time inteiro (27 Dez 2026) ou quem pagou por outro no combinado da fila (31 Dez 2026): quem jogou
   // de graça também recebeu do dinheiro dele.

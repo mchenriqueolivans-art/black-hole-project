@@ -80,9 +80,13 @@ function paidOrders(discordId){
  * na fila como um "pedido" de N dias, na data em que liberou. Assim a renovação soma (não engole) e o reembolso de
  * uma compra encolhe o prazo do jeito certo; comissão estornada leva os dias junto.
  */
+// Dias ganhos na Box (2 Jan 2027) seguem a mesma regra: somam na fila e não sobrevivem a uma compra reembolsada.
+const BOX_HIDRA="premio_tipo='hidra' AND premio_valor>0 AND aberta_em IS NOT NULL AND json_extract(premio,'$.sempre') IS NULL";
+const BOX_EM="datetime(aberta_em/1000,'unixepoch')";
 function bonusOrders(discordId){
   return store.all(`SELECT 'bonus' slug,settled_at paid_at,settled_at created_at,bonus_days days,1 bonus FROM affiliate_commissions
-    WHERE discord_id=? AND status='liberada' AND bonus_days>0`,String(discordId));
+    WHERE discord_id=? AND status='liberada' AND bonus_days>0
+    UNION ALL SELECT 'bonus',${BOX_EM},${BOX_EM},premio_valor,1 FROM boxes WHERE discord_id=? AND ${BOX_HIDRA}`,String(discordId),String(discordId));
 }
 const withBonus=(orders,bonus)=>bonus.length?[...orders,...bonus].sort((a,b)=>parseTime(a.paid_at||a.created_at)-parseTime(b.paid_at||b.created_at)):orders;
 const accountRow=discordId=>store.row("SELECT * FROM hermes_accounts WHERE discord_id=?",discordId);
@@ -321,6 +325,7 @@ function panelIds(){
     ...store.all("SELECT DISTINCT o.discord_id AS id FROM orders o JOIN products p ON p.id=o.product_id WHERE p.slug LIKE 'hermes-%' AND o.status IN ('paid','refunded','cancelled')").map(r=>r.id),
     ...store.all("SELECT DISTINCT discord_id AS id FROM hermes_devices").map(r=>r.id),
     ...store.all("SELECT discord_id AS id FROM hermes_accounts").map(r=>r.id),
+    ...store.all(`SELECT DISTINCT discord_id AS id FROM boxes WHERE ${BOX_HIDRA}`).map(r=>r.id),
   ].filter(id=>ID.test(String(id||""))));
 }
 /**
@@ -339,7 +344,8 @@ function licensesFor(ids,now=Date.now()){
   // Auditoria 2026-12-12: os dias de bônus de afiliado entram aqui também (como em licenseOf).
   const bonus=new Map();
   for(const b of store.all(`SELECT discord_id,'bonus' slug,settled_at paid_at,settled_at created_at,bonus_days days,1 bonus FROM affiliate_commissions
-    WHERE status='liberada' AND bonus_days>0`)){if(!bonus.has(b.discord_id))bonus.set(b.discord_id,[]);const {discord_id,...row}=b;bonus.get(discord_id).push(row);}
+    WHERE status='liberada' AND bonus_days>0
+    UNION ALL SELECT discord_id,'bonus',${BOX_EM},${BOX_EM},premio_valor,1 FROM boxes WHERE ${BOX_HIDRA}`)){if(!bonus.has(b.discord_id))bonus.set(b.discord_id,[]);const {discord_id,...row}=b;bonus.get(discord_id).push(row);}
   const out=new Map();
   for(const id of ids)out.set(id,{license:decideLicense({orders:withBonus(orders.get(id)||[],bonus.get(id)||[]),account:accounts.get(id),staff:config.adminIds.has(String(id)),now}),account:accounts.get(id)});
   return out;

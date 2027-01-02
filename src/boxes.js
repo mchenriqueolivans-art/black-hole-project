@@ -57,7 +57,7 @@ const mesDe=now=>new Date(now).toLocaleDateString("sv-SE",{timeZone:"America/Sao
 /* ---------------- ganhar ---------------- */
 /** Dia (AAAA-MM-DD, Brasília) em que as Box entraram no ar: missão de antes não conta. */
 function inicio(){
-  const r=store.row("SELECT applied_at FROM schema_migrations WHERE version=87");
+  const r=store.row("SELECT applied_at FROM schema_migrations WHERE name='box_e_vale_inscricao'");
   return r?new Date(Date.parse(String(r.applied_at).replace(" ","T")+"Z")).toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"}):"9999-12-31";
 }
 /** motivo é único por conta: conferir de novo nunca cria outra Box. */
@@ -137,7 +137,7 @@ function entregarPremio(id,boxId,p,now){
   else if(p.tipo==="anticheat")require("./hidra-painel").darDias(id,p.valor,actor,now);
   else if(p.tipo==="hidra"){
     const H=require("./hermes-licenca");
-    if(p.sempre)H.liberarParaSempre(id,now);else H.adminAction("dias",id,{days:p.valor,actor,now});
+    if(p.sempre)H.liberarParaSempre(id,now);   // os dias contam pela própria Box aberta (hermes-licenca.bonusOrders)
   }else fail("Prêmio desconhecido.",500);
 }
 /**
