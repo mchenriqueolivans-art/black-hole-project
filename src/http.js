@@ -205,7 +205,8 @@ async function route(req,res,u,current) {
     const padrao=require("./player-hub").paginaPadrao(current.userId);
     if(padrao)return redirect(res,padrao);
   }
-  if(method==="GET"&&u.pathname==="/") return send(res,200,homeEstatica());
+  // No launcher o início é a tela do jogador (dono, 2 Jan 2027); no navegador, a de sempre.
+  if(method==="GET"&&u.pathname==="/"){const il=require("../web/components/inicio-launcher");return send(res,200,il.doLauncher(req)?il.inicioLauncher():homeEstatica());}
   if(method==="GET"&&u.pathname==="/inicio") return send(res,200,home());
   if(method==="GET"&&u.pathname==="/campeonatos") return send(res,200,gamesPage());
   // Link de convite do programa de afiliados: guarda o código por 30 dias e leva ao início.

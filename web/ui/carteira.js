@@ -19,7 +19,7 @@
   var dono=document.querySelector('meta[name="bh-me"]'),OLHO="bh-saldo",ULTIMO="bh-saldo-valor-"+(dono?dono.getAttribute("content"):"");
   function lembrado(){try{return localStorage.getItem(OLHO)==="1";}catch(e){return false;}}
   var state={data:null,show:lembrado(),tab:"dep",amount:5000,note:"",noteKind:"",busy:false,confirm:null,pix:null,saq:novoSaque()};
-  var box=null,anchor=null,topo=0,fora=false,janela=null;
+  var box=null,anchor=null,topo=0,fora=false,janela=null,centro=false;
   var TICKET="https://discord.com/channels/1543646911444291637/1581526389050576937";
 
   function brl(c){var n=Math.abs(Number(c)||0)/100;return "R$ "+n.toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g,".");}
@@ -435,6 +435,8 @@
   }
 
   function place(){
+    // Aberta pelo botão de carteira do launcher: no meio da tela (dono, 2 Jan 2027).
+    if(box&&centro){box.style.top=Math.max(12,Math.round((window.innerHeight-box.offsetHeight)/2))+"px";box.style.right=Math.max(12,Math.round((window.innerWidth-box.offsetWidth)/2))+"px";return;}
     if(!box||!anchor)return;
     if(window.matchMedia("(max-width:760px)").matches){box.style.removeProperty("top");box.style.removeProperty("right");return;}
     var r=anchor.getBoundingClientRect();
@@ -444,11 +446,11 @@
   }
   /** Aberta por um botão no meio da página: sobe o que precisar para a janela inteira caber na tela. */
   function cabe(){
-    if(!box||box.hidden||window.matchMedia("(max-width:760px)").matches)return;
+    if(!box||box.hidden||centro||window.matchMedia("(max-width:760px)").matches)return;
     box.style.top=Math.max(12,Math.min(topo,window.innerHeight-box.offsetHeight-12))+"px";
   }
   function open(from){
-    if(!procura().length)return;
+    if(!procura().length&&!centro)return;
     anchor=from&&from.offsetParent?from:pills.filter(function(p){return p.offsetParent;})[0]||pills[0];
     if(!box){
       box=el("div","bh-wallet");box.id="bh-wallet";box.setAttribute("role","dialog");box.setAttribute("aria-label","Carteira");
@@ -471,7 +473,8 @@
   }
   document.addEventListener("click",function(e){var p=e.target.closest?e.target.closest("[data-wallet-open]"):null;if(!p)return;e.preventDefault();
     if(e.target.closest("[data-wallet-olho]")){mostra(!state.show,true);return;}   // o olho do topo só mostra ou esconde
-    if(box&&!box.hidden)close();else open(p);});
+    if(box&&!box.hidden)close();else{centro=false;open(p);}});
+  window.bhCarteira=function(){if(box&&!box.hidden){close();return true;}centro=true;open(null);return true;};
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!janela)close();});
   function dentro(t){return !!box&&(box.contains(t)||pills.some(function(p){return p.contains(t);}));}
   // Selecionar o texto do campo e soltar o mouse fora também virava um "clique fora": vale onde o toque começou.

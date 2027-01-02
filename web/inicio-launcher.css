@@ -1,0 +1,62 @@
+/* Início do launcher (dono, 2 Jan 2027): o que o jogador faz agora. Esquerda: continuar + novidades; direita: destaque do
+   jogo escolhido e a fileira; embaixo: guilda, Partidas Valendo e campeonatos. Roxo e preto; o JOGAR leva a cor do jogo. */
+@font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
+body:has(.bh-lh) .bh-header .bh-nav,body:has(.bh-lh) .bh-header .bh-menu{display:none}
+.bh-lh{--c:#a78bfa;--t:#12082b;--v:rgba(255,255,255,.045);--b:rgba(255,255,255,.085);--sub:#9a97ad;
+  display:grid;grid-template-columns:minmax(360px,.78fr) minmax(0,1.45fr);grid-template-rows:1fr auto;gap:22px 32px;
+  min-height:calc(100svh - 61px);padding:26px clamp(20px,2.4vw,40px) 22px;box-sizing:border-box;color:#ecebf3}
+.bh-lh[data-jogo]{}
+.bh .bh-lh-t{font-family:inherit;font-size:.8rem;font-weight:700;line-height:1;letter-spacing:.2em;text-transform:uppercase;color:var(--sub);margin:0 0 12px}
+.bh-lh-card{background:var(--v);border:1px solid var(--b);border-radius:16px;color:inherit;text-decoration:none}
+a.bh-lh-card{transition:border-color .2s,background .2s}a.bh-lh-card:hover{border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.08)}
+/* continuar */
+.bh-lh-cont{padding:22px 24px;border-color:rgba(124,77,255,.45);background:linear-gradient(135deg,rgba(124,77,255,.24),rgba(255,255,255,.03) 62%)}
+.bh-lh-tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.1em;color:#fff;background:#7c4dff;padding:5px 10px;border-radius:7px}
+.bh .bh-lh-cont h3{font-family:inherit;font-size:clamp(1.35rem,1.7vw,1.85rem);font-weight:800;margin:12px 0 6px;line-height:1.15}.bh-lh-cont h3 small{font-size:.7em;color:var(--sub);font-weight:700}
+.bh-lh-cont p{color:var(--sub);font-size:.95rem;margin:0;line-height:1.45}.bh-lh-cont p b{color:#fff}
+.bh-lh-linha{display:flex;flex-wrap:wrap;gap:10px 26px;margin:16px 0 18px}.bh-lh-linha dt{font-size:.78rem;color:var(--sub)}.bh-lh-linha dd{margin:2px 0 0;font-size:1.15rem;font-weight:800}
+.bh-lh-cont .bh-lh-bt{margin-top:16px}.bh-lh-linha+.bh-lh-bt{margin-top:0}
+.bh a.bh-lh-bt{display:inline-flex;align-items:center;height:48px;padding:0 24px;border-radius:12px;font-weight:800;letter-spacing:.06em;background:#fff;color:#0b0a12;text-decoration:none;margin-right:8px}
+.bh a.bh-lh-bt:hover{background:#e9e3ff;color:#0b0a12}.bh a.bh-lh-bt.is-sec{background:transparent;color:#fff;border:1px solid var(--b)}.bh a.bh-lh-bt.is-sec:hover{border-color:#a78bfa;background:transparent;color:#fff}
+/* novidades */
+.bh-lh-novs{margin-top:22px}
+.bh-lh-nov{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:9px}
+.bh-lh-th{flex:none;width:74px;height:54px;border-radius:10px;overflow:hidden;background:#120d22}.bh-lh-th img{width:100%;height:100%;object-fit:cover;display:block}
+.bh-lh-th.is-logo img{object-fit:contain;padding:4px;box-sizing:border-box}
+.bh-lh-nt{min-width:0}.bh-lh-nt b{display:block;font-size:.95rem}.bh-lh-nt small{display:block;color:var(--sub);font-size:.82rem;margin-top:3px;line-height:1.35}
+.bh-lh-nov em{margin-left:auto;font-style:normal;font-size:.78rem;color:var(--sub);white-space:nowrap;padding-left:8px}
+/* destaque */
+.bh-lh-dir{min-width:0;display:flex;flex-direction:column}
+.bh-lh-dest{position:relative;flex:1;min-height:340px;border-radius:20px;overflow:hidden;background:#110c1c;isolation:isolate}
+.bh-lh-dimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:opacity .25s}
+.bh-lh-dest:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(7,6,13,.9) 0%,rgba(7,6,13,.5) 42%,rgba(7,6,13,0) 72%),linear-gradient(0deg,rgba(7,6,13,.55),transparent 40%)}
+.bh-lh-on{position:absolute;right:20px;top:18px;background:rgba(0,0,0,.55);border:1px solid var(--b);border-radius:20px;padding:7px 13px;font-size:.8rem}
+.bh-lh-on:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ade80;margin-right:8px}
+.bh-lh-din{position:absolute;left:clamp(20px,2.4vw,38px);bottom:clamp(20px,3vh,34px);right:20px}
+.bh-lh-din small{display:block;font-size:.85rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
+.bh .bh-lh-din h1{font-family:inherit;letter-spacing:-.01em;font-size:clamp(2.6rem,4.6vw,4.6rem);font-weight:900;line-height:1;margin:6px 0 20px}
+.bh-lh-jogar,.bh-lh-camp{display:inline-flex;align-items:center;gap:12px;height:60px;padding:0 38px;border-radius:12px;transform:skewX(-8deg);text-decoration:none;
+  font:900 italic 1.9rem/1 "BH Barlow C",system-ui,sans-serif;letter-spacing:.02em}
+.bh a.bh-lh-jogar{background:var(--c);color:var(--t)}.bh-lh-jogar svg{width:24px;height:24px;fill:currentColor}.bh-lh-jogar:hover{filter:brightness(1.08)}
+.bh a.bh-lh-camp{margin-left:10px;padding:0 26px;font-size:1.3rem;color:#fff;background:rgba(0,0,0,.45);border:1px solid color-mix(in srgb,var(--c) 60%,transparent)}
+.bh-lh-camp:hover{background:rgba(0,0,0,.65)}
+/* fileira */
+.bh-lh-fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;margin-top:14px}
+.bh-lh-j{position:relative;height:clamp(84px,11vh,118px);border-radius:13px;overflow:hidden;border:2px solid transparent;color:#fff;text-decoration:none}
+.bh-lh-j img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block;transition:transform .25s}.bh-lh-j:hover img{transform:scale(1.05)}
+.bh-lh-j:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent 62%)}
+.bh-lh-j b{position:absolute;left:12px;bottom:9px;z-index:1;font-size:.92rem}
+.bh-lh-j.is-on{border-color:var(--c)}
+/* cor de cada jogo (a mesma do início do site) */
+.bh-lh[data-jogo="el-rush"]{--c:#facc15;--t:#1a1300}.bh-lh[data-jogo="free-fire"]{--c:#a78bfa;--t:#12082b}.bh-lh[data-jogo="valorant"]{--c:#ff6b75;--t:#23040a}
+.bh-lh[data-jogo="gta-vi"]{--c:#ff9bd0;--t:#2a0418}.bh-lh[data-jogo="fortnite"]{--c:#7cc7ff;--t:#03182b}.bh-lh[data-jogo="fate-trigger"]{--c:#ff9f8a;--t:#2b0a03}.bh-lh[data-jogo="superhero"]{--c:#ffd23d;--t:#1f1600}
+/* faixa */
+.bh-lh-faixa{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.bh-lh-f{display:flex;align-items:center;gap:13px;padding:13px 18px}
+.bh-lh-f b{display:block;font-size:.95rem}.bh-lh-f small{display:block;color:var(--sub);font-size:.82rem;margin-top:2px}
+.bh-lh-f em{margin-left:auto;font-style:normal;font-size:.82rem;font-weight:700;color:#c4b5fd;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.bh-lh-f em svg,.bh-lh-bt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2}
+.bh-lh-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:1.05rem;overflow:hidden}
+.bh-lh-ic img{width:100%;height:100%;object-fit:cover}
+.bh-lh-ic.is-g{background:rgba(124,77,255,.2);color:#c4b5fd}.bh-lh-ic.is-v{background:rgba(124,77,255,.2);color:#c4b5fd}.bh-lh-ic.is-r{background:rgba(124,77,255,.2);color:#c4b5fd}
+@media (max-width:1100px){.bh-lh{grid-template-columns:1fr}.bh-lh-faixa{grid-template-columns:1fr}.bh-lh-dest{min-height:300px}.bh-lh-dir{order:-1}}

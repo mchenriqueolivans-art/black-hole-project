@@ -166,6 +166,10 @@ const PUBLIC_FILES=Object.freeze({
   "inicio.css":CSS,
   "ui/adianta.js":JS, // próximas abas antes do toque (30 Dez 2026)
   "ui/inicio.js":JS, // carrossel de jogos da tela de início (30 Dez 2026)
+  "inicio-launcher.css":CSS,
+  "guildas-lista.css":CSS,
+  "ui/guildas-lista.js":JS, // busca da tela de guildas (2 Jan 2027)
+  "ui/inicio-launcher.js":JS, // início dentro do launcher (2 Jan 2027)
   "home-luas.css":CSS,
   "home-nova.css":CSS, // página "Conhecer o site" do computador (31 Dez 2026)
   "guild-times.css":CSS,

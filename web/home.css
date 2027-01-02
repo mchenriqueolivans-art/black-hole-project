@@ -358,6 +358,13 @@
    vivo (o navegador refaria a cada quadro da rolagem). Mesma condição de ui/home-scroll.js (.is-leve). */
 .bh-home-void,.bh-home-frases,.bh-home-fim,.bh-home-find svg,.bh-home-cue b,.bh-home-cue i{display:none}
 .bh-home-cue em,.bh-home-inside i{font-style:normal}
+/* Launcher parado no topo: vídeo da cena no lugar da animação ao vivo (ui/home-scroll.js, .is-lhv / .is-calmo) */
+.bh-home.is-lhv .bh-home-void{display:block;position:absolute;left:0;top:0;width:627px;height:317px;transform-origin:0 0;will-change:transform;opacity:0;transition:opacity .25s ease}
+.bh-home.is-lhv .bh-home-void img{display:none}
+.bh-home.is-lhv .bh-home-void video{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bh-home.is-lhv .bh-home-hole canvas,.bh-home.is-lhv .bh-home-dust{transition:opacity .25s ease}
+.bh-home.is-calmo .bh-home-void{opacity:1}
+.bh-home.is-calmo .bh-home-hole canvas,.bh-home.is-calmo .bh-home-dust{opacity:0}
 .bh-home h1 span{white-space:nowrap}
 @media (max-width:899px),(hover:none) and (pointer:coarse){
   .bh-home-scene{height:100lvh;contain:strict}

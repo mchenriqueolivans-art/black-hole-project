@@ -278,4 +278,4 @@ function homeEstatica(viewer=require("../../src/request-context").current()?.ses
   return c.page({title:"BLACK HOLE ESPORTS",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["inicio.css"],scripts:["ui/inicio.js"],motion:false,reveal:false,rodape:false});
 }
-module.exports={home,homeEstatica,hermesBanner};
+module.exports={home,homeEstatica,hermesBanner,jogosDoInicio};

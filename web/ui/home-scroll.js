@@ -242,8 +242,30 @@
   function st(el,k,v){var c=el.__bhSt||(el.__bhSt={});if(c[k]!==v){c[k]=v;el.style[k]=v;}}
   var ligado=false;
   function acorda(){if(leve&&!ligado){ligado=true;last=0;requestAnimationFrame(frame);}}
+  // Launcher parado (dono, 2 Jan 2027): poeira e palco a 24 quadros/s; rolando, tudo volta inteiro.
+  var LH=/\bBlackHoleLauncher\/\d/.test(navigator.userAgent),rolou=0;
+  if(LH)["scroll","wheel","touchmove","keydown"].forEach(function(ev){window.addEventListener(ev,function(){rolou=performance.now();},{passive:true});});
+  // Launcher parado no topo (dono, 2 Jan 2027: "trocar por vídeo"): o buraco negro vira o vídeo gravado da cena e a
+  // animação ao vivo e a poeira param de desenhar; rolou, a animação de verdade volta na hora.
+  var lhv=null,calmo=false;
+  function lhVideo(){
+    if(!LH||leve||!palco||lhv)return;
+    var v=document.createElement("video");
+    v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute("muted","");v.setAttribute("aria-hidden","true");
+    v.tabIndex=-1;v.disablePictureInPicture=true;v.preload="auto";
+    v.addEventListener("playing",function(){v.classList.add("is-on");},{once:true});
+    v.src=palco.getAttribute("data-video");palco.appendChild(v);lhv=v;
+    var toca=function(){var q=v.play();if(q&&q.catch)q.catch(function(){});};
+    toca();
+    document.addEventListener("visibilitychange",function(){if(document.hidden)v.pause();else toca();});
+    root.classList.add("is-lhv");
+  }
   function frame(now){
     if(!leve)requestAnimationFrame(frame);
+    var quieto=LH&&now-rolou>1500;
+    var cv=quieto&&lhv&&lhv.classList.contains("is-on")&&window.scrollY<vh*.15&&!document.body.classList.contains("is-diving");
+    if(cv!==calmo){calmo=cv;root.classList.toggle("is-calmo",cv);if(hole)hole.voidCalmo=cv;if(cv){last=0;}}
+    if(quieto&&last&&now-last<(calmo?250:1000/24-2))return;
     var dt=Math.min(.1,last?(now-last)/1000:0);last=now;
     var y=window.scrollY;
     vel=lerp(vel,y-lastY,.25);lastY=y;
@@ -258,11 +280,11 @@
       stage.t=lerp(stage.t,goal.t,k);stage.d=lerp(stage.d,goal.d,k);
       hole.voidStage={x:stage.x,y:stage.y,r:stage.r,energy:stage.e,tilt:stage.t};
       st(hole,"opacity",stage.d.toFixed(3));
-      if(leve){
+      if(leve||lhv){
         var kv=stage.r*Math.min(window.innerWidth,vh)/VID.r;
         st(palco,"transform","translate3d("+(stage.x*window.innerWidth-VID.w*VID.cx*kv).toFixed(1)+"px,"+(stage.y*vh-VID.h*VID.cy*kv).toFixed(1)+"px,0) scale("+kv.toFixed(4)+")");
       }
-      if(dctx)dustDraw(dt);
+      if(dctx&&!calmo)dustDraw(dt);
       // "Continue explorando": fica no centro do buraco negro e só aparece no fim da página.
       if(holeCta){
         var rest=geo.docH-(y+vh);
@@ -462,6 +484,7 @@
 
   root.classList.add("is-live");
   build();
+  if(LH&&!leve){if(document.readyState==="complete")lhVideo();else window.addEventListener("load",lhVideo);}
   if(leve){
     window.addEventListener("scroll",acorda,{passive:true});
     if(document.readyState==="complete")video();else window.addEventListener("load",video);

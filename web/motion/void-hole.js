@@ -64,6 +64,12 @@ function place(container,rect,tight=false){
 /*  Versão principal: WebGL com lente gravitacional                         */
 /* ======================================================================= */
 
+/* Dentro do launcher BLACK HOLE (dono, 2 Jan 2027): parado, o buraco negro só gira como um vídeo; a animação
+   completa volta enquanto a pessoa rola a página. */
+const LH=/\bBlackHoleLauncher\/\d/.test(navigator.userAgent);
+let rolou=0;
+if(LH)for(const ev of ["scroll","wheel","touchmove","keydown"])window.addEventListener(ev,()=>{rolou=performance.now();},{passive:true});
+
 const PRECISION=`#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -486,6 +492,9 @@ function mountGL(container){
   function loop(now){
     raf=0;
     if(!running)return;
+    // Launcher parado: gira como um vídeo (24 quadros/s); rolando, volta a animação inteira.
+    if(LH&&!dive&&container.voidCalmo&&warmed){last=0;raf=requestAnimationFrame(loop);return;}   // o vídeo está no lugar
+    if(LH&&!dive&&now-rolou>1500&&last&&now-last<1000/24-2){raf=requestAnimationFrame(loop);return;}
     if(introHolding()&&!dive&&warmed){wasHolding=true;last=now;raf=requestAnimationFrame(loop);return;}
     if(wasHolding){wasHolding=false;frames=0;acc=0;last=now;}
     const raw=last?(now-last)/1000:0,dt=Math.min(.1,raw);
@@ -493,7 +502,7 @@ function mountGL(container){
     if(!introHolding())fade=Math.min(1,fade+dt/1.6);
     draw(dt);
     if(!warmed){warmed=true;last=0;}
-    else if(!dive)measure(raw);
+    else if(!dive&&!(LH&&now-rolou>1500))measure(raw);
     if(running)raf=requestAnimationFrame(loop);
   }
   function start(){
@@ -546,7 +555,8 @@ function mountGL(container){
   }
 
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();fallback();});
-  window.addEventListener("pointermove",e=>{
+  // No launcher o buraco negro não segue o mouse (economia, dono 2 Jan 2027).
+  if(!LH)window.addEventListener("pointermove",e=>{
     pointer.tx=(e.clientX/window.innerWidth-.5)*2;
     pointer.ty=(e.clientY/window.innerHeight-.5)*2;
   },{passive:true});

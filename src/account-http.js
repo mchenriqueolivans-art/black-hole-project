@@ -548,6 +548,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       // Aba GUILDA do launcher (15 Dez 2026): só a guilda e o chat dela, sem o topo do site.
+      // Quem já tem guilda cai direto nela (dono, 2 Jan 2027: "sempre aparecer a guilda que ele já tá"); ?novo=1 mostra criar/convite.
+      if(path==="/launcher/guilda"&&!u.searchParams.get("g")&&!u.searchParams.get("novo")){const gs=require("./community").guildsFor(session.userId)||[];if(gs.length){const jg=String(u.searchParams.get("jogo")||"");const g=(jg&&gs.find(x=>x.game_id===jg))||gs[0];res.writeHead(302,{Location:"/guilda/"+g.id,"Cache-Control":"no-store"});res.end();return true;}}
       if(path==="/launcher/guilda") {send(res,200,require("../web/components/launcher-guilda").launcherGuildPage(session,u.searchParams.get("g")));return true;}
       if(path==="/afiliados") {
         const q=u.searchParams;
