@@ -717,6 +717,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           const acao=form.get("acao");
           const aberta=acao==="gratis"?caixas.abrirGratis(session.userId)
             :acao==="comprar"?caixas.comprar(session.userId,form.get("raridade"),{pedido:form.get("pedido"),visto:form.get("visto")})
+            :acao==="livre"?caixas.abrirLivre(session.userId,form.get("raridade"),{pedido:form.get("pedido")})
             :caixas.abrir(session.userId,form.get("box"));
           if(json)send(res,200,JSON.stringify(require("../web/components/boxes-page").resposta(aberta,session.userId)),"application/json; charset=utf-8");
           else redirect(res,BOXES+"?aberta="+aberta.id);

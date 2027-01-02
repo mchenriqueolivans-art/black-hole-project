@@ -206,6 +206,8 @@
   root.addEventListener("submit",function(e){
     var f=e.target;if(f.matches("[data-box-pagar]")){e.preventDefault();confirma(f);return;}
     if(f.matches("[data-box-gratis]")){e.preventDefault();pede("comum",{acao:"gratis"},function(){});return;}
+    if(f.matches("[data-box-livre]")){e.preventDefault();var b=new Uint8Array(12);crypto.getRandomValues(b);   // equipe: cada clique é uma Box nova
+      pede(f.querySelector("[name=raridade]").value,{acao:"livre",raridade:f.querySelector("[name=raridade]").value,pedido:[].map.call(b,function(x){return ("0"+x.toString(16)).slice(-2);}).join("")},function(){});return;}
     if(f.matches("[data-box-abrir]")){e.preventDefault();abrir(f.closest("[data-ad-hero]").getAttribute("data-ad-hero"));}
   });
   [].forEach.call(root.querySelectorAll("[data-box-abrir]"),function(f){fila[f.closest("[data-ad-hero]").getAttribute("data-ad-hero")]=f.getAttribute("data-ids").split(",");});
@@ -214,4 +216,18 @@
   fechar.addEventListener("click",function(){modal.close();});
   modal.addEventListener("cancel",function(e){if(!pular.hidden){e.preventDefault();ganhou();}});
   modal.addEventListener("close",function(){limpa();abrindo=false;vida();if(mudou)location.href=location.pathname;});   // atualiza as listas com o prêmio novo
+})();
+
+/* Setas das fileiras de prêmios: aparecem só quando há mais para o lado. */
+(function(){
+  function acerta(l){var r=l.parentNode,max=l.scrollWidth-l.clientWidth-2;
+    r.querySelector("[data-box-seta='-1']").hidden=l.scrollLeft<=2;r.querySelector("[data-box-seta='1']").hidden=l.scrollLeft>=max;}
+  function todas(){[].forEach.call(document.querySelectorAll("[data-box-rolo]"),acerta);}
+  document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-box-seta]");if(!b)return;
+    var l=b.parentNode.querySelector("[data-box-rolo]");l.scrollBy({left:Number(b.getAttribute("data-box-seta"))*l.clientWidth*.8,behavior:"smooth"});});
+  document.addEventListener("scroll",function(e){if(e.target.matches&&e.target.matches("[data-box-rolo]"))acerta(e.target);},true);
+  window.addEventListener("resize",todas);
+  document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-ad-pick]"))setTimeout(todas,60);});   // troca de Box: a fileira nova aparece
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",todas);else todas();
+  window.addEventListener("load",todas);
 })();

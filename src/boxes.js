@@ -91,6 +91,8 @@ const mesDe=now=>new Date(now).toLocaleDateString("sv-SE",{timeZone:"America/Sao
 /* ---------------- ganhar ---------------- */
 const diaDe=now=>new Date(now).toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});
 const temElite=(id,now)=>require("./missions").elite(id,now);
+/** Contas que abrem qualquer Box de graça, quando quiserem (dono, 2 Jan 2027: ele e o L4). Env BOX_LIVRE_IDS="id,id". */
+const livre=id=>String(process.env.BOX_LIVRE_IDS||"").split(/[\s,;]+/).includes(String(id||""))&&ID.test(String(id||""));
 /** motivo é único por conta: conferir de novo nunca cria outra Box. */
 const criar=(discordId,raridade,motivo,now)=>Number(store.run("INSERT OR IGNORE INTO boxes(discord_id,raridade,motivo,ganha_em) VALUES(?,?,?,?)",String(discordId),raridade,motivo,now).changes);
 /** Entrega as Box dos níveis do passe que a conta já alcançou. Pode rodar quantas vezes quiser. */
@@ -267,7 +269,6 @@ function comprar(discordId,raridade,{pedido,visto},now=Date.now()){
   const out=store.tx(()=>{
     const antes=store.row("SELECT b.* FROM box_compras c JOIN boxes b ON b.id=c.box_id WHERE c.discord_id=? AND c.chave=?",id,chave);
     if(antes)return {...verBox(antes),repetida:true};
-    if(!temElite(id,now))fail("Abrir Box com o saldo é do Passe Elite. Assine o passe para liberar.",403);
     const p=escolher(id,r,now,true);
     if(!p)fail(`Você já tem tudo o que a Box ${r.nome} vende.`,409);
     if(chaveDe(p)!==String(visto||""))fail(`O prêmio desta Box mudou: agora é ${p.t} ${p.n}. Confira e confirme de novo.`,409);
@@ -280,6 +281,20 @@ function comprar(discordId,raridade,{pedido,visto},now=Date.now()){
     return aberta;
   });
   return out;
+}
+/** Equipe (livre): abre qualquer raridade sem pagar e sem limite. pedido = código do clique: repetido devolve a mesma Box. */
+function abrirLivre(discordId,raridade,{pedido}={},now=Date.now()){
+  const id=String(discordId||""),r=POR_ID.get(String(raridade)),chave=String(pedido||"");
+  if(!livre(id))fail("Só a equipe abre Box sem pagar.",403);
+  if(!r)fail("Box não encontrada.",404);
+  if(!/^[A-Za-z0-9_-]{8,64}$/.test(chave))fail("Recarregue a página e tente de novo.");
+  return store.tx(()=>{
+    const motivo="staff:"+chave;
+    criar(id,r.id,motivo,now);
+    const box=store.row("SELECT id FROM boxes WHERE discord_id=? AND motivo=?",id,motivo);
+    store.audit("box.livre",Number(box.id),id,JSON.stringify({raridade:r.id}));
+    return abrir(id,box.id,now);
+  });
 }
 /**
  * Depósito estornado: as Box pagas depois dele voltam, da mais nova para a mais velha, até chega() dizer que o saldo
@@ -367,7 +382,7 @@ function desfazerEntrega(adminId,entregaId){
 /* ---------------- telas ---------------- */
 /** Quantas Box a conta pode abrir agora sem pagar: as guardadas e a grátis do dia (número do menu; só lê). */
 const paraAbrir=(id,now=Date.now())=>Number(store.row("SELECT COUNT(*) v FROM boxes WHERE discord_id=? AND aberta_em IS NULL",String(id)).v)+gratis(id,now).pode;
-const MOTIVO=m=>m.startsWith("partida:")?"Partida":m.startsWith("passe:")?`Passe, nível ${m.split(":")[3]}`:m.startsWith("gratis:")?"Grátis do dia":m.startsWith("temporada:")?"Temporada":m.startsWith("compra:")?"Saldo":"Missões";
+const MOTIVO=m=>m.startsWith("partida:")?"Partida":m.startsWith("passe:")?`Passe, nível ${m.split(":")[3]}`:m.startsWith("gratis:")?"Grátis do dia":m.startsWith("temporada:")?"Temporada":m.startsWith("compra:")?"Saldo":m.startsWith("staff:")?"Equipe":"Missões";
 function verBox(b){
   const p=b.premio?JSON.parse(b.premio):null;
   return {id:Number(b.id),raridade:b.raridade,nome:POR_ID.get(b.raridade).nome,ganhaEm:Number(b.ganha_em),abertaEm:b.aberta_em?Number(b.aberta_em):null,motivo:MOTIVO(String(b.motivo)),premio:p};
@@ -378,7 +393,7 @@ function painel(discordId,now=Date.now()){
   conferir(id,now);
   const elite=temElite(id,now);
   return {
-    elite,gratis:gratis(id,now),saldo:require("./referrals").balance(id).available,
+    elite,livre:livre(id),gratis:gratis(id,now),saldo:require("./referrals").balance(id).available,
     loja:RARIDADES.filter(r=>r.preco).map(r=>proximo(id,r.id,now)),
     fechadas:store.all("SELECT * FROM boxes WHERE discord_id=? AND aberta_em IS NULL ORDER BY ganha_em,id LIMIT 60",id).map(verBox),
     abertas:store.all("SELECT * FROM boxes WHERE discord_id=? AND aberta_em IS NOT NULL AND estornada_em IS NULL ORDER BY aberta_em DESC,id DESC LIMIT 12",id).map(verBox),
@@ -389,4 +404,4 @@ function painel(discordId,now=Date.now()){
 }
 
 module.exports={paraAbrir,RARIDADES,PRECO,CHANCE,PARTIDAS_DIA,LIBERA_DIAS,TETO_HIDRA_CONTA,TETO_HIDRA_GRANDE,TETO_HIDRA_ANO,estornarDoElite,conferir,entregar,abrir,gratis,abrirGratis,sortear,daPartida,daPartidaDe,
-  proximo,comprar,chaveDe,estornarCompras,caixa,porJogador,compras,gastoDe,entregas,registrarEntrega,desfazerEntrega,painel};
+  proximo,comprar,abrirLivre,livre,chaveDe,estornarCompras,caixa,porJogador,compras,gastoDe,entregas,registrarEntrega,desfazerEntrega,painel};

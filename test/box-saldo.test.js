@@ -45,15 +45,14 @@ test("Box com o saldo: cobra uma vez, entrega o prêmio mostrado e o mesmo cliqu
   assert.equal(bal(id),1500);assert.equal(store.row("SELECT COUNT(*) v FROM box_compras WHERE discord_id=?",id).v,1);
 });
 
-test("prêmio que mudou, saldo curto, sem passe, raridade que não vende: nada é cobrado e nada abre",()=>{
+test("prêmio que mudou, saldo curto, raridade que não vende: nada é cobrado e nada abre",()=>{
   const id=user(300,true),visto=boxes.proximo(id,"comum").chave;
   assert.throws(()=>compra(id,"rara"),/Saldo insuficiente/);
   assert.throws(()=>compra(id,"comum",{visto:"look:fundo:ouro"}),/mudou/);
   assert.throws(()=>compra(id,"comum",{pedido:"x"}),/Recarregue/);
   assert.throws(()=>compra(id,"singularidade",{visto:"x"}),/não é vendida/);assert.throws(()=>compra(id,"lendaria"),/Saldo insuficiente/);assert.throws(()=>boxes.comprar(id,"__proto__",{pedido:"12345678",visto:""}),/não é vendida/);
-  const sem=user(1000);assert.throws(()=>compra(sem,"comum"),/Passe Elite/);
-  assert.equal(bal(id),300);assert.equal(bal(sem),1000);
-  assert.equal(store.row("SELECT COUNT(*) v FROM boxes WHERE discord_id IN (?,?) AND motivo LIKE 'compra:%'",id,sem).v,0);
+  assert.equal(bal(id),300);
+  assert.equal(store.row("SELECT COUNT(*) v FROM boxes WHERE discord_id=? AND motivo LIKE 'compra:%'",id).v,0);
   assert.equal(visto,boxes.proximo(id,"comum").chave);
 });
 
@@ -183,4 +182,19 @@ test("dinheiro das Box: separado, só libera depois do prazo e a entrega não pa
   boxes.desfazerEntrega("1",e);assert.throws(()=>boxes.desfazerEntrega("1",e),/já foi desfeita/);assert.equal(boxes.caixa().entregue,c0.entregue);
   assert.deepEqual(boxes.gastoDe(id),{n:2,cents:700});assert.equal(boxes.porJogador().find(x=>x.discord_id===id).total,700);
   assert.equal(referrals.siteSpent?Number(referrals.siteSpent(id))<=missions.ELITE_PRECO:true,true,"Box não conta como compra para bônus de convite");
+});
+
+test("sem o Passe Elite também compra com o saldo (dono, 2 Jan 2027)",()=>{
+  const sem=user(1000);compra(sem,"comum");assert.equal(bal(sem),800);
+});
+
+test("equipe (BOX_LIVRE_IDS) abre qualquer Box de graça; quem não é da equipe não",()=>{
+  const eq=user(0),outro=user(0);process.env.BOX_LIVRE_IDS=`${eq}, 123`;
+  for(const r of boxes.RARIDADES){const b=boxes.abrirLivre(eq,r.id,{pedido:"livre-"+r.id+"-1"});assert.equal(b.raridade,r.id);}
+  const a=boxes.abrirLivre(eq,"rara",{pedido:"mesmo-clique"}),b=boxes.abrirLivre(eq,"rara",{pedido:"mesmo-clique"});
+  assert.equal(a.id,b.id,"o mesmo clique não abre duas");
+  assert.equal(bal(eq),0,"não cobra nada");
+  assert.throws(()=>boxes.abrirLivre(outro,"rara",{pedido:"tentativa-1"}),/equipe/);
+  assert.equal(store.row("SELECT COUNT(*) v FROM box_compras WHERE discord_id=?",eq).v,0,"não entra como compra (dinheiro)");
+  delete process.env.BOX_LIVRE_IDS;
 });

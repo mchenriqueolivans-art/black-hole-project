@@ -179,3 +179,16 @@
 @keyframes bh-cx-clarao-leve{0%{opacity:.55}100%{opacity:0}}
 /* Tela baixa (launcher pequeno, notebook): a caixa desce e encolhe para não encostar no título */
 @media (max-height:700px) and (min-width:700px){.bh-box-cs .bh-cs-head p{display:none}.bh-box-filme{top:56%;width:108%}.bh-box-cs .bh-cs-win-tile{width:14rem}.bh-box-cs .is-kit .bh-cs-win-tile{width:11rem}}
+/* Prêmios numa fileira, com setas (dono, 2 Jan 2027: "no máximo 2 linhas... uma seta pra ver os prêmios passando pro lado") */
+.bh-box-rolo{position:relative;min-width:0}
+.bh-box-rolo>.bh-box-lista{--vis:5;--gap:.6rem;display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:calc((100% - (var(--vis) - 1) * var(--gap)) / var(--vis));gap:var(--gap);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+.bh-box-rolo>.bh-box-lista::-webkit-scrollbar{display:none}
+.bh-box-rolo>.bh-box-lista>*{scroll-snap-align:start}
+.bh-box-rolo>.bh-box-lista.is-menor{--vis:7;--gap:.45rem}.bh-box-rolo>.bh-box-lista.is-muitos{--vis:10;--gap:.4rem}
+.bh-box-seta{position:absolute;z-index:2;top:calc(50% - 1.6rem);width:2.5rem;height:2.5rem;display:grid;place-items:center;padding:0 0 .2rem;border-radius:50%;border:1px solid rgba(233,225,255,.35);background:rgba(28,16,56,.88);color:#fff;font:700 1.7rem/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 28px -10px #000;right:-1.1rem;transition:background .15s,transform .15s}
+.bh-box-seta.is-volta{right:auto;left:-1.1rem}
+.bh-box-seta:hover{background:#8b4dff;transform:scale(1.06)}.bh-box-seta:focus-visible{outline:2px solid #c4a6ff;outline-offset:2px}
+.bh-box-seta[hidden]{display:none}
+.is-menor~.bh-box-seta,.bh-box-rolo:has(.is-menor) .bh-box-seta{width:2.1rem;height:2.1rem;font-size:1.4rem;top:calc(50% - 1.3rem)}
+.bh-box-baixo{grid-template-columns:minmax(0,1fr)}
+@media (max-width:560px){.bh-box-rolo>.bh-box-lista{--vis:3}.bh-box-rolo>.bh-box-lista.is-menor{--vis:4}.bh-box-rolo>.bh-box-lista.is-muitos{--vis:5}.bh-box-seta{right:-.4rem}.bh-box-seta.is-volta{left:-.4rem}}

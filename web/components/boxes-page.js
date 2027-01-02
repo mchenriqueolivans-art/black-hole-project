@@ -56,6 +56,8 @@ function arte(p){
   if(p.tipo==="xp")return `<span class="bh-it-xp"><b>+${p.valor}</b><small>XP</small></span>`;
   return `<span class="bh-it-hm"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><em>${h(p.tipo==="anticheat"?`${p.valor} dias`:p.n)}</em></span>`;
 }
+/** Prêmios numa fileira só, com setas para passar para o lado (dono, 2 Jan 2027: "no máximo 2 linhas"). */
+const rolo=(cls,itens)=>`<div class="bh-box-rolo"><button type="button" class="bh-box-seta is-volta" data-box-seta="-1" aria-label="Ver os prêmios anteriores" hidden>&#8249;</button><div class="bh-box-lista${cls}" data-box-rolo>${itens}</div><button type="button" class="bh-box-seta" data-box-seta="1" aria-label="Ver mais prêmios" hidden>&#8250;</button></div>`;
 const tile=p=>`<div class="bh-it bh-it-r-${nivel(p)}" data-it="${h(chave(p))}"><div class="bh-it-art">${arte(p)}</div><b>${h(p.t)}</b><small>${h(p.n)}</small></div>`;
 /** Conjunto na lista de prêmios: a peça principal grande e tudo o que vem junto. */
 const conjunto=p=>`<article class="bh-kit bh-it-r-${nivel(p)}"><div class="bh-it-art">${arte(p)}</div>
@@ -81,6 +83,8 @@ function resposta(box,discordId){
 /** Botões da raridade: grátis do dia, guardadas e com o saldo. Só aparece o que a pessoa pode fazer agora. */
 function acoes(session,r,{p,fechadas}){
   const g=r.id==="comum"?p.gratis:null,loja=p.loja.find(x=>x.raridade===r.id),out=[],nota=[];
+  // Equipe (BOX_LIVRE_IDS): abre qualquer Box de graça, quando quiser.
+  if(p.livre)out.push(`<form method="post" action="${URL_BOX}" data-box-livre>${csrf(session)}<input type="hidden" name="acao" value="livre"><input type="hidden" name="raridade" value="${r.id}"><input type="hidden" name="pedido" value="${require("node:crypto").randomBytes(12).toString("hex")}"><button class="bh-box-go" type="submit">Abrir de graça (equipe)</button></form>`);
   if(g&&g.pode)out.push(`<form method="post" action="${URL_BOX}" data-box-gratis data-pode="${g.pode}">${csrf(session)}<input type="hidden" name="acao" value="gratis"><button class="bh-box-go" type="submit">Abrir grátis</button></form>`);
   if(g&&g.pode)nota.push(`${g.pode} grátis ainda hoje`);
   if(fechadas.length)out.push(`<form method="post" action="${URL_BOX}" data-box-abrir data-ids="${fechadas.map(b=>b.id).join(",")}">${csrf(session)}<input type="hidden" name="box" value="${fechadas[0].id}"><button class="${g&&g.pode?"bh-box-sec":"bh-box-go"}" type="submit">${g&&g.pode?"Abrir guardada":`Abrir Box ${h(r.nome)}`}</button></form>`);
@@ -88,7 +92,7 @@ function acoes(session,r,{p,fechadas}){
   const livre=out.length>0;
   if(livre)out.push(`<p class="bh-box-nota is-linha">${nota.join(" e ")}</p>`);
   let saldo="";
-  if(loja&&p.elite){
+  if(loja){
     if(!loja.premio)saldo=`<p class="bh-box-nota is-so">Você já tem tudo o que a Box ${h(r.nome)} vende.</p>`;
     else{
       const falta=loja.preco-p.saldo;
@@ -97,7 +101,7 @@ function acoes(session,r,{p,fechadas}){
         :`<form method="post" action="${URL_BOX}" data-box-pagar data-nome="${h(r.nome)}" data-preco="${h(reais(loja.preco))}" data-resto="${h(reais(p.saldo-loja.preco))}">${csrf(session)}<input type="hidden" name="acao" value="comprar"><input type="hidden" name="raridade" value="${r.id}">
           <input type="hidden" name="pedido" value="${require("node:crypto").randomBytes(12).toString("hex")}"><input type="hidden" name="visto" value="${h(loja.chave)}"><button class="bh-box-sec" type="submit">Abrir por ${h(reais(loja.preco))}</button></form>`}</div></div>`;
     }
-  }else if(loja)saldo=`<p class="bh-box-nota is-so">Com o <a href="${URL_PASSE}">Passe Elite</a> você também abre esta Box com o saldo, por ${h(reais(loja.preco))}.</p>`;
+  }
   if(!livre&&g)out.push(`<p class="bh-box-nota is-so">${g.total>1?"Você já abriu as 2 grátis de hoje":"Você já abriu a grátis de hoje"}. A próxima sai à meia-noite.</p>`);
   else if(!livre&&r.manual)out.push(`<p class="bh-box-nota is-so">${loja?"Nenhuma guardada agora. Quem fica no topo ganha um dos conjuntos no fim da temporada.":"A organização entrega no fim da temporada."}</p>`);
   else if(!livre)out.push(`<p class="bh-box-nota is-so">${p.elite?"Nenhuma guardada agora. Jogue na fila ou suba o passe para ganhar.":"Nenhuma guardada agora."}</p>`);
@@ -112,7 +116,7 @@ function heroi(session,r,{p,fechadas,ativa}){
     <div class="bh-box-info">
       <h2>Box ${h(r.nome)}</h2>
       <p class="bh-box-como">${h(r.como)}.</p>
-      ${kits?`<div class="bh-kits ${r.proprios.length===1?"is-so":"is-lado"}">${r.proprios.map(conjunto).join("")}</div>`:`<div class="bh-box-lista">${r.proprios.map(tile).join("")}</div>`}
+      ${kits?`<div class="bh-kits ${r.proprios.length===1?"is-so":"is-lado"}">${r.proprios.map(conjunto).join("")}</div>`:rolo("",r.proprios.map(tile).join(""))}
       ${herdados(r)}
       ${acoes(session,r,{p,fechadas})}
     </div>
@@ -122,7 +126,7 @@ function heroi(session,r,{p,fechadas,ativa}){
 function herdados(r){
   if(!r.herdados.length)return "";
   const nomes=r.de.map(id=>h(boxes.RARIDADES.find(x=>x.id===id).nome));
-  return `<h3 class="bh-box-mais">Também vem ${nomes.length>1?`das Boxes ${nomes.slice(0,-1).join(", ")} e ${nomes.at(-1)}`:`da Box ${nomes[0]}`}</h3><div class="bh-box-lista is-menor${r.herdados.length>7?" is-muitos":""}">${r.herdados.map(tile).join("")}</div>`;
+  return `<h3 class="bh-box-mais">Também vem ${nomes.length>1?`das Boxes ${nomes.slice(0,-1).join(", ")} e ${nomes.at(-1)}`:`da Box ${nomes[0]}`}</h3>${rolo(" is-menor"+(r.herdados.length>7?" is-muitos":""),r.herdados.map(tile).join(""))}`;
 }
 const cartao=(r,n,ativa)=>`<li><button type="button" class="bh-adt bh-bx--${r.id}" data-ad-pick="${r.id}" aria-pressed="${ativa}">${miniatura(r)}<b>${h(r.nome)}</b>${n?`<span class="bh-box-n" aria-label="${n} para abrir">${n}</span>`:""}</button></li>`;
 
@@ -134,7 +138,7 @@ function ganhar(p){
       <div><dt>Todo dia</dt><dd>1 Box Básica grátis. Com o Passe Elite são 2.</dd></div>
       <div><dt>A cada partida na fila ${tag}</dt><dd>Perdeu, ganha 1 Básica. Ganhou, sai 1 Box sorteada: ${boxes.CHANCE.slice().reverse().map(([id])=>`${ch[id]}% ${h(nome(id))}`).join(", ")}. Até ${boxes.PARTIDAS_DIA} por dia.</dd></div>
       <div><dt>Subindo o passe</dt><dd>As duas trilhas dão Box em vários níveis.</dd></div>
-      <div><dt>Com o saldo ${tag}</dt><dd>${boxes.RARIDADES.filter(r=>r.preco).map(r=>`${h(r.nome)} ${h(reais(r.preco))}`).join(", ")}. Você vê o prêmio antes de pagar.</dd></div></dl>
+      <div><dt>Com o saldo</dt><dd>${boxes.RARIDADES.filter(r=>r.preco).map(r=>`${h(r.nome)} ${h(reais(r.preco))}`).join(", ")}. Você vê o prêmio antes de pagar.</dd></div></dl>
     ${p.elite?"":`<a class="bh-box-ir" href="${URL_PASSE}">Ver o Passe Elite, ${h(reais(M.ELITE_PRECO))} por mês</a>`}</section>`;
 }
 function guardados(p){
@@ -142,13 +146,10 @@ function guardados(p){
   const cupons=p.cupons.map(k=>`<li class="bh-box-tk"><span class="bh-it-vale is-cupom"><small>Cupom da loja</small><b>${k.pct}%</b></span><code>${h(k.codigo)}</code><small>Até ${h(dia(k.expira_em))}</small></li>`);
   const sem=p.semTaxa?[`<li class="bh-box-tk"><span class="bh-it-vale is-sem"><small>Sem Taxa</small><b>${p.semTaxa}</b></span><small>Ligue na fila da Partida Valendo</small></li>`]:[];
   const tudo=[...sem,...vales,...cupons];
-  const abertas=p.abertas.map(b=>`<li class="bh-bx--${b.raridade}">${tile(b.premio)}<small class="bh-box-de">Box ${h(b.nome)}, ${h(dia(b.abertaEm))}</small></li>`);
+  if(!tudo.length)return "";
   return `<div class="bh-box-baixo">
     <section aria-labelledby="box-g"><h2 id="box-g">Para usar</h2>
-      ${tudo.length?`<ul class="bh-box-tks">${tudo.join("")}</ul>`:`<p class="bh-box-vazio">Os vales e cupons que saírem das Box ficam aqui.</p>`}
-      <p class="bh-box-regra">O vale-inscrição paga a parte inteira, sem troco. Não vira saldo nem passa para outra conta, e não vale em sala ou campeonato criado por jogador.</p></section>
-    <section aria-labelledby="box-a"><h2 id="box-a">Últimas abertas</h2>
-      ${abertas.length?`<ul class="bh-box-ult">${abertas.join("")}</ul>`:`<p class="bh-box-vazio">Você ainda não abriu nenhuma Box. A Básica de hoje é grátis.</p>`}</section>
+      <ul class="bh-box-tks">${tudo.join("")}</ul></section>
   </div>`;
 }
 
@@ -194,7 +195,6 @@ function boxesPage(session,{error="",aberta=0}={}){
     <div class="bh-wrap bh-box-wrap">
     <ul class="bh-adts" role="list" aria-label="Escolha a Box">${R.map(r=>cartao(r,conta(r),r.id===ativa)).join("")}</ul>${ganho}
     ${ganhar(p)}${guardados(p)}
-    <p class="bh-box-regra is-fim">Os prêmios saem na ordem da lista de cada Box e pulam o que você já tem ou o que esgotou no mês. Acabou a lista, vem XP do passe. Aberta com o saldo, a Box não dá vale-inscrição, teste do HIDRA Security nem XP.</p>
   </div>${palco(p)}${painelErro(error)}</div>`;
   return c.page({title:"Boxes",body,styles:["account.css","identity.css","player-hub.css","shop.css","box.css"],scripts:["ui/box.js"]});
 }
