@@ -295,6 +295,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/inicio-f-free-fire.webp":"image/webp","images/inicio-f-valorant.webp":"image/webp","images/inicio-f-fortnite.webp":"image/webp","images/inicio-f-fate-trigger.webp":"image/webp","images/inicio-f-superhero.webp":"image/webp","images/inicio-f-gta-vi.webp":"image/webp","images/inicio-f-el-rush.webp":"image/webp", // fundos do carrossel do início (30 Dez 2026)
 "images/inicio-campeonatos.webp":"image/webp",
   "images/podio-mediador.webp":"image/webp",
+  "images/jogo-el-rush-placa.webp":"image/webp","images/jogo-fortnite-placa.webp":"image/webp","images/jogo-gta-vi-placa.webp":"image/webp","images/jogo-superhero-placa.webp":"image/webp",
   "images/valendo-lobby-bg.webp":"image/webp",
   // Partida Valendo de cada jogo (2 Jan 2027): cartão da tela do jogo (da capa jogo-<id>) e, só no GTA VI, 5 personagens
   "images/pv-gta-vi-1.webp":"image/webp","images/pv-gta-vi-2.webp":"image/webp","images/pv-gta-vi-3.webp":"image/webp","images/pv-gta-vi-4.webp":"image/webp","images/pv-gta-vi-5.webp":"image/webp",

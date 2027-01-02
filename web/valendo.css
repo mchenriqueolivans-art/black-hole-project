@@ -224,13 +224,13 @@ button.bh-lob-play.is-wait{cursor:pointer}button.bh-lob-play.is-wait:hover small
 .bh-lob-quit button{background:none;border:0;color:#c4b5fd;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
 .bh .bh-lob-hint{align-self:center;margin:12px 0 0;max-width:720px;text-align:center;font-size:.8rem;color:#cfc6b8}
 /* aviso flutuante (dono, 30 Dez 2026): bloco com o desenho, título, detalhe e a linha do tempo que falta */
-.bh-lob-toast{--t:74,222,128;--dura:4.5s;position:fixed;z-index:60;top:16px;left:50%;transform:translateX(-50%);isolation:isolate;display:grid;grid-template-columns:66px minmax(0,1fr) 44px;align-items:center;gap:0 16px;width:max-content;min-width:min(380px,calc(100vw - 24px));max-width:min(580px,calc(100vw - 24px));min-height:68px;color:#fff;filter:drop-shadow(0 16px 26px rgba(0,0,0,.65));animation:bh-lob-toast .38s cubic-bezier(.2,1.2,.4,1) both}
-.bh-lob-toast.is-y{--t:250,204,21}
-.bh-lob-toast.is-err{--t:251,113,133;--dura:7s}
+.bh-lob-toast{--t:rgb(74,222,128);--dura:4.5s;position:fixed;z-index:60;top:16px;left:50%;transform:translateX(-50%);isolation:isolate;display:grid;grid-template-columns:66px minmax(0,1fr) 44px;align-items:center;gap:0 16px;width:max-content;min-width:min(380px,calc(100vw - 24px));max-width:min(580px,calc(100vw - 24px));min-height:68px;color:#fff;filter:drop-shadow(0 16px 26px rgba(0,0,0,.65));animation:bh-lob-toast .38s cubic-bezier(.2,1.2,.4,1) both}
+.bh-lob-toast.is-y{--t:var(--y)}
+.bh-lob-toast.is-err{--t:rgb(251,113,133);--dura:7s}
 .bh-lob-toast:before,.bh-lob-toast:after{content:"";position:absolute;inset:0;z-index:-1;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
-.bh-lob-toast:before{background:rgba(var(--t),.6)}
-.bh-lob-toast:after{inset:1px;background:linear-gradient(100deg,rgba(var(--t),.26),rgba(var(--t),0) 62%),#110e09}
-.bh-lob-toast-i{align-self:stretch;display:grid;place-items:center;background:rgb(var(--t));color:#110e09;clip-path:polygon(14px 0,100% 0,calc(100% - 12px) 100%,0 100%,0 14px)}
+.bh-lob-toast:before{background:color-mix(in srgb,var(--t) 60%,transparent)}
+.bh-lob-toast:after{inset:1px;background:linear-gradient(100deg,color-mix(in srgb,var(--t) 26%,transparent),color-mix(in srgb,var(--t) 0%,transparent) 62%),#110e09}
+.bh-lob-toast-i{align-self:stretch;display:grid;place-items:center;background:var(--t);color:#110e09;clip-path:polygon(14px 0,100% 0,calc(100% - 12px) 100%,0 100%,0 14px)}
 .bh-lob-toast-i svg{width:32px;height:32px;margin-right:5px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:bh-lob-toast-i .45s .12s cubic-bezier(.2,1.6,.4,1) both}
 .bh-lob-toast-i .cheio{fill:currentColor;stroke:none}
 .bh-lob-toast-i .gira{fill:currentColor;fill-opacity:.55;stroke-width:1.6;transform-origin:12px 12px;animation:bh-pv-gira 1.5s linear infinite}
@@ -241,7 +241,7 @@ button.bh-lob-play.is-wait{cursor:pointer}button.bh-lob-play.is-wait:hover small
 .bh-lob-toast button{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:#b7ad9b;cursor:pointer}
 .bh-lob-toast button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
 .bh-lob-toast button:hover{color:#fff}
-.bh-lob-toast>i{position:absolute;left:0;right:14px;bottom:0;height:3px;background:rgb(var(--t));transform-origin:0 0;animation:bh-lob-tempo var(--dura) linear both}
+.bh-lob-toast>i{position:absolute;left:0;right:14px;bottom:0;height:3px;background:var(--t);transform-origin:0 0;animation:bh-lob-tempo var(--dura) linear both}
 .bh-lob-toast.is-out{opacity:0;transform:translate(-50%,-14px);transition:opacity .3s,transform .3s}
 @keyframes bh-lob-toast{from{opacity:0;transform:translate(-50%,-26px)}to{opacity:1;transform:translateX(-50%)}}
 @keyframes bh-lob-toast-i{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
@@ -939,7 +939,7 @@ form.bh-lob-code-row button[aria-busy]{opacity:.7}
 /* equipe com bonequinhos e valor em destaque (dono, 1 Jan 2027) */
 .bh-cs .bh-lob-bon{width:auto;height:clamp(15px,2.2vh,20px);margin-bottom:3px;justify-self:center}
 .bh-cs .a-equipe .bh-cs-opt span{min-height:clamp(58px,8.6vh,84px)}
-.bh-cs .a-valor{padding:clamp(8px,1.3vh,13px) clamp(10px,1vw,14px) clamp(10px,1.5vh,14px);background:linear-gradient(135deg,#2b2308,#15120a);border:1px solid rgba(250,204,21,.55);border-left:5px solid var(--y)}
+.bh-cs .a-valor{padding:clamp(8px,1.3vh,13px) clamp(10px,1vw,14px) clamp(10px,1.5vh,14px);background:linear-gradient(135deg,color-mix(in srgb,var(--y) 18%,#0d0b10),#121016);border:1px solid color-mix(in srgb,var(--y) 55%,transparent);border-left:5px solid var(--y)}
 .bh-cs .a-valor legend{float:left;width:100%;margin-bottom:clamp(5px,.9vh,9px);color:#fff;font-weight:900;font-style:italic;font-size:clamp(1.1rem,2.5vh,1.45rem);line-height:1;letter-spacing:.02em}.bh-cs .a-valor .bh-cs-vals{clear:both}
 .bh-cs .a-valor .bh-cs-vals button,.bh-cs .a-valor .bh-cs-vals input{font-weight:900;font-size:clamp(1.15rem,2.5vh,1.45rem)}.bh-cs .a-valor .bh-cs-vals button{color:#fff}.bh-cs .a-valor .bh-cs-vals [aria-pressed=true]{color:#111}
 

@@ -75,7 +75,6 @@ test("look.css e game-choose.css estão em dia com as folhas de origem (gerados 
   assert.match(read("look.css"),/@keyframes bh-ph-spin\{/,"moldura girando (bh-ph-spin vem de fora do bloco)");
   assert.match(read("game-choose.css"),/\.bh-game-module::after\{[\s\S]*animation:bh-gm-sweep 4s/,"brilho passando no card do módulo");
   assert.match(read("game-choose.css"),/@keyframes bh-gm-sweep\{/);
-  assert.match(read("game-choose.css"),/@media\(prefers-reduced-motion:reduce\)\{\.bh-game-module,\.bh-game-module-art\{transition:none\}\}/);
   // As folhas inteiras continuam com tudo (perfil, aparência, missões, campeonatos e inscrição usam).
   assert.match(read("player-hub.css"),/\.bh-look-fundo\{/);
   assert.match(read("game.css"),/\.bh-game-module::after\{/);

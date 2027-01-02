@@ -127,7 +127,7 @@ test("vale não entra em campeonato de jogador, em sala criada nem com valor mai
   const caro=user(0);darVale(caro,200);
   assert.throws(()=>squads.pay(caro,sala(caro,cup()).id,{vale:true}),/não tem um vale/);
   const p=pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"5",senha:"abc"});
-  const antes=bal(b);pv.entrar(b,p.id,2);assert.equal(bal(b),antes-500,"na sala é sempre a carteira");
+  const antes=bal(b);darVale(b,500);pv.entrar(b,p.id,2);pv.darPronto(b,p.id,true,"500:=");assert.equal(bal(b),antes-500,"na sala é sempre a carteira");assert.equal(vales.livres(b).length,1);
   assert.equal(vales.livres(a).length,1);
 });
 

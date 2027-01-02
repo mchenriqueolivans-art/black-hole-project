@@ -25,7 +25,7 @@ test("banco do ar (até a 80) recebe só o Diário (81) e nenhuma linha antiga m
   // 84 a 86 (combinado, votação, revanche e chat do time): também vieram depois
   db.exec("DROP TABLE pv_times;DROP TABLE pv_votos;DROP TABLE pv_revanche;ALTER TABLE pv_partidas DROP COLUMN revanche_de;ALTER TABLE pv_fila DROP COLUMN combinado");
   for(const c of ["paga_cents","recebe_pct"])db.exec(`ALTER TABLE pv_fila_membros DROP COLUMN ${c}`);
-  for(const c of ["deve_cents","recebe_pct","prop_cents","prop_pct","prop_ok","expulso","chat_desde"])db.exec(`ALTER TABLE pv_jogadores DROP COLUMN ${c}`);
+  for(const c of ["deve_cents","recebe_pct","prop_cents","prop_pct","prop_ok","expulso","chat_desde","pronto_em"])db.exec(`ALTER TABLE pv_jogadores DROP COLUMN ${c}`);
   // Box e vale-inscrição: vieram depois
   db.exec("ALTER TABLE pv_jogadores DROP COLUMN vale_id;ALTER TABLE squad_payments DROP COLUMN vale_id;ALTER TABLE pv_fila_membros DROP COLUMN usar_vale");
   db.exec("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");

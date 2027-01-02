@@ -227,3 +227,43 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
   .bh-rk-row--guild{padding-block:0}.bh-rk-row--guild .bh-rk-who{padding-block:8px}
   .bh-rk-nota{display:block;margin:14px 4px 0;color:#b7adcf;font-size:.9rem;line-height:1.45;text-align:center}
 }
+/* ---------- as duas telas (dono, 1 Jan 2027) ---------- */
+.bh-rk-row--zero .bh-rk-num b{color:#8f86a8;font-weight:600}.bh-rk-row--zero .bh-rk-pos{opacity:.75}
+.bh-rk-premios-l li em{font-style:normal;font-size:1.7rem;font-weight:900;line-height:1}
+.bh-rk-premios-l li i{font-style:normal;font-size:.78rem;color:#c4b5fd}
+
+/* ---------- computador (dono, 1 Jan 2027, modelo 4 "Placa do jogo") ----------
+   Uma placa alta e inclinada ao lado da lista, parada enquanto a lista rola. */
+@media (min-width:761px){
+  .bh-rk{--bar:"BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif}
+  .bh-rk>.bh-wrap{display:grid;grid-template-columns:min(31vw,400px) minmax(0,1fr);align-items:start;column-gap:clamp(1.25rem,2.6vw,2.5rem)}
+  .bh-rk-hero{grid-row:1/span 3;position:sticky;top:5.25rem;display:flex;flex-direction:column;align-items:stretch;gap:.9rem;height:calc(100vh - 6.5rem);min-height:26rem;max-height:46rem}
+  .bh-rk-panel,.bh-rk-nota,.bh-rk-premios{grid-column:2;min-width:0}
+  .bh .bh-rk-intro h1{margin:0 0 .7rem;font:italic 900 clamp(2rem,3.1vw,3rem)/1 var(--bar);white-space:nowrap}
+  .bh-rk-intro h1 span{color:#c4b5fd}
+  .bh-rk-intro .bh-rk-switch{display:flex;margin:0}.bh-rk-switch a{flex:1;text-align:center}
+  .bh-rk-faixa{--gc:var(--rk-c,167,139,250);--k:clamp(26px,3vw,46px);position:relative;isolation:isolate;flex:1;min-height:0;display:flex;align-items:flex-end}
+  .bh-rk-faixa:before,.bh-rk-faixa:after,.bh-rk-faixa img{position:absolute;inset:0;z-index:-1;clip-path:polygon(var(--k) 0,100% 0,calc(100% - var(--k)) 100%,0 100%)}
+  .bh-rk-faixa:before{content:"";z-index:-2;background:rgb(var(--gc))}.bh-rk-faixa:focus-within:before{background:#fff}
+  .bh-rk-faixa img{inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:cover;object-position:50% 20%;background:#0a0612}
+  .bh-rk-faixa:after{content:"";inset:3px;background:linear-gradient(0deg,rgba(5,3,10,.94),rgba(5,3,10,.55) 24%,transparent 48%)}
+  .bh-rk-faixa>span{min-width:0;padding:0 calc(var(--k) + 14px) 24px 26px}
+  .bh-rk-faixa b{display:flex;align-items:center;gap:.28em;font:italic 900 clamp(1.7rem,2.7vw,2.6rem)/1 var(--bar);text-shadow:0 0 12px #05030a}
+  .bh-rk-faixa b:after{content:"";flex:none;width:.26em;height:.26em;margin-top:-.12em;border:solid currentColor;border-width:0 .085em .085em 0;transform:rotate(45deg)}
+  .bh-rk-faixa small{display:block;margin-top:5px;color:#e6dff5;font-size:.94rem;font-weight:600}
+  .bh-rk-faixa select{position:absolute;left:0;right:0;bottom:0;width:100%;height:34%;margin:0;opacity:0;font-size:16px;cursor:pointer}
+  .bh-rk-faixa select option{color:#fff;background:#120b22}
+  .bh .bh-rk-faixa a{position:absolute;z-index:2;top:46%;display:grid;place-items:center;width:48px;height:48px;margin-top:-24px;border-radius:50%;background:#fff;color:#0c0818;box-shadow:0 8px 22px rgba(0,0,0,.5);transition:transform .15s ease}
+  .bh-rk-faixa .is-volta{left:0}.bh-rk-faixa .is-vai{right:0}.bh-rk-faixa a:hover{transform:scale(1.07)}.bh-rk-faixa a:active{transform:scale(.94)}.bh .bh-rk-faixa a:focus-visible{outline:3px solid #a78bfa;outline-offset:2px;border-radius:50%}
+  .bh-rk-faixa svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .bh-rk[aria-busy="true"] .bh-rk-panel{opacity:.6}
+  .bh-rk-list.is-curta>li:nth-child(n+16){display:none}
+  .bh .bh-rk-mais{display:block;width:100%;margin:.5rem 0 0;padding:.9rem 1rem;border:1px solid rgba(167,139,250,.35);border-radius:1rem;background:rgba(124,58,237,.16);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .bh .bh-rk-mais:hover{background:rgba(124,58,237,.34)}.bh .bh-rk-mais:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+  .bh-rk-nota{display:block;margin:1rem .25rem 0;color:#b7adcf;font-size:.9rem;line-height:1.5}
+}
+@media (min-width:761px) and (max-width:1180px){
+  .bh-rk-row{grid-template-columns:2.6rem minmax(0,1fr) auto 4.6rem}
+  .bh-rk-num:not(.bh-rk-num--main){display:none}
+  .bh-rk-premios-l{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
