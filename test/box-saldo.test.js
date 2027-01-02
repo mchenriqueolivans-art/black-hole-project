@@ -198,3 +198,12 @@ test("equipe (BOX_LIVRE_IDS) abre qualquer Box de graça; quem não é da equipe
   assert.equal(store.row("SELECT COUNT(*) v FROM box_compras WHERE discord_id=?",eq).v,0,"não entra como compra (dinheiro)");
   delete process.env.BOX_LIVRE_IDS;
 });
+
+test("Lendária aberta pela equipe segue a lista toda: prêmios das outras Box antes do conjunto (dono, 2 Jan 2027)",()=>{
+  const eq=user(0);process.env.BOX_LIVRE_IDS=eq;
+  const tipos=[];for(let i=0;i<7;i++)tipos.push(boxes.abrirLivre(eq,"lendaria",{pedido:"lend-eq-"+i}).premio.tipo);
+  assert.notEqual(tipos[0],"kit","a primeira não é conjunto");
+  assert.ok(tipos.slice(0,6).every(t=>t!=="kit"),"6 prêmios de outras Box antes");
+  assert.equal(tipos[6],"kit","o conjunto vem na 7ª");
+  delete process.env.BOX_LIVRE_IDS;
+});

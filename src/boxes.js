@@ -189,10 +189,10 @@ function cabe(id,p,raridade,now,paga=false){
  * Próximo prêmio da lista que cabe. A posição anda uma casa por Box aberta da mesma raridade. Paga sem prêmio = null.
  * A Lendária que a organização entrega é prêmio de temporada: só dá os conjuntos.
  */
-function escolher(id,r,now,paga=false){
+function escolher(id,r,now,paga=false,cheia=false){
   require("./missions").nivelAtual(id);                       // grava antes o que a conta já conquistou no passe
   const ja=Number(store.row("SELECT COUNT(*) v FROM boxes WHERE discord_id=? AND raridade=? AND aberta_em IS NOT NULL",id,r.id).v);
-  const l=paga?r.premios.map(daCompra):r.manual?r.proprios:r.premios;
+  const l=paga?r.premios.map(daCompra):r.manual&&!cheia?r.proprios:r.premios;   // cheia: Lendária da equipe segue a lista toda, com os prêmios das outras Box
   return l.map((_,i)=>l[(ja+i)%l.length]).find(p=>cabe(id,p,r.id,now,paga))||(paga?null:xp(r.xp));
 }
 /** Nome curto e único do prêmio: a tela manda de volta o que mostrou, e a compra confere. */
@@ -236,7 +236,7 @@ function abrir(discordId,boxId,now=Date.now(),paga=false){
     const b=store.row("SELECT * FROM boxes WHERE id=? AND discord_id=?",Number(boxId)||0,id);
     if(!b)fail("Box não encontrada.",404);
     if(b.aberta_em)return {...verBox(b),repetida:true};
-    const r=POR_ID.get(b.raridade),p=escolher(id,r,now,paga);
+    const r=POR_ID.get(b.raridade),p=escolher(id,r,now,paga,String(b.motivo).startsWith("staff:"));
     if(!p)fail("Você já tem tudo o que essa Box vende.",409);
     const ok=store.run("UPDATE boxes SET aberta_em=?,aberta_mes=?,premio_tipo=?,premio_valor=?,premio=? WHERE id=? AND aberta_em IS NULL",now,mesDe(now),p.tipo,Number(p.valor)||0,JSON.stringify(p),b.id);
     if(Number(ok.changes)!==1)fail("Essa Box já foi aberta.",409);
