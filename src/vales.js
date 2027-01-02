@@ -23,7 +23,8 @@ const VALORES=Object.freeze([200,500,2000]);
 const FUNDO_PCT=60;
 
 function fail(message,status=400){const e=new Error(message);e.expose=true;e.status=status;throw e;}
-const LIVRE="usado_ref IS NULL AND expira_em>?";
+// Box estornada: o vale dela não vale mais, nem quando volta de uma partida cancelada (o gatilho da volta estica a validade).
+const LIVRE="usado_ref IS NULL AND expira_em>? AND NOT EXISTS(SELECT 1 FROM boxes b WHERE b.id=vales.box_id AND b.estornada_em IS NOT NULL)";
 
 /** Vales que a conta pode usar agora, do que vence primeiro para o último. */
 const livres=(discordId,now=Date.now())=>store.all(`SELECT id,valor_cents,expira_em FROM vales WHERE discord_id=? AND ${LIVRE} ORDER BY expira_em,id`,String(discordId),now);
@@ -54,7 +55,7 @@ function prender(vale,discordId,onde,ref,now=Date.now()){
  */
 function fundo(now=Date.now()){
   const vendido=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM passe_elite WHERE reverted_at IS NULL").v);
-  const preso=Number(store.row("SELECT COALESCE(SUM(valor_cents),0) v FROM vales WHERE usado_ref IS NOT NULL OR expira_em>?",now).v);
+  const preso=Number(store.row("SELECT COALESCE(SUM(valor_cents),0) v FROM vales WHERE usado_ref IS NOT NULL OR ("+LIVRE+")",now).v);
   const entra=Math.floor(vendido*FUNDO_PCT/100);
   return {vendido,entra,preso,livre:Math.max(0,entra-preso)};
 }

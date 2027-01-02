@@ -306,6 +306,8 @@ function tirarPremios(id,boxId,now){
   store.run("UPDATE cupons_conta SET expira_em=MIN(expira_em,?) WHERE box_id=?",now,boxId);
   store.run("UPDATE vales SET expira_em=MIN(expira_em,?) WHERE box_id=? AND usado_ref IS NULL",now,boxId);
   store.run("DELETE FROM mission_claims WHERE discord_id=? AND mission_id=? AND periodo='box'",id,"box:"+Number(boxId));
+  const b=store.row("SELECT premio_tipo,premio_valor FROM boxes WHERE id=?",boxId);
+  if(b?.premio_tipo==="anticheat")require("./hidra-painel").descontarDias(id,b.premio_valor,"box:"+Number(boxId),now);
   return itens;
 }
 /**

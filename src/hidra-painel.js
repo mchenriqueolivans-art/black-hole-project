@@ -92,6 +92,12 @@ function darDias(discordId,dias,actor,now=Date.now()){
   store.audit("hidra.controle.dias",id,String(actor||"staff"),JSON.stringify({dias:n,ate}));
   return ate;
 }
+/** Desconta dias de teste que vieram de uma Box estornada; o resto dos dias dados continua. */
+function descontarDias(discordId,dias,actor,now=Date.now()){
+  const id=String(discordId||""),n=Math.max(0,Math.trunc(Number(dias))||0);
+  store.run("UPDATE hidra_controle_cortesia SET ate=ate-?,atualizado_em=? WHERE discord_id=?",n*DAY,now,id);
+  store.audit("hidra.controle.descontar-dias",id,String(actor||""),JSON.stringify({dias:n}));
+}
 /** Tira só os dias dados pela organização (o que a conta comprou continua). */
 function tirarDias(discordId,actor){
   const id=String(discordId||"");
@@ -422,7 +428,7 @@ function desbanir(by,sala,discordId){
   store.audit("hidra.controle.desbanir",sala.id,String(by),id);
 }
 
-module.exports={SLUG,SLUG_VIDA,SLUGS,DAYS,CODIGO_MS,cargo,PainelError,temCargo,assinaturaAte,acesso,donoAtivo,
+module.exports={descontarDias,SLUG,SLUG_VIDA,SLUGS,DAYS,CODIGO_MS,cargo,PainelError,temCargo,assinaturaAte,acesso,donoAtivo,
   darDias,tirarDias,contasAdmin,salasStaff,membrosSala,origens,
   salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,codigoDoTime,tipoDoCodigo,
   jogadores,resumo,telas,telaPermitida,banir,desbanir,banido,

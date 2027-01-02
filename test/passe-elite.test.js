@@ -120,7 +120,7 @@ test("estorno do Elite leva os visuais e as Box que só ele deu; o que é gráti
   boxes.abrirGratis(id);boxes.abrirGratis(id);
   boxes.daPartida(1,[{discord_id:id,lado:1}],2);boxes.daPartida(2,[{discord_id:id,lado:1}],2);
   const todas=()=>store.all("SELECT * FROM boxes WHERE discord_id=? ORDER BY id",id),soElite=b=>/^(partida:|passe:.*:elite:|gratis:.*:2$)/.test(b.motivo);
-  for(const b of todas().filter(soElite).slice(0,12))boxes.abrir(id,b.id);
+  for(const b of todas().filter(soElite).slice(0,-1))boxes.abrir(id,b.id);
   const antes=todas(),gratisAntes=antes.filter(b=>!soElite(b)).length,abertas=antes.filter(b=>soElite(b)&&b.aberta_em);
   assert.ok(abertas.length>5&&antes.some(b=>soElite(b)&&!b.aberta_em));assert.ok(missions.temNoPasse(id,"efeito","galaxia"));
   const moldura=store.row("SELECT campo,item FROM itens_conta WHERE discord_id=? AND box_id IN ("+abertas.map(b=>Number(b.id)).join(",")+")",id);assert.ok(moldura);
@@ -133,6 +133,18 @@ test("estorno do Elite leva os visuais e as Box que só ele deu; o que é gráti
   assert.equal(store.row(`SELECT COUNT(*) v FROM itens_conta WHERE box_id IN (${ids})`).v,0);
   assert.equal(store.row(`SELECT COUNT(*) v FROM cupons_conta WHERE box_id IN (${ids}) AND expira_em>?`,Date.now()).v,0);
   assert.equal(store.row(`SELECT COUNT(*) v FROM vales WHERE box_id IN (${ids}) AND usado_ref IS NULL AND expira_em>?`,Date.now()).v,0);
+  // vale que voltou de uma partida cancelada depois do estorno: a validade estica, mas ele continua sem valer
+  store.run(`UPDATE vales SET expira_em=? WHERE box_id IN (${ids}) AND usado_ref IS NULL`,Date.now()+864e5);
+  assert.equal(require("../src/vales").livres(id).length,0);assert.equal(require("../src/vales").paraPagar(id,100),null);
+  const dias=abertas.filter(b=>b.premio_tipo==="anticheat").length,cort=store.row("SELECT ate FROM hidra_controle_cortesia WHERE discord_id=?",id);
+  assert.ok(dias===0||Number(cort.ate)<=Date.now()+1000,"dias do Security da Box estornada saem");
   assert.equal(missions.temNoPasse(id,"efeito","galaxia"),false);assert.notEqual(hub.hub(id).look.efeito,"galaxia");
   assert.equal(missions.trava(id,"efeito","galaxia"),"elite");
+});
+
+test("Box estornada devolve só os dias do Security que ela deu",()=>{
+  const painel=require("../src/hidra-painel"),id=user(),now=Date.now();
+  painel.darDias(id,20,"staff",now);const antes=Number(painel.assinaturaAte(id));
+  painel.darDias(id,10,"box:1",now);painel.descontarDias(id,10,"box:1",now);
+  assert.equal(Number(painel.assinaturaAte(id)),antes);
 });
