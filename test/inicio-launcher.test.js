@@ -14,7 +14,7 @@ test("início do launcher abre para visitante, para jogador com guilda e com cam
   assert.match(inicioLauncher(null),/Comece aqui/i);
   community.createGuild(id,"Guilda Lh","LH","","el-rush");
   const cols=store.all("PRAGMA table_info(tournaments)").filter(c=>c.notnull&&c.dflt_value==null&&!c.pk&&!["title","game_id","starts_at","status"].includes(c.name));
-  for(const g of ["el-rush","jogo-que-saiu"])store.run(`INSERT INTO tournaments(title,game_id,starts_at,status${cols.map(c=>","+c.name).join("")}) VALUES(?,?,?,'open'${cols.map(()=>",?").join("")})`,"Copa "+g,g,new Date(Date.now()+864e5).toISOString(),...cols.map(c=>/INT|REAL/i.test(c.type)?8:"x"));
+  for(const g of ["el-rush","jogo-que-saiu"])store.run(`INSERT INTO tournaments(title,game_id,starts_at,status${cols.map(c=>","+c.name).join("")}) VALUES(?,?,?,'open'${cols.map(()=>",?").join("")})`,"Copa "+g,g,new Date(Date.now()+864e5).toISOString(),...cols.map(c=>c.name==="mode"?"squad":/INT|REAL/i.test(c.type)?8:"x"));
   const t=inicioLauncher({userId:id,csrf:"x"});
   assert.match(t,/Guilda Lh/);assert.match(t,/Copa el-rush/);assert.doesNotMatch(t,/Copa jogo-que-saiu/);
 });
