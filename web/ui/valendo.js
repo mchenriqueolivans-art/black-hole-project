@@ -45,13 +45,14 @@
     });
   };
   // Saldo escondido com o olhinho (dono, 21 Dez 2026): vale para todas as telas da Partida Valendo neste navegador.
-  var SALDO="bh-pv-saldo-oculto";
+  var SALDO="bh-saldo";   // mesma escolha do olho da carteira (ui/carteira.js): "1" mostra, "0" esconde
   var pintaSaldo=function(raiz){
-    var off=false;try{off=localStorage.getItem(SALDO)==="1";}catch(e){}
+    var off=false;try{off=localStorage.getItem(SALDO)==="0";}catch(e){}
     raiz.querySelectorAll("[data-pv-saldo]").forEach(function(b){b.textContent=off?"R$ •••••":b.getAttribute("data-pv-saldo");});
     raiz.querySelectorAll("[data-pv-saldo-eye]").forEach(function(e){e.setAttribute("aria-pressed",off?"true":"false");e.setAttribute("aria-label",off?"Mostrar saldo":"Esconder saldo");e.classList.toggle("is-off",off);});
   };
-  noClique("[data-pv-saldo-eye]",function(){var off=false;try{off=localStorage.getItem(SALDO)==="1";localStorage.setItem(SALDO,off?"0":"1");}catch(x){}pintaSaldo(document);});
+  noClique("[data-pv-saldo-eye]",function(){var off=false;try{off=localStorage.getItem(SALDO)==="0";localStorage.setItem(SALDO,off?"1":"0");}catch(x){}pintaSaldo(document);document.dispatchEvent(new CustomEvent("bh:olho",{detail:{ver:off}}));});
+  document.addEventListener("bh:olho",function(){pintaSaldo(document);});
   // A janela da carteira (ui/carteira.js) avisa o saldo novo depois de sacar, cancelar ou depositar.
   document.addEventListener("bh:saldo",function(e){
     var t=e.detail&&e.detail.texto;if(!t)return;
@@ -72,17 +73,14 @@
     var inp=b.parentNode.querySelector("input");if(!inp)return;
     var on=inp.type==="password";inp.type=on?"text":"password";b.setAttribute("aria-pressed",on?"true":"false");b.setAttribute("aria-label",on?"Esconder senha":"Mostrar senha");
   });
-  // Criar sala: prêmio, quanto custa a vaga e como o prêmio cai no time, conforme o que foi escolhido.
+  // Criar sala: quanto cada um recebe se ganhar, conforme o valor e a equipe.
   function reais(c){var r=(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});return r.replace(",00","");}
   var ligaResumo=function(f){
-    var q=function(s){return f.querySelector(s);},val=function(n){var x=q('input[name="'+n+'"]:checked');return x?x.value:"";};
+    var q=function(s){return f.querySelector(s);};
     var upd=function(){
-      var n=Number(val("por_time")||1),vi=q("[data-pv-valor]"),c=Math.round(Number(String(vi.value).replace(",","."))*100)||0;
-      var cap=n>1&&val("paga")==="capitao",pm=val("premio_modo")||"igual",sel=q('select[name="patrocinio"]'),pct=Number(sel?sel.value:20)||20;
-      var bruto=c*n*2,tx=Number(f.getAttribute("data-pv-taxa"))||0,pote=bruto-Math.floor(Math.round(bruto*tx*100)/10000),extra=pm==="patrocinio"?Math.floor(pote*pct/100):0,parte=Math.floor((pote-extra)/n);
-      q("[data-pv-premio]").textContent=reais(pote);
-      q("[data-pv-resumo-out]").textContent=n===1?"para quem ganhar":cap&&pm==="capitao"?"tudo para o capitão":cap&&pm==="patrocinio"?"capitão "+reais(pote-parte*(n-1))+", os outros "+reais(parte):reais(parte)+" para cada um do time";
-      q("[data-pv-custo]").textContent=reais(cap?c*n:c);q("[data-pv-custo-txt]").textContent=cap?"as vagas do seu time custam":"a sua vaga custa";
+      var x=q('input[name="por_time"]:checked'),n=Number(x?x.value:1),c=Math.round(Number(String(q("[data-pv-valor]").value).replace(",","."))*100)||0;
+      var bruto=c*n*2,tx=Number(f.getAttribute("data-pv-taxa"))||0;
+      q("[data-pv-recebe]").textContent=reais(Math.floor((bruto-Math.floor(Math.round(bruto*tx*100)/10000))/n));
       f.querySelectorAll("[data-pv-vale]").forEach(function(b){b.setAttribute("aria-pressed",String(Number(b.getAttribute("data-pv-vale"))*100===c));});
     };
     f.addEventListener("change",upd);f.addEventListener("input",upd);
@@ -104,13 +102,6 @@
   noClique("[data-pv-open]",function(b){
     var d=document.getElementById(b.getAttribute("data-pv-open")),pai=b.closest("dialog");
     if(d&&pai&&pai!==d&&pai.open)pai.close();   // uma janela chama a outra (Quem paga → Chamar amigos): não empilha
-    abre(d);
-  });
-  // Vaga livre de quem ainda não está na sala: abre a janela de pagar já com o time escolhido.
-  noClique("[data-pv-entrar]",function(b){
-    var d=document.getElementById("pv-entrar");if(!d)return;
-    d.querySelectorAll("[data-pv-lado-in]").forEach(function(i){i.value=b.getAttribute("data-pv-entrar");});
-    var nm=d.querySelector("[data-pv-lado-nome]");if(nm)nm.textContent=b.getAttribute("data-pv-entrar-nome")||"time";
     abre(d);
   });
   // Criar sala estando na fila: antes de enviar, pergunta se quer sair da fila (janela na frente).
@@ -325,7 +316,7 @@
   };
   window.BHTela=function(url){if(TELA.test(new URL(url,location.href).pathname))vai(url);else location.href=url;};
   window.addEventListener("popstate",function(){if(TELA.test(location.pathname))vai(location.href,true);else location.reload();});
-  var agenda=function(ms){clearTimeout(espera);espera=setTimeout(atualiza,ms!=null?ms:document.hidden?10000:document.querySelector("[data-pv-falta],.bh-rev-btn.is-wait")?2500:5000);};
+  var agenda=function(ms){clearTimeout(espera);espera=setTimeout(atualiza,ms!=null?ms:document.hidden?10000:document.querySelector("[data-pv-falta],[data-pv-rapido],.bh-rev-btn.is-wait")?2500:5000);};
   // Em outra aba ou no jogo, só continua olhando quem espera adversário, pagamento ou início: é aí que o som chama de volta.
   var esperando=function(){return /^(procurando|pagando|aberta|finalizada):/.test(estadoDe(document));};
   function atualiza(){
@@ -354,7 +345,7 @@
   };
   // Tudo vai em segundo plano (a música não para). Só o Pix e o Negar seguem o caminho normal: eles abrem outro site.
   // Pagar duas vezes não acontece: o formulário trava até a resposta e o servidor recusa quem já está numa partida.
-  var AQUI=/^\/valendo\/(criar|entrar|pagar|sair|iniciar|cancelar|resultado|codigo|pronto|votar|revanche|sala\/combinar|sala\/aceitar|assistir\/sair|convidar|convite\/cancelar|sala\/convidar|amigo|mudar|combinar|squad|squad\/codigo|squad\/entrar|squad\/sair|squad\/expulsar|procurar|parar|trocar|lider|remover|assistir)$/;
+  var AQUI=/^\/valendo\/(criar|entrar|pagar|sair|iniciar|cancelar|resultado|codigo|pronto|votar|revanche|sala\/combinar|sala\/pronto|assistir\/sair|convidar|convite\/cancelar|sala\/convidar|amigo|mudar|combinar|squad|squad\/codigo|squad\/entrar|squad\/sair|squad\/expulsar|procurar|parar|trocar|lider|remover|assistir)$/;
   document.addEventListener("submit",function(e){
     var f=e.target;
     if(e.defaultPrevented||!(f instanceof HTMLFormElement)||!document.querySelector(RAIZ))return;

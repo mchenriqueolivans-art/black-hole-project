@@ -240,10 +240,10 @@ function myGuildsPage(session){
   return `<li class="bh-myg-slot" data-game="${h(game.id)}">
    <article class="bh-myg-card">
     ${c.coverCard(game,{href,small:true,intro:"",cta:""})}
+    <span class="bh-myg-jogo">${h(game.name)}</span><span class="bh-myg-role bh-myg-role--${leader?"lead":"member"}">${leader?"Líder":"Membro"}</span>
     <div class="bh-myg-info">
-     <div class="bh-myg-id">${logoOf(g,src)}
-      <div><span class="bh-myg-tag">${h(g.tag)}</span><h2>${h(g.name)}</h2><span class="bh-myg-game">${h(game.name)} · ${n} ${n===1?"membro":"membros"}</span></div></div>
-     <div class="bh-myg-meta"><span class="bh-myg-role bh-myg-role--${leader?"lead":"member"}">${leader?"♛ Líder":"Participo"}</span><span>desde ${h(date(g.joined_at))}</span></div>
+     <div class="bh-myg-id">${logoOf(g,src)}<h2${String(g.name).length>13?' class="is-longo"':""}>${h(g.name)}</h2></div>
+     <div class="bh-myg-meta"><span><b>${n}</b> ${n===1?"membro":"membros"}</span><span>desde ${h(date(g.joined_at))}</span></div>
      <a class="bh-myg-open" href="${href}">Abrir guilda</a>
     </div>
    </article></li>`;
@@ -253,8 +253,8 @@ function myGuildsPage(session){
  const btnJoin=`<button type="button" class="bh-gu-btn bh-gu-btn--gold bh-myg-act" data-bh-open="guild-join">${ico("key")}<span>Entrar com convite</span></button>`;
  const btnNew=`<button type="button" class="bh-gu-btn bh-gu-btn--primary bh-myg-act" data-bh-open="guild-create">${ico("plus")}<span>Criar guilda</span></button>`;
  const leads=mine.filter(g=>info(g).leader).length;
- const countTxt=!mine.length?"Nenhuma guilda ainda":`${mine.length} ${solo?"guilda":"guildas"}${leads?` · ${leads} como líder`:""}`;
- const addCard=`<li class="bh-myg-slot bh-myg-add"><div class="bh-myg-addcard"><span class="bh-myg-addico">${ico("plus",30)}</span><b>Nova guilda</b><small>Crie a sua ou entre numa com o convite do líder.</small>${btnNew}${btnJoin}</div></li>`;
+ const countTxt=`${mine.length} ${solo?"guilda":"guildas"}${leads?` · ${leads} como líder`:""}`;
+ const addCard=`<li class="bh-myg-slot bh-myg-add"><div class="bh-myg-addcard"><span class="bh-myg-addico">${ico("plus",30)}</span><b>Nova guilda</b><small>Crie a sua ou entre com o convite do líder.</small>${btnNew}${btnJoin}</div></li>`;
  let stage;
  if(solo){
   const g=mine[0],x=info(g);
@@ -275,7 +275,7 @@ function myGuildsPage(session){
    ${mine.length?"":`<p class="bh-myg-more"><a href="/guildas">Ver as guildas de cada jogo →</a></p>`}</div>`;
  }
  const body=`<div class="bh-myg bh-myg--p${solo?" bh-myg--one":""}" data-guild-root data-guild-page="mine"><div class="bh-wrap bh-myg-wrap">
-  <header class="bh-myg-head"><div class="bh-myg-titles"><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1><p>${mine.length?"Todas as suas guildas num lugar só.":"Você ainda não está em nenhuma guilda."}</p><span class="bh-myg-count2">${h(countTxt)}</span></div></header>
+  <header class="bh-myg-head"><div class="bh-myg-titles"><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>${mine.length?"":"<p>Você ainda não está em nenhuma guilda.</p>"}${mine.length?`<span class="bh-myg-count2">${h(countTxt)}</span>`:""}</div></header>
   ${stage}
  </div>${createDialog(session,"")+joinDialog(session)+photoDialog("create",session)}</div>`;
  return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS: 1 sua e 1 em que você participa, por jogo.",body,styles:["guildas.css"],scripts:["ui/guildas.js"]});

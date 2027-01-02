@@ -2,7 +2,8 @@
 /*
  * Aba "Afiliados" do Meu perfil (/afiliados), no modelo "Carteira" escolhido pelo dono
  * (2026-11-28): saldo em destaque com o olhinho para esconder, saque via Pix, o link de
- * convite, os dois níveis (como afiliado e como jogador) e as movimentações.
+ * convite, os elos dos convidados e as movimentações. Desde 2 Jan 2027 todas as abas têm o mesmo desenho (afiliados.css):
+ * título, cartão, link, botões e quadros no mesmo lugar; só a cor muda (data-cor).
  * Regras e valores: src/referrals.js. Comportamento (olhinho, copiar, saque): ui/afiliados.js.
  */
 const c=require("./index");
@@ -18,18 +19,6 @@ const copyIcon=`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
 
 /** Valor em dinheiro que o olhinho esconde: o valor real e a máscara ficam lado a lado. */
 const cash=(cents,sign="")=>`<span class="bh-aff-money"><span data-money>${sign}${h(money(cents))}</span><span class="bh-aff-mask" aria-hidden="true">R$ ••••</span></span>`;
-
-/** Emblema do nível (escudo com divisas; Diamante com gema). Desenho próprio, em SVG. */
-function badge(level,size=40,dim=false){
-  const k=LEVELS[level].key;
-  const inner=level===3
-    ?'<path d="M30 46 L40 34 H60 L70 46 L50 74 Z" fill="#fff" fill-opacity=".92"/><path d="M30 46 H70 M40 34 L46 46 L50 74 L54 46 L60 34" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>'
-    :Array.from({length:level+1},(_,i)=>`<path d="M34 ${64-i*10} L50 ${54-i*10} L66 ${64-i*10}" stroke="#fff" stroke-opacity=".92" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
-  return `<svg class="bh-aff-badge bh-aff-badge--${k}${dim?" is-dim":""}" width="${size}" height="${Math.round(size*1.16)}" viewBox="0 0 100 116" aria-hidden="true" focusable="false">
-    <path class="bh-aff-badge-fill" d="M50 4 L92 22 V60 C92 86 72 104 50 112 C28 104 8 86 8 60 V22 Z"/>
-    <path d="M50 14 L83 28 V60 C83 80 68 94 50 101 C32 94 17 80 17 60 V28 Z" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>${inner}</svg>`;
-}
-const pill=level=>`<span class="bh-aff-pill bh-aff-pill--${LEVELS[level].key}">${h(LEVELS[level].name)}</span>`;
 
 /**
  * Tela de entrada dos afiliados do HIDRA (dono, 13 Dez 2026): drag\u00e3o animado, gatilhos e o bot\u00e3o
@@ -118,50 +107,37 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   const naHora=(()=>{try{const s=require("../../src/saque-na-hora");return s.automatico()?s.limiteDia():0;}catch{return 0;}})();
   const withdrawable=semEspera?d.balance.requestable:d.balance.withdrawable;
   const minOk=withdrawable>=referrals.MIN_WITHDRAWAL_CENTS;
-  const holdNote=withdrawable<d.balance.available
-    ?(semEspera?""
-      :`<p class="bh-aff-small" data-aff-hold>Dá para sacar agora até ${h(money(withdrawable))}. Depósito só pode ser sacado ${h(referrals.holdDays())} dias depois; até lá, use no site.</p>`):"";
+  const holdNote=!semEspera&&withdrawable<d.balance.available?`<span data-aff-hold>Dá para sacar agora até ${h(money(withdrawable))}. Depósito só pode ser sacado ${h(referrals.holdDays())} dias depois; até lá, use no site.</span>`:"";
   const open=d.withdrawals.find(w=>w.status==="requested");
 
   const who=u=>h(u||"Convidado");
   const avatar=(id,hash)=>community.avatarUrl({discord_id:id,avatar_hash:hash});
   const shareText="Bora jogar campeonatos na BLACK HOLE ESPORTS? Cria a conta pelo meu link: "+link;
-  const R=referrals.AFFILIATE_REWARD;
 
-  // Aba Convite (dono, 2026-12-06, layout 1 "Lista com bolinhas"): legenda dos 4 degraus e a lista dos
-  // convidados, cada um com as 4 bolinhas, o próximo prêmio e quanto já rendeu. Sem valores de inscrição.
-  const P=referrals.PLAYER_REWARD;
-  const steps=[
-    {key:"dep",name:"Primeiro gasto",need:`Gastou ${money(referrals.DEPOSIT_TRIGGER_CENTS)} no site`,you:R[0],him:0},
-    {key:"ferro",name:"1º degrau",need:"Pagou inscrições até o 1º degrau",you:R[1],him:P[0]},
-    {key:"ouro",name:"2º degrau",need:"Pagou inscrições até o 2º degrau",you:R[2],him:P[1]},
-    {key:"diamante",name:"3º degrau",need:"Pagou inscrições até o 3º degrau",you:R[3],him:P[2]}];
-  const stepIcon=(i,size)=>i===0?`<span class="bh-aff-depico" aria-hidden="true">R$</span>`:badge(i,size);
-  const legend=`<ul class="bh-aff-legend" role="list">${steps.map((st,i)=>`<li class="bh-aff-leg bh-aff-leg--${st.key}">${stepIcon(i,26)}
-      <span><b>${h(st.name)}</b><small>${h(st.need)}</small><em>você + ${h(money(st.you))}${st.him?` <i>· ele + ${h(money(st.him))}</i>`:""}</em></span></li>`).join("")}</ul>`;
-  const doneOf=u=>[!!u.deposited,u.level>=1,u.level>=2,u.level>=3];
+  const {assetUrl}=require("../../src/static-assets");
+
+  // Aba Convite: um bônus por elo que o convidado alcança (src/convite.js). A trava de lucro aparece só como "liberando".
+  const {ELOS}=require("../../src/convite");
+  const reais=cents=>money(cents).replace(",00","");
+  const elosTopo=`<ul class="bh-af-elos" role="list">${ELOS.map(e=>`<li><img src="${assetUrl(e.icone)}" alt="" width="56" height="56" loading="lazy"><b>${h(e.name)}</b><em>+ ${h(reais(e.voce))}</em></li>`).join("")}</ul>`;
   const totalEarned=d.invited.reduce((n,u)=>n+(u.earned||0),0);
+  const liberando=d.invited.filter(u=>u.convite.noElo).length;
   const inviteRow=u=>{
-    const done=doneOf(u);const next=done.indexOf(false);
-    const dots=steps.map((st,i)=>`<span class="bh-aff-dot bh-aff-dot--${st.key}${done[i]?" is-on":""}" title="${h(st.name)}">${done[i]?"✓":i+1}</span>`).join('<i class="bh-aff-dotline" aria-hidden="true"></i>');
-    return `<li class="bh-aff-inv">
-      <span class="bh-aff-inv-who"><img src="${h(avatar(u.discord_id,u.avatar_hash))}" alt="" width="34" height="34" loading="lazy" referrerpolicy="no-referrer"><span><b>${who(u.display_name||u.username)}</b><small>entrou ${h(day(u.referred_at))}</small></span></span>
-      <span class="bh-aff-dots" role="img" aria-label="${done.filter(Boolean).length} de 4 degraus">${dots}</span>
-      <span class="bh-aff-inv-next">${next<0?`<b class="is-gain">Completou todos os degraus</b>`:`Próximo: <b class="bh-aff-c--${steps[next].key}">${h(steps[next].name)}</b> <b class="is-gain">→ + ${h(money(steps[next].you))}</b>`}</span>
-      <b class="bh-aff-inv-total${u.earned?"":" is-zero"}">${cash(u.earned||0)}</b></li>`;
+    const k=u.convite,falta=!k.prox?"<b>Completou todos os elos</b>":k.noElo?`<span>Liberando <b>+ ${h(reais(k.prox.voce))}</b></span><progress max="100" value="${k.pct}" aria-label="Quanto falta para liberar">${k.pct}%</progress>`:`<span>Próximo: ${h(k.prox.name)} <b>+ ${h(reais(k.prox.voce))}</b></span>`;
+    return `<li class="bh-af-conv">
+      <img src="${h(avatar(u.discord_id,u.avatar_hash))}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">
+      <span class="bh-af-conv-q"><b>${who(u.display_name||u.username)}</b><small>${h(k.rank.name)} · entrou ${h(day(u.referred_at))}</small></span>
+      <span class="bh-af-conv-e" role="img" aria-label="${k.pagos.filter(Boolean).length} de ${ELOS.length} bônus recebidos">${ELOS.map((e,i)=>`<img class="${k.pagos[i]?"is-pago":k.chegou[i]?"is-espera":""}" src="${assetUrl(e.icone)}" alt="" title="${h(e.name)}" width="30" height="30" loading="lazy">`).join("")}</span>
+      <span class="bh-af-conv-p">${falta}</span>
+      <b class="bh-af-conv-v${u.earned?"":" is-zero"}">${cash(u.earned||0)}</b></li>`;
   };
-  const ladder=`<section class="bh-aff-card bh-aff-ladder" aria-labelledby="aff-nivel-title">
-    <h2 class="bh-aff-ladder-title" id="aff-nivel-title">Quanto você ganha por convidado</h2>
-    ${legend}
-    <div class="bh-aff-invhead"><h3>Seus convidados <span>· ${d.invited.length}</span></h3><span>Já renderam <b>${cash(totalEarned)}</b></span></div>
-    ${d.invited.length?`<ul class="bh-aff-invlist" role="list">${d.invited.map(inviteRow).join("")}</ul>`
-      :`<p class="bh-aff-empty">Ninguém entrou pelo seu link ainda. Mande o link ou o QR code para os seus amigos.</p>`}
-    <p class="bh-aff-small bh-aff-ladder-note">Cada convidado rende uma vez em cada degrau. Vale para quem criou a conta pelo seu link. O elo sobe com as inscrições de campeonatos oficiais, quando o campeonato termina.</p>
-  </section>`;
 
   // Movimentações (uma lista só): quem entrou pelo link, o que você ganhou e os saques. Sem o elo de cada um.
     // Regra nova (21 Dez 2026): o bônus de R$ 4 sai quando o convidado gasta R$ 20 no site; os antigos dizem "depositou".
+  const eloNome=l=>(require("../../src/rank").RANKS[l]||{name:"elo"}).name;
   const rewardText=r=>r.kind==="deposit"?`${who(r.source_name)} ${Number(r.regra_gasto)?"gastou":"depositou"} ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} ${Number(r.regra_gasto)?"no site":"na carteira"}`
+    :r.kind==="elo"?`${who(r.source_name)} chegou no ${h(eloNome(r.level))}`
+    :r.kind==="elo_ele"?`Bônus de convidado: você chegou no ${h(eloNome(r.level))}`
     :r.kind==="player"?`Prêmio de jogador: você chegou no ${h(LEVELS[r.level].name)}`
     :`${who(r.source_name)} chegou no ${h(LEVELS[r.level].name)}`;
   const icon=(k,txt)=>`<span class="bh-aff-ic bh-aff-ic--${k}" aria-hidden="true">${txt}</span>`;
@@ -186,14 +162,14 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   const feed=events.length?`<ul class="bh-aff-list" role="list">${events.map(e=>`<li class="bh-aff-row" data-aff-ev="${e.kind}">${e.html}</li>`).join("")}</ul>`
     :`<p class="bh-aff-empty">Nada por aqui ainda. Assim vão aparecer as suas movimentações:</p><ul class="bh-aff-list bh-aff-list--example" role="list" aria-label="Exemplos">
       ${example("convidado","+","Mika entrou com o seu link","hoje","—","is-zero")}
-      ${example("ganho","↑","Mika depositou R$ 20,00 na carteira","hoje","+ R$ 4,00","is-plus")}
+      ${example("ganho","↑","Mika chegou no Esmeralda","hoje","+ R$ 5,00","is-plus")}
       ${example("hh","HH","Nyx comprou o HIDRA · 15 dias","ontem · libera em 7 dias","+ R$ 4,25","is-plus")}
       ${example("saque","PIX","Saque via Pix","3 dias atrás · pago","− R$ 10,00","is-minus")}</ul>`;
   const filters=events.length?`<div class="bh-aff-filters" role="group" aria-label="Filtrar movimentações">
     <button type="button" class="bh-aff-chip is-on" data-aff-filter="todos" aria-pressed="true">Tudo <i>${events.length}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="hh" aria-pressed="false">HIDRA <i>${count("hh")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="convidado" aria-pressed="false">Convidados <i>${count("convidado")}</i></button>
-    <button type="button" class="bh-aff-chip" data-aff-filter="ganho" aria-pressed="false">Ganhos <i>${count("ganho")}</i></button>
+    <button type="button" class="bh-aff-chip" data-aff-filter="ganho" aria-pressed="false">Bônus <i>${count("ganho")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="saque" aria-pressed="false">Saques <i>${count("saque")}</i></button></div>`:"";
 
   const shareIcon={
@@ -214,7 +190,6 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   let howN=0;
   const how=(...lines)=>{const id=infoBox("aff-how-"+(++howN),"Como funciona",lines.map(l=>`<p>${l}</p>`).join(""));
     return `<button type="button" class="bh-aff-howbtn" data-bh-open="${id}"><span aria-hidden="true">?</span>Como funciona</button>`;};
-  const ask=(label,title,html)=>`<button type="button" class="bh-aff-ask" data-bh-open="${infoBox("aff-ask-"+(++howN),title,html)}"><span aria-hidden="true">?</span>${label}</button>`;
   const copyBox=(id,value,label)=>`<div class="bh-aff-link"><input type="text" readonly value="${h(value)}" aria-label="${h(label)}" id="${id}" data-aff-link>
     <button type="button" class="bh-aff-copy" data-aff-copy="${id}">${copyIcon}<span>Copiar</span></button></div>`;
   const dockIcon={
@@ -226,18 +201,14 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
     movimentacoes:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'};
   // Aba HIDRA (dono, 14 Dez 2026): abre a página do HIDRA em /otimizador/afiliados em vez do painel simples.
   // Dono, 16 Dez 2026: "HIDRA Otimizador" para diferenciar do HIDRA Security (link para a p\u00e1gina roxa).
-  const TABS=[["painel","Painel"],["hh","HIDRA Otimizador"],["sec","HIDRA Security"],["convite","Convite"],["movimentacoes","Movimentações"],["overlays","Overlays"]];
-  const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="#${id}" class="bh-aff-tab${i===0?" is-on":""}${id==="sec"?" is-sec":""}" data-aff-tab="${id}"${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
+  const TABS=[["painel","Painel","ouro"],["hh","HIDRA Otimizador","verde"],["sec","HIDRA Security","roxo"],["convite","Convite","azul"],["movimentacoes","Movimentações","prata"],["overlays","Overlays","rosa"]];
+  const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label,cor],i)=>`<a href="#${id}" class="bh-aff-tab${i===0?" is-on":""}" data-cor="${cor}" data-aff-tab="${id}"${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span>${id==="overlays"?'<em class="bh-af-breve">Em breve</em>':""}</a>`).join("")}</nav>`;
 
   const parts=[["hh","HIDRA",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
   const total=parts.reduce((n,p)=>n+p[2],0);
   const chart=`<div class="bh-aff-chart" aria-label="De onde vêm os seus ganhos">
     <div class="bh-aff-chart-bar" aria-hidden="true">${total?parts.filter(p=>p[2]>0).map(p=>`<i class="is-${p[0]}" data-pct="${Math.max(2,Math.round(p[2]*100/total))}"></i>`).join(""):'<i class="is-empty" data-pct="100"></i>'}</div>
     <ul class="bh-aff-chart-legend" role="list">${parts.map(p=>`<li class="is-${p[0]}"><span>${h(p[1])}</span><b>${total?Math.round(p[2]*100/total):0}%</b></li>`).join("")}</ul></div>`;
-  // Ícones redondos dos números do Painel (layout 2, dono 2026-12-06).
-  const sic=p=>`<i class="bh-aff-sic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${p}</svg></i>`;
-  const statIcon={hh:sic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),conv:sic('<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>'),
-    pix:sic('<path d="M12 3l9 9-9 9-9-9z"/>'),paid:sic('<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/>')};
   // Afiliado do Hermes (dono, 2026-12-07): antes do código e do link, o convite para virar afiliado.
   // O link só aparece depois de aceitar os termos. Toda dúvida abre uma janela na frente.
   const HH=require("../../src/afiliados-hh");
@@ -253,18 +224,6 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   infoBox("aff-termos","Termos do afiliado do HIDRA",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">
       <label class="bh-aff-check"><input type="checkbox" name="aceito" value="sim" required> Tenho 18 anos ou mais (ou autoriza\u00e7\u00e3o do respons\u00e1vel) e concordo com os termos</label>
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Agora não</button><button type="submit" class="bh-aff-cta">Aceitar e virar afiliado</button></div></form>`);
-  // Overlays ganham uma aba própria, em destaque (dono, 2026-12-07).
-  const overlaysPanel=`<section class="bh-aff-card bh-aff-ovl" aria-labelledby="aff-ovl-t">
-      <div class="bh-aff-ovl-head"><span class="bh-aff-eyebrow">Para a sua live</span><h2 id="aff-ovl-t">Overlays do OBS com o seu convite</h2>
-        <p>Coloque na tela da live o QR do seu convite e o seu código do HIDRA. Quem escanear cai direto no seu link.</p>
-        <a class="bh-aff-cta" href="/overlay">Abrir overlays</a></div>
-      <ul class="bh-aff-ovl-list" role="list">
-        <li><span class="bh-aff-ovl-pv is-qr" aria-hidden="true"><i></i></span><b>QR do convite</b><small>um cartão com o QR para o canto da tela</small></li>
-        <li><span class="bh-aff-ovl-pv is-code" aria-hidden="true"><i>@${h(hhAccepted?hh.code:"seu.codigo")}</i></span><b>Código do HIDRA</b><small>o seu @ com o desconto para quem comprar</small></li>
-        <li><span class="bh-aff-ovl-pv is-card" aria-hidden="true"><i></i></span><b>Cartão de jogador</b><small>o seu perfil e os seus números na live</small></li>
-      </ul>
-      ${ask("Como coloco no OBS?","Como colocar no OBS",`<p>Abra <b>Overlays</b>, escolha o modelo e copie o link. No OBS, adicione uma fonte <b>Navegador</b> e cole o link.</p><p>O overlay já vem com o seu convite e o seu código; não precisa digitar nada.</p>`)}
-    </section>`;
   // Janela "Como funciona" do painel HIDRA BANK.
   infoBox("aff-hh-how","Como funciona",`<p>Compartilhe o link ou o código. Quem compra o HIDRA com ele ganha desconto e você ganha comissão em toda compra.</p>
             <div class="bh-aff-faq">
@@ -274,62 +233,50 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
             </div>`);
   // Painel do afiliado HIDRA na aba pr\u00f3pria (dono, 13 Dez 2026): cart\u00e3o "HIDRA BANK" com o c\u00f3digo,
   // painel de ganhos (gr\u00e1fico dos \u00faltimos 30 dias) e o atalho para "Crie sua bio".
-  const hxIc=p=>`<i class="bh-hxa-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${p}</svg></i>`;
-  const hxGoal=referrals.MIN_WITHDRAWAL_CENTS,hxHave=withdrawable;
-  const hxPct=Math.min(100,Math.round(hxHave*100/Math.max(1,hxGoal)));
-  const hxOk=hh.rows.filter(x=>x.product!=="hidra"&&x.status!=="cancelada"&&x.status!=="estornada");
-  const hxDays=Array.from({length:30},(_,i)=>new Date(Date.now()-(29-i)*864e5).toISOString().slice(0,10));
-  const hxByDay=Object.fromEntries(hxDays.map(d=>[d,0]));
-  for(const x of hxOk){const k=String(x.created_at||"").slice(0,10);if(k in hxByDay)hxByDay[k]+=Number(x.amount_cents)||0;}
-  const hxMax=Math.max(1,...Object.values(hxByDay));
-  const hxMonth=new Date().toISOString().slice(0,7);
-  const hxMonthSum=hxOk.filter(x=>String(x.created_at||"").slice(0,7)===hxMonth).reduce((n,x)=>n+(Number(x.amount_cents)||0),0);
-  const hx30=Object.values(hxByDay).reduce((n,v)=>n+v,0);
-  const hxChart=`<svg class="bh-hxa-chart" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Ganhos por dia nos \u00faltimos 30 dias"><defs><linearGradient id="hxa-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#047857"/></linearGradient></defs>${hxDays.map((d,i)=>{const v=hxByDay[d];const hgt=v?Math.max(4,Math.round(v/hxMax*84)):2;return `<rect x="${i*10+1.5}" y="${88-hgt}" width="7" height="${hgt}" rx="2" fill="${v?"url(#hxa-g)":"rgba(255,255,255,.08)"}"><title>${h(day(d))}: ${h(money(v))}</title></rect>`;}).join("")}</svg>`;
   const holder=String(account.display_name||account.username||"Afiliado").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().slice(0,22);
-  const mkSolo=(hhLink,hhText,dragon)=>`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="hxa-code-t">
-    <div class="bh-hxa">
-      <div class="bh-hxa-left">
-        <div class="bh-hxa-card" aria-labelledby="hxa-code-t">
-          <div class="bh-hxa-card-top"><span class="bh-hxa-bank"><img src="${h(dragon)}" alt="" width="26" height="26">HIDRA BANK</span><span class="bh-hxa-tier">AFILIADO</span></div>
-          <div class="bh-hxa-card-mid"><span class="bh-hxa-chip" aria-hidden="true"><i></i><i></i><i></i></span><svg class="bh-hxa-nfc" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 2.5a13 13 0 0 1 0 19"/></svg></div>
-          <span class="bh-visually-hidden" id="hxa-code-t">Seu c\u00f3digo de afiliado</span>
-          <b class="bh-hxa-codebig">@${h(hh.code)}</b>
-          <div class="bh-hxa-card-bot"><span><small>TITULAR</small>${h(holder)}</span><span><small>COMISS\u00c3O</small>${rate}%</span><span class="bh-hxa-live"><i aria-hidden="true"></i>ATIVO</span></div>
-        </div>
-        ${copyBox("aff-hh-link",hhLink,"Seu link do HIDRA")}
-        <div class="bh-hxa-shares">
-          <a class="bh-aff-sh bh-aff-sh--wa" href="https://wa.me/?text=${encodeURIComponent(hhText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="hh">${shareIcon.wa}WhatsApp</a>
-          <a class="bh-aff-sh bh-hxa-logo" href="https://drive.google.com/drive/folders/1SEFodgAYCEy5Gw3J_CTG99UdUyHlcZV-?usp=sharing" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Baixar Logo HIDRA</a>
-        </div>
-        <input type="hidden" value="${h(hhText)}" data-aff-text="hh">
-      </div>
-      <section class="bh-hxa-side" aria-label="Seus ganhos">
-        <div class="bh-hxa-dash">
-          <div class="bh-hxa-dash-top"><div><span>Total ganho</span><b>${cash(hh.released+hh.pending)}</b></div><div class="bh-hxa-dash-mini"><span>Este m\u00eas <b>${cash(hxMonthSum)}</b></span><span>30 dias <b>${cash(hx30)}</b></span></div></div>
-          ${hxChart}
-          <div class="bh-hxa-chart-axis" aria-hidden="true"><span>${h(day(hxDays[0]))}</span><span>hoje</span></div>
-        </div>
-        <div class="bh-hxa-stats">
-          <div>${hxIc('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6"/>')}<span>Vendas</span><b>${hh.sales}</b></div>
-          <div>${hxIc('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span>A liberar</span><b>${cash(hh.pending)}</b></div>
-          <div>${hxIc('<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>')}<span>Liberado</span><b>${cash(hh.released)}</b></div>
-          <div>${hxIc('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>')}<span>Dias de HIDRA</span><b>+${hh.bonusDays}</b></div>
-        </div>
-        <div class="bh-hxa-goal">
-          <div class="bh-hxa-goal-top"><span>Saldo para sacar</span><b>${cash(hxHave)}</b></div>
-          <div class="bh-hxa-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hxPct}" aria-label="Caminho at\u00e9 o saque"><i data-pct="${hxPct}"></i></div>
-          <div class="bh-hxa-goal-foot"><p>${hxHave>=hxGoal?"J\u00e1 d\u00e1 para sacar no Pix.":`Faltam ${h(money(hxGoal-hxHave))} para sacar (m\u00ednimo ${h(money(hxGoal))}).`}</p><a class="bh-hxa-btn" href="/afiliados">Sacar no Pix</a></div>
-        </div>
-      </section>
-    </div>
-    <a class="bh-hxa-bio" href="/otimizador/afiliados/bio">
-      <span class="bh-hxa-bio-ic" aria-hidden="true"><img src="${h(dragon)}" alt="" width="34" height="34"></span>
-      <span class="bh-hxa-bio-t"><b>CRIE SUA BIO</b><small>Um link s\u00f3 para a bio do Instagram, TikTok e Twitch, com o HIDRA Optimizer e o HIDRA Security em destaque no topo.</small></span>
-      <span class="bh-hxa-bio-go" aria-hidden="true">\u2192</span>
-    </a>
-    <p class="bh-hxa-foot"><button type="button" class="bh-aff-howbtn" data-bh-open="aff-hh-how"><span aria-hidden="true">?</span>Como funciona</button><a href="/otimizador/afiliados/termos">Termos do afiliado</a><a href="/afiliados">Hist\u00f3rico e saques em Meu perfil</a></p>
-  </section>`;
+  /*
+   * Peças iguais em todas as abas (dono, 2 Jan 2027: "padronizar e deixar os cartões só mudando a cor").
+   * quadro() monta a aba: cartão + link + botões à esquerda; quadro alto, 4 números e quadro baixo à direita; rodapé.
+   */
+  const ICO={loja:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6"/>',hora:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    cifra:'<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',raio:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',gente:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
+    pix:'<path d="M12 3l9 9-9 9-9-9z"/>',feito:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',baixa:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',lista:'<path d="M4 6h16M4 12h16M4 18h10"/>',mais:'<path d="M12 5v14M5 12h14"/>',taca:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M9 18h6"/>'};
+  const ic=(k,n=18)=>`<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICO[k]}</svg>`;
+  const marcaBH='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false"><path d="M19.8 7A9 9 0 1 0 19.8 17" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+  const cartao=x=>`<div class="bh-af-cartao">
+      <div class="bh-af-c1"><span class="bh-af-marca">${x.logo?`<img src="${h(x.logo)}" alt="" width="28" height="28">`:marcaBH}${h(x.marca)}</span>${x.olho||`<span class="bh-af-selo">${h(x.selo)}</span>`}</div>
+      <div class="bh-af-c2"><span class="bh-af-chip" aria-hidden="true"><i></i><i></i><i></i></span><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 2.5a13 13 0 0 1 0 19"/></svg></div>
+      <div class="bh-af-c3"><small id="${x.id}-t">${h(x.rotulo)}</small><b class="bh-af-grande${x.longo?" is-longo":""}">${x.grande}</b></div>
+      <div class="bh-af-c4"><span><small>Titular</small>${h(holder)}</span><span><small>${h(x.campo[0])}</small>${x.campo[1]}</span><span class="bh-af-vivo">${h(x.vivo||"Ativo")}</span></div></div>`;
+  const nums=l=>`<div class="bh-af-nums">${l.map(([i,t,v])=>`<div>${ic(i)}<span>${h(t)}</span><b>${v}</b></div>`).join("")}</div>`;
+  const quadro=x=>`<section class="bh-aff-panel bh-af" id="${x.id}" data-aff-panel data-cor="${x.cor}" aria-labelledby="${x.id}-t">
+    <div class="bh-af-esq">${cartao(x)}<div class="bh-af-linha">${x.linha}</div><div class="bh-af-acoes">${x.acoes}</div></div>
+    <div class="bh-af-dir">${x.direita||`<div class="bh-af-caixa is-topo">${x.topo}</div>${nums(x.nums)}<div class="bh-af-caixa is-pe">${x.pe}</div>`}</div>
+    <p class="bh-af-rodape">${x.rodape}</p>${x.resto||""}</section>`;
+  // Gráfico dos últimos 30 dias: comissões do HIDRA (e, no Painel, os bônus de convite juntos).
+  const dias=Array.from({length:30},(_,i)=>new Date(Date.now()-(29-i)*864e5).toISOString().slice(0,10)),esteMes=new Date().toISOString().slice(0,7);
+  const vendas=hh.rows.filter(x=>x.product!=="hidra"&&x.status!=="cancelada"&&x.status!=="estornada");
+  const ganhos=(titulo,valor,linhas)=>{
+    const por=Object.fromEntries(dias.map(x=>[x,0]));let mes=0;
+    for(const x of linhas){const k=String(x.created_at||"").slice(0,10),v=Number(x.amount_cents)||0;if(k in por)por[k]+=v;if(k.slice(0,7)===esteMes)mes+=v;}
+    const maior=Math.max(1,...Object.values(por)),soma=Object.values(por).reduce((n,v)=>n+v,0);
+    return `<div class="bh-af-ganho"><div><small>${h(titulo)}</small><b>${cash(valor)}</b></div><p><span>Este mês <b>${cash(mes)}</b></span><span>30 dias <b>${cash(soma)}</b></span></p></div>
+      <svg class="bh-af-grafico" viewBox="0 0 300 74" preserveAspectRatio="none" role="img" aria-label="Ganhos por dia nos últimos 30 dias">${dias.map((x,i)=>{const v=por[x],a=v?Math.max(4,Math.round(v/maior*70)):2;return `<rect x="${i*10+1.5}" y="${74-a}" width="7" height="${a}"${v?' class="tem"':""}><title>${h(day(x))}: ${h(money(v))}</title></rect>`;}).join("")}</svg>`;
+  };
+  const sacar=(txt="Sacar via Pix")=>open?`<span class="bh-af-bt is-vazio">Saque de ${cash(open.amount_cents)} em andamento</span>`:`<button type="button" class="bh-af-bt is-cheio" data-wallet-open data-wallet-tab="saq" aria-haspopup="dialog"${minOk?"":" disabled"}>${txt}</button>`;
+  const faltaSacar=minOk?"Já dá para sacar no Pix.":`Faltam ${h(money(Math.max(0,referrals.MIN_WITHDRAWAL_CENTS-withdrawable)))} para sacar.`;
+  const pct=Math.min(100,Math.round(withdrawable*100/Math.max(1,referrals.MIN_WITHDRAWAL_CENTS)));
+  const peSaque=`<div class="bh-af-saque"><div><small>Saldo para sacar</small><b>${cash(withdrawable)}</b></div><div class="bh-af-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Caminho até o saque"><i data-pct="${pct}"></i></div><p>${faltaSacar}</p></div>`;
+  // HIDRA Otimizador (verde) e HIDRA Security (roxo): mesmo código, links diferentes.
+  const mkSolo=({id,cor,link,texto,logo})=>quadro({id,cor,marca:"HIDRA BANK",logo,selo:"Afiliado",rotulo:"Seu código",grande:`@${h(hh.code)}`,longo:hh.code.length>12,campo:["Comissão",`${rate}%`],
+    linha:copyBox(`aff-${id}-link`,link,"Seu link do HIDRA"),
+    acoes:`<a class="bh-af-bt is-wa" href="https://wa.me/?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener noreferrer" data-aff-wa="${id}">${shareIcon.wa}WhatsApp</a>
+      <a class="bh-af-bt" href="https://drive.google.com/drive/folders/1SEFodgAYCEy5Gw3J_CTG99UdUyHlcZV-?usp=sharing" target="_blank" rel="noopener noreferrer">${ic("baixa")}Baixar logo</a><input type="hidden" value="${h(texto)}" data-aff-text="${id}">`,
+    topo:ganhos("Total ganho",hh.released+hh.pending,vendas),
+    nums:[["loja","Vendas",hh.sales],["hora","A liberar",cash(hh.pending)],["cifra","Liberado",cash(hh.released)],["raio","Dias de HIDRA",`+${hh.bonusDays}`]],
+    pe:peSaque,
+    rodape:`<button type="button" class="bh-af-como" data-bh-open="aff-hh-how">Como funciona</button><a href="/otimizador/afiliados/termos">Termos do afiliado</a><a href="#movimentacoes" data-aff-tab-link="movimentacoes">Histórico</a>`,
+    resto:`<a class="bh-af-bio" href="/otimizador/afiliados/bio"><img src="${h(logo)}" alt="" width="44" height="44"><span><b>Crie sua bio</b><small>Um link só para Instagram, TikTok e Twitch, com o HIDRA em destaque.</small></span><i aria-hidden="true">→</i></a>`});
   const welcome=flash==="hermes"&&hhAccepted?`<dialog class="bh-modal bh-aff-welcome" id="aff-bemvindo" aria-labelledby="aff-bv-t" data-aff-welcome data-lenis-prevent>
     <div class="bh-aff-bv">
       <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
@@ -344,93 +291,60 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
   </dialog>`:"";
   // Dono, 16 Dez 2026: tudo na mesma p\u00e1gina; HIDRA Otimizador e HIDRA Security viram abas da barra lateral.
   const hidraTabs=()=>{
-    const {assetUrl}=require("../../src/static-assets");
     const lO=`${base}/hh/${hh.code}`,lS=lO+"?ir=security";
     const tO=`Uso o HIDRA Optimizer no meu PC. Com o meu c\u00f3digo ${hh.code} voc\u00ea ganha desconto: ${lO}`;
     const tS=`Anti-cheat para o seu campeonato: HIDRA Security. Com o meu c\u00f3digo ${hh.code} voc\u00ea ganha desconto: ${lS}`;
     const join='<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>';
     const perks=tone=>require("./aff-perks").perksHtml({rate:"at\u00e9 20%",tone});
-    const opt=hhAccepted?mkSolo(lO,tO,assetUrl("images/hermes-logo.webp")).replace('class="bh-aff-panel"','class="bh-aff-panel bh-aff-hx"')
-      :`<section class="bh-aff-panel bh-aff-hx" id="hh" data-aff-panel aria-label="HIDRA Otimizador">${hidraHero(join)}${perks("verde")}</section>`;
-    const secHtml=hhAccepted?mkSolo(lS,tS,assetUrl("images/hidra-ac-dragao.webp"))
-      .replace('class="bh-aff-panel" id="hh"','class="bh-aff-panel bh-aff-hx bh-aff-secp" id="sec"').split("hxa-code-t").join("hxa-code-ts")
-      .split("aff-hh-link").join("aff-sec-link").split('data-aff-text="hh"').join('data-aff-text="sec"').split('data-aff-wa="hh"').join('data-aff-wa="sec"')
-      .split('id="hxa-g"').join('id="hxa-gs"').split("url(#hxa-g)").join("url(#hxa-gs)")
-      :`<section class="bh-aff-panel bh-aff-secp" id="sec" data-aff-panel aria-label="HIDRA Security">
+    const opt=hhAccepted?mkSolo({id:"hh",cor:"verde",link:lO,texto:tO,logo:assetUrl("images/hermes-logo.webp")})
+      :`<section class="bh-aff-panel bh-aff-hx" id="hh" data-aff-panel data-cor="verde" aria-label="HIDRA Otimizador">${hidraHero(join)}${perks("verde")}</section>`;
+    const secHtml=hhAccepted?mkSolo({id:"sec",cor:"roxo",link:lS,texto:tS,logo:assetUrl("images/hidra-ac-dragao.webp")})
+      :`<section class="bh-aff-panel bh-aff-secp" id="sec" data-aff-panel data-cor="roxo" aria-label="HIDRA Security">
       <div class="bh-aff-secpitch"><img src="${h(assetUrl("images/hidra-ac-dragao.webp"))}" alt="" width="120" height="120"><div><span class="bh-aff-eyebrow">HIDRA Security</span><h2>Venda o anti-cheat para organizadores de campeonato</h2><p>O mesmo c\u00f3digo do HIDRA Optimizer. Quem compra ganha 5% de desconto e voc\u00ea ganha at\u00e9 20%.</p>${join}<a class="bh-aff-ghost" href="/security">Ver a p\u00e1gina do Security</a></div></div>
       ${perks("roxo")}</section>`;
     return opt+secHtml;
   };
   const senhaSaque=require("../../src/senha-saque").estado(session.userId);
   // Quem ainda n\u00e3o aceitou os termos abre direto no convite do HIDRA (dono, 16 Dez 2026).
-  const body=`<div class="bh-aff has-dock" data-aff${hhAccepted?"":' data-aff-start="hh"'}>
+  const body=`<div class="bh-aff has-dock bh-af-pg" data-aff data-cor="${hhAccepted?"ouro":"verde"}"${hhAccepted?"":' data-aff-start="hh"'}>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
-    <header class="bh-aff-head"><span class="bh-aff-eyebrow">Meu perfil</span><h1>Afiliados</h1></header>
+    <header class="bh-aff-head"><h1>Afiliados</h1></header>
     ${flash==="ok"?`<p class="bh-aff-flash" role="status">${naHora?`Saque pedido. Até ${h(money(naHora))} por dia cai na hora no seu Pix; acima disso a equipe confere antes.`:`Saque pedido. A organização paga via Pix em até ${h(referrals.PAYOUT_DAYS)}.`}</p>`:""}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
     ${flash==="bio"&&hhAccepted?'<p class="bh-aff-flash" role="status">Bio salva. J\u00e1 est\u00e1 no ar.</p>':""}
     ${openTerms&&!hhAccepted?'<span hidden data-aff-autoopen="aff-termos"></span>':""}
 
-    <section class="bh-aff-panel" id="painel" data-aff-panel aria-labelledby="aff-p1">
-      <h2 class="bh-visually-hidden" id="aff-p1">Painel</h2>
-      <div class="bh-aff-grid">
-        <section class="bh-aff-wallet bh-aff-bank" id="carteira" aria-labelledby="aff-saldo-title">
-          <div class="bh-aff-wallet-top"><span class="bh-aff-chip-card" aria-hidden="true"></span>
-            <span class="bh-aff-bank-brand"><b aria-hidden="true">BLACK HOLE</b><button type="button" class="bh-aff-eye" data-aff-eye aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">${eye}</button></span></div>
-          <span class="bh-aff-eyebrow" id="aff-saldo-title">Saldo disponível</span>
-          <b class="bh-aff-balance">${cash(d.balance.available)}</b>
-          <span class="bh-aff-bank-name">${h(String(account.display_name||account.username||"").toUpperCase())}</span>
-          ${d.balance.pending?`<span class="bh-aff-wallet-sub"><span class="bh-aff-pending">${cash(d.balance.pending,"+ ")} a liberar</span></span>`:""}
-          <div class="bh-aff-wallet-actions">
-            ${open?`<span class="bh-aff-wait">Saque de ${cash(open.amount_cents)} em andamento${Number(open.fee_cents)>0?` (Pix de ${cash(referrals.payoutCents(open))})`:""}</span>`
-              :`<button type="button" class="bh-aff-cta" data-wallet-open data-wallet-tab="saq" aria-haspopup="dialog"${minOk?"":" disabled"}>Sacar via Pix</button>`}
-            <a class="bh-aff-ghost" href="#movimentacoes" data-aff-tab-link="movimentacoes">Histórico</a></div>
-          ${!open&&!minOk?`<span class="bh-aff-wallet-note">Saque a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</span>`:""}
-          ${holdNote}
-        </section>
-        <section class="bh-aff-card" aria-label="Ganhos por fonte">
-          ${chart}
-          <div class="bh-aff-stats bh-aff-stats--4 bh-aff-stats--ic">
-            <div class="is-hh">${statIcon.hh}<span>HIDRA</span><b>${cash(hh.released)}</b></div>
-            <div class="is-conv">${statIcon.conv}<span>Convite</span><b>${cash(d.balance.earned)}</b></div>
-            <div class="is-wait">${statIcon.pix}<span>Em saque</span><b>${cash(d.balance.requested)}</b></div>
-            <div class="is-paid">${statIcon.paid}<span>Já recebido</span><b>${cash(d.balance.paid)}</b></div>
-          </div>
-          ${how("O saldo junta o que você ganha com o seu código do HIDRA e com o convite.","Comissão de venda fica <b>a liberar</b> por 7 dias. Se a compra for reembolsada, ela não entra.",`Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.`)}
-        </section>
-      </div>
-    </section>
+    ${quadro({id:"painel",cor:"ouro",marca:"BLACK HOLE",rotulo:"Saldo disponível",grande:cash(d.balance.available),campo:["A liberar",cash(d.balance.pending)],vivo:open?"Sacando":"Ativo",
+      olho:`<button type="button" class="bh-aff-eye" data-aff-eye aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">${eye}</button>`,
+      linha:sacar(),acoes:`<button type="button" class="bh-af-bt" data-wallet-open data-wallet-tab="dep" aria-haspopup="dialog">${ic("mais")}Depositar</button><a class="bh-af-bt" href="#movimentacoes" data-aff-tab-link="movimentacoes">${ic("lista")}Histórico</a>`,
+      topo:ganhos("Total ganho",d.balance.earned+hh.released+hh.pending,[...vendas,...d.rewards]),
+      nums:[["raio","HIDRA",cash(hh.released)],["gente","Convite",cash(d.balance.earned)],["pix","Em saque",cash(d.balance.requested)],["feito","Já recebido",cash(d.balance.paid)]],
+      pe:chart,
+      rodape:how("O saldo junta o que você ganha com o seu código do HIDRA e com o convite.","Comissão de venda fica <b>a liberar</b> por 7 dias. Se a compra for reembolsada, ela não entra.",`Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.`)+holdNote,
+      resto:events.length?`<section class="bh-af-ult bh-aff-feed-mini" aria-label="Últimas movimentações"><h2>Últimas movimentações</h2><ul class="bh-aff-list" role="list">${events.slice(0,3).map(e=>`<li class="bh-aff-row">${e.html}</li>`).join("")}</ul></section>`:""})}
 
-    <section class="bh-aff-panel" id="movimentacoes" data-aff-panel aria-labelledby="aff-mov-title">
-      <section class="bh-aff-card bh-aff-feed" aria-labelledby="aff-mov-title">
-        <div class="bh-aff-feed-head"><h2 id="aff-mov-title">Movimentações</h2>${filters}</div>
-        ${feed}
-        ${how("Tudo o que entra e sai: vendas com o seu código, convidados, ganhos e saques.","Venda nova aparece <b>a liberar</b>; depois de 7 dias vira saldo. Se a compra for desfeita, aparece cancelada ou estornada.")}
-      </section>
-    </section>
+    ${quadro({id:"movimentacoes",cor:"prata",marca:"BLACK HOLE",selo:"Extrato",rotulo:"Já recebido no Pix",grande:cash(d.balance.paid),campo:["Movimentos",String(events.length)],
+      linha:sacar(),acoes:`<button type="button" class="bh-af-bt" data-wallet-open data-wallet-tab="dep" aria-haspopup="dialog">${ic("mais")}Depositar</button><a class="bh-af-bt" href="#painel" data-aff-tab-link="painel">${ic("cifra")}Saldo</a>`,
+      direita:`<section class="bh-af-caixa bh-aff-feed is-alta" aria-label="Movimentações">${filters}<div class="bh-af-rola" data-lenis-prevent tabindex="0">${feed}</div></section>`,
+      rodape:how("Tudo o que entra e sai: vendas com o seu código, convidados, bônus e saques.","Venda nova aparece <b>a liberar</b>; depois de 7 dias vira saldo. Se a compra for desfeita, aparece cancelada ou estornada.")})}
 
     ${hidraTabs()}
 
-    <section class="bh-aff-panel" id="overlays" data-aff-panel aria-label="Overlays">${overlaysPanel}</section>
+    ${quadro({id:"overlays",cor:"rosa",marca:"BLACK HOLE",selo:"Live",rotulo:"Overlays para a sua live",grande:"Em breve",campo:["Programa","OBS"],vivo:"Em breve",
+      linha:'<span class="bh-af-bt is-vazio">Ainda não está pronto</span>',acoes:`<a class="bh-af-bt" href="#convite" data-aff-tab-link="convite">${ic("gente")}Convidar</a><a class="bh-af-bt" href="#painel" data-aff-tab-link="painel">${ic("cifra")}Saldo</a>`,
+      direita:`<section class="bh-af-caixa is-alta bh-af-ovl" aria-label="Overlays em breve"><b>Em breve</b><p>Telas prontas para colocar na sua live.</p><ul role="list"><li><i></i>QR do convite</li><li><i></i>Código do HIDRA</li><li><i></i>Cartão de jogador</li></ul></section>`,
+      rodape:"<span>Avisamos aqui quando abrir.</span>"})}
 
-    <section class="bh-aff-panel" id="convite" data-aff-panel aria-labelledby="aff-p3">
-      <div class="bh-aff-grid">
-        <section class="bh-aff-card bh-aff-invite" aria-labelledby="aff-p3">
-          <span class="bh-aff-eyebrow" id="aff-p3">Convite para a plataforma</span>
-          ${copyBox("aff-invite",link,"Seu link de convite")}
-          <div class="bh-aff-shares">
-            <a class="bh-aff-sh bh-aff-sh--wa" href="https://wa.me/?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="convite">${shareIcon.wa}WhatsApp</a>
-            <button type="button" class="bh-aff-sh" data-aff-msg="convite">${shareIcon.msg}<span>Copiar mensagem</span></button>
-            <button type="button" class="bh-aff-sh" data-bh-open="aff-qr">${shareIcon.qr}QR code</button>
-          </div>
-          <input type="hidden" value="${h(shareText)}" data-aff-text="convite">
-          ${how("Quem cria a conta pelo seu link vira seu convidado.",`Você ganha <b>${h(money(R[0]))}</b> quando ele gasta ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} no site (loja, Passe Elite, Plano Pro ou inscrição de campeonato oficial), e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando chega em Ferro, Ouro e Diamante.`,"O QR e os overlays também levam o seu código do HIDRA.")}
-        </section>
-        ${ladder}
-      </div>
-    </section>
-    </section>
+    ${quadro({id:"convite",cor:"azul",marca:"BLACK HOLE",selo:"Convite",rotulo:"Seu código",grande:h(d.code),campo:["Convidados",String(d.invited.length)],
+      linha:copyBox("aff-invite",link,"Seu link de convite"),
+      acoes:`<a class="bh-af-bt is-wa" href="https://wa.me/?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="convite">${shareIcon.wa}WhatsApp</a>
+        <button type="button" class="bh-af-bt" data-aff-msg="convite">${shareIcon.msg}<span>Mensagem</span></button><button type="button" class="bh-af-bt" data-bh-open="aff-qr">${shareIcon.qr}QR code</button><input type="hidden" value="${h(shareText)}" data-aff-text="convite">`,
+      topo:`<small class="bh-af-rot">Quanto você ganha por convidado</small>${elosTopo}`,
+      nums:[["gente","Convidados",d.invited.length],["cifra","Já renderam",cash(totalEarned)],["hora","Liberando",liberando],["taca","Por convidado",`até ${h(reais(ELOS.reduce((n,e)=>n+e.voce,0)))}`]],
+      pe:"<p>O bônus cai quando o convidado <b>chega no elo</b> e <b>já usou o site</b> o bastante. Ele também ganha.</p>",
+      rodape:how("Quem cria a conta pelo seu link vira seu convidado.",`Quando ele chega em cada elo jogando, você ganha: ${ELOS.map(e=>`<b>${h(e.name)}</b> ${h(reais(e.voce))}`).join(", ")}. Ele ganha de ${h(reais(ELOS[0].ele))} a ${h(reais(ELOS[ELOS.length-1].ele))}.`,"O bônus sai de uma parte do que o site ganha com esse convidado: loja, Passe Elite, plano Pro, campeonato oficial e Partida Valendo. Por isso ele pode ficar <b>liberando</b> até completar.","Cada compra começa a contar depois de 7 dias. Compra devolvida não conta."),
+      resto:`<section class="bh-af-convs" aria-label="Seus convidados"><h2>Seus convidados</h2>${d.invited.length?`<ul role="list">${d.invited.map(inviteRow).join("")}</ul>`:'<p class="bh-aff-empty">Ninguém entrou pelo seu link ainda. Mande o link ou o QR code para os seus amigos.</p>'}</section>`})}
   </div>
   ${dock}
   ${infoDialogs.join("")}
@@ -444,7 +358,7 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
     </div>
   </dialog>
 </div>`;
-  return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"]});
+  return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css","aff-perks.css","afiliados.css"],scripts:["ui/afiliados.js"]});
 }
 
-module.exports={referralsPage,badge,hidraAffVisitor,hidraAffTerms,HIDRA_TERMS};
+module.exports={referralsPage,hidraAffVisitor,hidraAffTerms,HIDRA_TERMS};

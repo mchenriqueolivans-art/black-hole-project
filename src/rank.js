@@ -8,7 +8,7 @@
  *  No Diário, 2º e 3º lugar não ganham nem perdem pontos (até o Prata contam como partida jogada).
  *
  * O rank não é gravado (só o último comemorado, em elo_visto): ele sai das partidas encerradas do Diário, da Partida Valendo e dos campeonatos.
- * O bônus de convite em dinheiro NÃO usa este rank (src/referrals.js segue pelas inscrições pagas).
+ * O bônus de convite usa este rank desde 2 Jan 2027, com trava de lucro: subir jogando de graça não paga nada (src/convite.js).
  */
 const store=require("./store");
 const PONTOS=30;

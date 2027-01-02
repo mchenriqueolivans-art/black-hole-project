@@ -49,13 +49,13 @@ const RECEITA=[
 const mpBp=()=>{try{return Math.max(0,Math.trunc(num(require("./fin-taxas").mpBp())));}catch{return 99;}};
 const CUSTO=()=>{const bp=mpBp();return [
   {key:"premio",label:"Prêmios oficiais que ele levou",id:"x.discord_id",v:"x.amount_cents",col:"x.created_at",de:"prize_payouts x",onde:`x.reverted_at IS NULL AND x.tournament_id ${OFICIAL}`},
-  {key:"bonus",label:"Bônus de elo dele",id:"x.discord_id",v:"x.amount_cents",col:"x.created_at",de:"referral_rewards x",onde:"x.kind='player'"},
+  {key:"bonus",label:"Bônus de elo dele",id:"x.discord_id",v:"x.amount_cents",col:"x.created_at",de:"referral_rewards x",onde:"x.kind IN ('player','elo_ele')"},
   {key:"mp",label:"Taxa do Mercado Pago",id:"x.discord_id",v:`COALESCE(x.taxa_cents,ROUND(x.amount_cents*${bp}/10000.0))`,col:"COALESCE(x.approved_at,x.created_at)",de:"wallet_deposits x",onde:"x.status='approved'"},
   {key:"mp",label:"Taxa do Mercado Pago",id:"o.discord_id",v:`COALESCE(o.taxa_cents,ROUND(o.price_cents*${bp}/10000.0))`,col:"o.paid_at",de:"orders o",onde:fin.MP_ORDEM},
 ];};
 // O que o site pagou a ele por trazer gente: bônus dos convidados e comissão das vendas com o código.
 const CONVITE=[
-  {key:"bonus",label:"Bônus de convite",id:"x.discord_id",v:"x.amount_cents",col:"x.created_at",de:"referral_rewards x",onde:"x.kind!='player'"},
+  {key:"bonus",label:"Bônus de convite",id:"x.discord_id",v:"x.amount_cents",col:"x.created_at",de:"referral_rewards x",onde:"x.kind NOT IN ('player','elo_ele')"},
   {key:"comissao",label:"Comissão de vendas",id:"x.discord_id",v:"x.amount_cents",col:"x.created_at",de:"affiliate_commissions x",onde:"x.status='liberada'"},
 ];
 /** Soma de cada conta (para a lista). */
@@ -277,7 +277,7 @@ function perfil(discordId,{periodo="mes"}={},now=Date.now()){
     const cid=String(c.discord_id);
     return {id:cid,name:c.display_name||c.username||cid,avatar:community.avatarUrl(c),em:c.referred_at,lucroSite:L.get(cid)||0,
       deposito:v1("SELECT SUM(amount_cents) v FROM wallet_deposits WHERE discord_id=? AND status='approved'",cid),
-      ele:v1("SELECT SUM(amount_cents) v FROM referral_rewards WHERE discord_id=? AND source_discord_id=? AND kind!='player'",id,cid)
+      ele:v1("SELECT SUM(amount_cents) v FROM referral_rewards WHERE discord_id=? AND source_discord_id=? AND kind NOT IN ('player','elo_ele')",id,cid)
         +v1("SELECT SUM(amount_cents) v FROM affiliate_commissions WHERE discord_id=? AND buyer_discord_id=? AND status='liberada'",id,cid)};
   });
   const pagos=itens(CONVITE,id),eleLucrou=total(pagos),aLiberar=v1("SELECT SUM(amount_cents) v FROM affiliate_commissions WHERE discord_id=? AND status='a_liberar'",id);

@@ -875,9 +875,9 @@
 .bh-game-choose{display:flex;flex-direction:column;min-height:calc(100svh - 64px);padding:20px 0 28px;overflow:hidden;background:radial-gradient(60% 60% at 50% 50%,#1c1036,#05030a 75%);color:#fff}
 .bh-game-choose>.bh-wrap{flex:1;display:flex;flex-direction:column;align-self:stretch}
 .bh-game-choose-back{align-self:flex-start}
-.bh-game-modules{--w:min(560px,calc((100svh - 64px - 112px)*.665),calc((100vw - 56px)/1.86));--f:var(--w);display:flex;align-self:center;margin:auto 0}
-.bh-game-modules.is-3{--w:min(560px,calc((100svh - 64px - 112px)*.665),calc((100vw - 56px)/2.72))}
-.bh-game-module{--c:#fbbf24;--k:#1c1002;position:relative;isolation:isolate;flex:none;width:var(--w);aspect-ratio:452/680;color:#fff;text-decoration:none;pointer-events:none;font-family:"BH Barlow C","Arial Narrow",sans-serif;font-style:italic;font-weight:900;transition:transform .3s}
+.bh-game-modules{--w:min(560px,calc((100svh - 64px - 134px)*.665),calc((100vw - 56px)/1.86));--f:var(--w);display:flex;align-self:center;margin:auto 0}
+.bh-game-modules.is-3{--w:min(560px,calc((100svh - 64px - 134px)*.665),calc((100vw - 56px)/2.72))}
+.bh-game-module{--c:#fbbf24;--k:#1c1002;position:relative;isolation:isolate;flex:none;width:var(--w);aspect-ratio:452/680;color:#fff;text-decoration:none;pointer-events:none;font-family:"BH Barlow C","Arial Narrow",sans-serif;font-style:italic;font-weight:900}
 /* O recorte diagonal fica só na .bh-game-module-face e NADA dentro dela pode se mexer (sem zoom, sem brilho):
    com algo animado dentro, o navegador recorta por uma máscara à parte na placa de vídeo e, de vez em quando,
    uma tira da foto escapava pela borda (dono, 27 Dez 2026). O clique vale só na forma da placa. */
@@ -890,16 +890,31 @@
 .bh-game-module-copy{position:absolute;z-index:1;left:11.5%;right:22%;bottom:8.5%;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--f)*.022)}
 .bh-game-module-copy strong{font-size:calc(var(--f)*.128);line-height:.9}
 .bh-game-module-copy small{font-size:max(14px,calc(var(--f)*.042));font-weight:800;line-height:1.25;color:#e6e0f4}
-.bh-game-module-go{display:inline-flex;align-items:center;gap:.55em;min-height:max(34px,calc(var(--f)*.102));margin-top:calc(var(--f)*.018);padding:0 calc(var(--f)*.044);background:var(--c);color:var(--k);font-size:max(15px,calc(var(--f)*.044));line-height:1;text-transform:uppercase;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% 70%,calc(100% - 14px) 100%,0 100%)}
-.bh-game-module-go svg{width:1.1em;height:1.1em}
-@media (hover:hover){.bh-game-module:hover{transform:translateY(-10px)}}
-/* Contorno retangular não combina com a placa inclinada: no teclado, a placa sobe e o botão fica branco. */
-.bh .bh-game-modules .bh-game-module:focus-visible{outline:none;box-shadow:none;transform:translateY(-10px)}
+.bh-game-module-go{display:inline-flex;align-items:center;gap:.55em;min-height:max(34px,calc(var(--f)*.102));margin-top:calc(var(--f)*.018);padding:0 calc(var(--f)*.044);background:var(--c);color:var(--k);font-size:max(15px,calc(var(--f)*.044));line-height:1;text-transform:uppercase;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% 70%,calc(100% - 14px) 100%,0 100%);transition:background .1s,color .1s}
+.bh-game-module-go svg{width:1.1em;height:1.1em;transition:transform .25s}
+/* Mouse em cima: "Moldura acesa" (dono, 1 Jan 2027). A moldura de luz aparece inteira na hora, sem ir se desenhando (ele
+   pediu), o botão fica branco e as outras placas escurecem. As duas camadas são irmãs da foto e têm a forma da placa (inclinadas 7,7 graus), porque
+   nada pode se mexer dentro do recorte. Vale igual no teclado, no lugar do contorno retangular. */
+.bh-game-module-luz{position:absolute;inset:0;pointer-events:none}
+.bh-game-module-luz::before,.bh-game-module-luz::after{content:"";position:absolute;transform:skewX(-7.7deg)}
+.bh-game-module-luz::before{top:0;bottom:0;left:calc(10.175% - 1.5px);width:calc(79.65% + 3px);background:#05030a;opacity:0;transition:opacity .14s}
+.bh-game-module-luz::after{inset:-7px auto -7px calc(10.175% - 7px);width:calc(79.65% + 14px);border:4px solid var(--c);filter:drop-shadow(0 0 7px var(--c)) drop-shadow(0 0 22px var(--c));opacity:0}
+.bh .bh-game-modules .bh-game-module:focus-visible{outline:none;box-shadow:none;border-radius:0}
+.bh-game-module:focus-visible{z-index:2}
 .bh-game-module:focus-visible .bh-game-module-go{background:#fff;color:#0b0714}
+.bh-game-module:focus-visible .bh-game-module-luz::after{opacity:1}
+@media (hover:hover){
+  .bh-game-module:hover{z-index:2}
+  .bh-game-module:hover .bh-game-module-go{background:#fff;color:#0b0714}
+  .bh-game-module:hover .bh-game-module-go svg{transform:translateX(6px)}
+  .bh-game-module:hover .bh-game-module-luz::after{opacity:1}
+  .bh-game-modules:has(.bh-game-module:hover) .bh-game-module:not(:hover) .bh-game-module-luz::before{opacity:.45}
+}
 /* Celular: as placas viram faixas cortadas na diagonal, uma embaixo da outra; o texto à esquerda, a arte à direita. */
 @media (max-width:719px){
-  .bh-game-choose{padding:16px 0 24px}
-  .bh-game-modules,.bh-game-modules.is-3{--w:100%;--f:290px;--cut:26px;flex-direction:column;align-self:stretch;margin:14px 0 auto}
+  .bh-game-choose{padding:14px 0 20px}
+  .bh-game-module-luz{display:none}
+  .bh-game-modules,.bh-game-modules.is-3{--w:100%;--f:290px;--cut:26px;flex-direction:column;align-self:stretch;margin:10px 0 auto}
   .bh-game-module{width:100%;height:clamp(200px,31svh,300px);aspect-ratio:auto}
   .bh-game-module-face{clip-path:polygon(0 var(--cut),100% 0,100% calc(100% - var(--cut)),0 100%)}
   .is-3 .bh-game-module{height:clamp(190px,27svh,260px)}
@@ -910,9 +925,15 @@
   .bh-game-module-copy{left:24px;right:34%;bottom:26px;gap:6px}
   .bh-game-module-go{margin-top:5px;padding:0 14px}
 }
-.bh-game-choose-back,.bh-gx-back{display:inline-flex;align-items:center;color:#b9a9d6;text-decoration:none;font-size:.82rem;font-weight:700}
-.bh-game-choose-back:hover,.bh-gx-back:hover{color:#fff}
-.bh-gx-back{flex:none;margin:9px 20px 0}
+/* Botão de voltar: "Seta em bloco" (dono, 1 Jan 2027). O roxo atrás da seta enche a placa quando o mouse passa.
+   Grande na escolha do módulo; menor na lateral dos campeonatos, que tem pouco espaço. */
+.bh a.bh-game-choose-back,.bh a.bh-gx-back{--h:46px;--s:58px;--i:12px;display:inline-flex;align-items:center;height:var(--h);padding-right:calc(var(--i) + 16px);color:#fff;text-decoration:none;white-space:nowrap;font:900 italic 1.3rem/1 "BH Barlow C","Arial Narrow",sans-serif;text-transform:uppercase;background:linear-gradient(100deg,#6d28d9,#8b5cf6) 0 0/var(--s) 100% no-repeat #1b1430;clip-path:polygon(var(--i) 0,100% 0,calc(100% - var(--i)) 100%,0 100%);transition:background-size .28s}
+.bh-game-choose-back svg,.bh-gx-back svg{flex:none;box-sizing:content-box;width:1.15em;height:1.15em;padding-left:calc((var(--s) - 1.15em)/2);padding-right:calc((var(--s) - 1.15em)/2 + var(--i) + 2px);transition:transform .22s}
+.bh-game-choose-back span,.bh-gx-back span{min-width:0;padding:.1em .08em;overflow:hidden;text-overflow:ellipsis}
+.bh a.bh-game-choose-back:focus-visible,.bh a.bh-gx-back:focus-visible{outline:none;box-shadow:none;border-radius:0;background-size:100% 100%}
+@media (hover:hover){.bh a.bh-game-choose-back:hover,.bh a.bh-gx-back:hover{background-size:100% 100%}.bh-game-choose-back:hover svg,.bh-gx-back:hover svg{transform:translateX(-4px)}}
+.bh a.bh-gx-back{--h:34px;--s:42px;--i:9px;flex:none;align-self:flex-start;max-width:calc(100% - 28px);margin:10px 14px 0;font-size:1.02rem}
+@media (max-width:719px){.bh a.bh-game-choose-back{--h:42px;--s:52px;--i:11px;font-size:1.2rem}}
 
 /* Diretório de guildas: vidro preto e roxo em todos os jogos. */
 .bh-ga.bh-ga-guild-view{--ga-accent:#8b5cf6;--ga-accent-hover:#a78bfa;--ga-bright:#c4b5fd;--ga-on:#0b0618;--ga-soft:#ded4f5;--ga-mute:#a99ec2;--ga-rgb:139,92,246;--ga-bright-rgb:167,139,250;--ga-light-rgb:196,181,253;--ga-deep-rgb:76,29,149;--ga-line:rgba(196,181,253,.18);background:#050409}
@@ -939,7 +960,6 @@
 .bh-gg-mine:hover{border-color:#c4b5fd;background:rgba(74,38,121,.38)}
 .bh-gg-limit{margin:14px 0 0;color:#a99ec2;font-size:.82rem}
 @media(max-width:719px){.bh-ga-guild-view .bh-gg-top{padding-top:20px}.bh-ga-guild-view .bh-gg-head{padding:18px;gap:14px}.bh-ga-guild-view .bh-gg-cover{width:56px;height:74px}.bh-ga-guild-view .bh-gg-title h1{font-size:1.55rem}.bh-gg-mine{flex-wrap:wrap}.bh-gg-mine span:last-child{margin-left:0}}
-@media(prefers-reduced-motion:reduce){.bh-game-module{transition:none}}
 /* Próxima copa (dono, 2026-12-07): cartão na cor do jogo, ponto pulsando e o tempo em destaque */
 .bh-gx-side .bh-gx-next{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:3px;
   margin:auto 14px 0;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ga-accent) 55%,transparent);
@@ -997,7 +1017,8 @@
   opacity:0;transform:skewX(-7.7deg);animation:bh-gm-sweep 4s ease-in-out infinite}
 .bh-game-module:nth-child(2)::after{animation-delay:-2s}
 .bh-game-module:nth-child(3)::after{animation-delay:-1.3s}
-.bh-game-module:hover::after{animation-duration:2s}
+/* Com o mouse numa placa quem brilha é a moldura dela: a faixa de luz para em todas. */
+@media (hover:hover){.bh-game-modules:has(.bh-game-module:hover) .bh-game-module::after{animation:none}}
 @keyframes bh-gm-sweep{0%,35%{opacity:0;transform:skewX(-7.7deg) translateX(0)}50%,82%{opacity:1}100%{opacity:0;transform:skewX(-7.7deg) translateX(121%)}}
 @media (max-width:719px){.bh-game-module::after{top:var(--cut);bottom:var(--cut);left:20%;width:40%}}
 /* Fica ligado mesmo com "animações do Windows" desativadas: é só uma faixa de luz lenta (dono pediu, 2026-12-11). */

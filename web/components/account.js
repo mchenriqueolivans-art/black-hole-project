@@ -175,15 +175,13 @@ function fmtDate(iso){
   return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"short",year:"numeric"});
 }
 /** Linha do histórico: foto + nome + data do campeonato e o resultado do time. */
-function historyRow(ch){
-  const photo=ch.banner_url
-    ?`<img class="bh-hist-photo" src="${h(ch.banner_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-    :`<span class="bh-hist-photo bh-hist-photo--empty" aria-hidden="true"></span>`;
+function historyRow(ch,curta){
+  const photo=hp.fotoCamp(ch);
   const badge=ch.result==="campeao"
     ?`<span class="bh-hist-result" data-result="win">Campeão</span>`
     :ch.result==="derrota"
       ?`<span class="bh-hist-result" data-result="loss">${Number(ch.placement)}º lugar</span>`
-      :`<span class="bh-hist-result" data-result="pending">Aguardando resultado</span>`;
+      :`<span class="bh-hist-result" data-result="pending">${curta?"Aguardando":"Aguardando resultado"}</span>`;
   const meta=[fmtDay(String(ch.starts_at||"").replace(" ","T")),ch.totalTeams?`${ch.totalTeams} ${ch.totalTeams===1?"time":"times"}`:""].filter(Boolean).join(" · ");
   const inner=`${photo}
     <span class="bh-hist-body"><span class="bh-hist-title">${h(ch.title)}</span>
@@ -236,22 +234,22 @@ function myAccount(session,{preview=false,careerError="",hubSaved="",hubError=""
   // Só na primeira visita depois de criar a conta: a engrenagem pulsa e mostra um balão por ~4 s.
   const firstVisit=!preview&&community.claimWelcomeHint(session.userId);
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>':""}
-  <div class="bh-dash bh-dash--hl">
-    <div class="bh-dash-scene" aria-hidden="true"></div>
+  <div class="bh-dash bh-pf-pg">
     ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurações para finalizar o seu perfil.</p>':""}
     <div class="bh-wrap bh-dash-body bh-ph" id="visao-geral">
       ${hp.layout({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,extras,hub,achievements,showcase,career,
         gameProfiles,records:competitiveRecords,editable:true,session,donateBtn:doar.button({logged:true,profileId:account.discord_id}),
         flash:hubError?`<p class="bh-ph-flash is-error" role="alert">${h(hubError)}</p>`:hubSaved?'<p class="bh-ph-flash" role="status">Salvo.</p>':"",
         highlights:extras.highlights,historyCount:championships.length,
-        historyHtml:`<div class="bh-dash-hist">${championships.map(historyRow).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/campeonatos"])}</div>`})}
+        ultimosHtml:championships.length?`<div class="bh-dash-hist is-curta">${championships.slice(0,4).map(ch=>historyRow(ch,true)).join("")}</div>`:emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Ver campeonatos","/campeonatos"]),
+        historyHtml:`<div class="bh-dash-hist">${championships.map(ch=>historyRow(ch)).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/campeonatos"])}</div>`})}
     </div>
   </div>
   ${ph.cardModal({profileId:account.discord_id})}
   ${doar.modal({account,hub,own:true})}
   ${identity.socialsModal(extras)}
   ${championships.map(ch=>historyModal(ch,account)).join("")}`;
-  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css","player-hub.css","doar.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js","ui/player-hub.js","ui/doar.js"]});
+  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player-hub.css","doar.css","perfil.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js","ui/player-hub.js","ui/doar.js"]});
 }
 
 /**

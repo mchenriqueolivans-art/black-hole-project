@@ -6,20 +6,12 @@
  * Como funciona:
  * - Cada conta tem um código de convite (link /c/CODIGO). Quem cria a conta NOVA por esse
  *   link fica ligada a quem convidou (user_accounts.referred_by).
- * - Dois níveis, os dois em degraus (Início, 1º, 2º e 3º). Não é o rank do jogador (src/rank.js), que é de graça:
- *   · JOGADOR: sobe pelo gasto em inscrições pagas (PLAYER_STEPS).
- *   · AFILIADO: sobe pelos convidados ATIVOS, quem já jogou ao menos 1 campeonato
- *     homologado (AFFILIATE_STEPS). Conta criada só para inflar o número não vale.
- * - Quando um CONVIDADO sobe de nível como jogador:
- *   · quem convidou ganha um valor fixo, maior conforme o nível de afiliado dele
- *     (AFFILIATE_REWARD, ~10% a 30% do lucro líquido que o convidado gerou naquele trecho);
- *   · o próprio convidado ganha um prêmio menor (PLAYER_REWARD).
+ * - Bônus de convite: sai quando o convidado chega em cada elo (src/rank.js), com a trava de src/convite.js: o total pago
+ *   por causa de um convidado nunca passa de uma parte do lucro que o site teve com ele (dono, 2 Jan 2027).
+ *   Até 1 Jan 2027 o bônus era por degraus de inscrições pagas (kinds 'affiliate', 'player' e 'deposit'): essas linhas
+ *   continuam valendo no saldo e no histórico, mas nenhuma nova é criada.
  * - O dinheiro vai para o saldo da conta. O saque é por Pix: a pessoa pede, a organização
  *   paga em até 3 dias úteis e marca como pago no painel (/admin/afiliados).
- *
- * Conta usada para os valores (campeonato padrão do dono): inscrição R$ 5, 12 times,
- * lucro líquido de 20% → ~R$ 1 de lucro por inscrição. TODOS os números ficam aqui, em
- * centavos e inteiros em reais, para ajustar num lugar só.
  */
 const crypto=require("node:crypto");
 const store=require("./store");
@@ -30,24 +22,13 @@ const LEVELS=[
   {key:"ouro",name:"2º degrau"},
   {key:"diamante",name:"3º degrau"},
 ];
-// Degrau do bônus de convite pelo gasto em inscrições pagas, em centavos (dono, 2026-12-04): R$ 100, R$ 300 e
-// R$ 5.000. Até 30 Dez 2026 era também o elo do jogador (Bronze, Ferro, Ouro e Diamante).
-const PLAYER_STEPS=[0,10000,30000,500000];
-// Convidados ativos para o AFILIADO chegar em cada nível (a aba não mostra mais; fica para relatório).
-const AFFILIATE_STEPS=[0,5,15,40];
-// O que o AFILIADO ganha por convidado (dono, 2026-12-04), igual para todo afiliado:
-// [0] convidado GASTOU R$ 20 no site (auditoria 21 Dez 2026; antes era só depositar) · [1], [2] e [3] degraus de inscrições.
-const AFFILIATE_REWARD=[400,1000,2000,10000];
-const DEPOSIT_TRIGGER_CENTS=2000; // o nome ficou; hoje é o gasto no site (siteSpent), não o depósito
-// O que o JOGADOR convidado ganha em cada degrau.
-const PLAYER_REWARD=[100,100,200];
+const DEPOSIT_TRIGGER_CENTS=2000; // regra antiga (bônus do 1º gasto); ainda usada para desfazer o bônus de compra estornada
 const MIN_WITHDRAWAL_CENTS=500;    // saque mínimo: R$ 5 (dono, 29 Dez 2026; antes R$ 10)
 const PAYOUT_DAYS="3 dias úteis";
 const CODE_ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem 0/O, 1/I/L
 const ID=/^\d{16,22}$/;
 const CODE=/^[A-HJ-NP-Z2-9]{6}$/;
 
-const levelFor=(value,steps)=>{let level=0;steps.forEach((min,i)=>{if(value>=min)level=i;});return level;};
 const money=cents=>(Number(cents)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 
 /** Código de convite da conta; cria na primeira vez. */
@@ -118,43 +99,20 @@ function siteSpent(discordId){
     +v("SELECT COALESCE(SUM(amount_cents),0) v FROM guild_plan_payments WHERE discord_id=? AND status='approved'")
     +entrySpent(id);
 }
-const playerLevel=discordId=>levelFor(entrySpent(discordId),PLAYER_STEPS);
 const approvedDeposits=discordId=>Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'",String(discordId))?.v||0);
-const affiliateLevel=discordId=>levelFor(activeInvitees(discordId),AFFILIATE_STEPS);
 
-/**
- * Confere o nível de JOGADOR de uma conta convidada e grava as recompensas dos níveis que
- * ela já alcançou e ainda não tinham sido pagos (para ela e para quem convidou). Pode rodar
- * quantas vezes quiser: cada (tipo, jogador, nível) só é gravado uma vez.
- */
+/** Confere o bônus de convite de uma conta convidada (src/convite.js). Pode rodar quantas vezes quiser. */
 function syncPlayer(discordId){
   const id=String(discordId||"");
   if(!ID.test(id))return 0;
-  const account=store.row("SELECT referred_by FROM user_accounts WHERE discord_id=?",id);
-  if(!account?.referred_by)return 0;
-  const reached=playerLevel(id);
-  const gastou=siteSpent(id)>=DEPOSIT_TRIGGER_CENTS;
-  const bonusNovo=()=>store.row("SELECT 1 x FROM referral_rewards WHERE kind='deposit' AND source_discord_id=? AND regra_gasto=1",id);
-  if(reached<1&&!gastou&&!bonusNovo())return 0;
-  let created=0;
-  store.tx(()=>{
-    const inviter=account.referred_by;
-    if(gastou)created+=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents,regra_gasto)
-      VALUES(?,?,?,?,?,?,1)`,inviter,"deposit",id,0,null,AFFILIATE_REWARD[0]).changes;
-    else{
-      // O gasto foi devolvido (compra reembolsada, estorno): o bônus da regra nova sai. Os antigos (regra_gasto=0) ficam.
-      const gone=store.run("DELETE FROM referral_rewards WHERE kind='deposit' AND source_discord_id=? AND regra_gasto=1",id);
-      if(gone.changes)store.audit("referral.spend-reward.reverted",null,id,"gasto devolvido");
-    }
-    for(let level=1;level<=reached;level++){
-      const a=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
-        VALUES(?,?,?,?,?,?)`,inviter,"affiliate",id,level,null,AFFILIATE_REWARD[level]);
-      const p=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
-        VALUES(?,?,?,?,?,?)`,id,"player",id,level,null,PLAYER_REWARD[level-1]);
-      created+=a.changes+p.changes;
-    }
-  });
-  return created;
+  const inviter=store.row("SELECT referred_by FROM user_accounts WHERE discord_id=?",id)?.referred_by;
+  if(!inviter)return 0;
+  // Bônus antigo do 1º gasto (regra de 21 Dez 2026 a 1 Jan 2027): se a compra foi devolvida, ele sai.
+  if(store.row("SELECT 1 x FROM referral_rewards WHERE kind='deposit' AND source_discord_id=? AND regra_gasto=1",id)&&siteSpent(id)<DEPOSIT_TRIGGER_CENTS){
+    store.run("DELETE FROM referral_rewards WHERE kind='deposit' AND source_discord_id=? AND regra_gasto=1",id);
+    store.audit("referral.spend-reward.reverted",null,id,"gasto devolvido");
+  }
+  return require("./convite").sync(id,String(inviter));
 }
 /** Depois de finalizar: confere todo mundo que jogou ou pagou inscrição naquele campeonato (o nível sai agora). */
 function syncTournament(tournamentId){
@@ -258,19 +216,15 @@ function dashboard(discordId){
   const code=inviteCode(discordId);
   const invited=store.all(`SELECT u.discord_id,u.display_name,u.username,u.avatar_hash,u.referred_at
     FROM user_accounts u WHERE u.referred_by=? ORDER BY u.referred_at DESC,u.discord_id`,discordId)
-    // "deposited" (nome antigo): já gastou R$ 20 no site, ou ganhou o bônus pela regra antiga do depósito.
-    .map(u=>({...u,level:playerLevel(u.discord_id),deposited:siteSpent(u.discord_id)>=DEPOSIT_TRIGGER_CENTS
-      ||Boolean(store.row("SELECT 1 x FROM referral_rewards WHERE kind='deposit' AND source_discord_id=?",u.discord_id))}));
+    .map(u=>({...u,convite:require("./convite").estado(u.discord_id)}));
   const rewards=store.all(`SELECT r.*,u.display_name source_name,u.avatar_hash source_avatar FROM referral_rewards r
     LEFT JOIN user_accounts u ON u.discord_id=r.source_discord_id WHERE r.discord_id=? ORDER BY r.id DESC LIMIT 60`,discordId);
   const withdrawals=store.all("SELECT * FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId);
-  // Quantos convidados já passaram por cada degrau da escada (sem mostrar o elo de cada um).
-  const reached=[invited.filter(u=>u.deposited).length,...[1,2,3].map(l=>invited.filter(u=>u.level>=l).length)];
   // Quanto cada convidado já rendeu para quem convidou (aba Convite mostra a lista, dono 2026-12-06).
-  const earnedRows=store.all("SELECT source_discord_id s,COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE discord_id=? AND kind!='player' GROUP BY source_discord_id",discordId);
+  const earnedRows=store.all("SELECT source_discord_id s,COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE discord_id=? AND kind NOT IN ('player','elo_ele') GROUP BY source_discord_id",discordId);
   const earnedBy=Object.fromEntries(earnedRows.map(r=>[String(r.s),Number(r.v)]));
   invited.forEach(u=>{u.earned=earnedBy[String(u.discord_id)]||0;});
-  return {code,invited,rewards,withdrawals,balance:balance(discordId),reached};
+  return {code,invited,rewards,withdrawals,balance:balance(discordId)};
 }
 
 /* Saque só por CPF (dono, 2026-12-03). Um CPF por conta: o primeiro saque liga o CPF à conta e
@@ -401,6 +355,6 @@ function decideWithdrawal(id,status,actor){
   store.audit("referral.withdrawal."+status,null,actor,JSON.stringify({id:Number(id)}));
 }
 
-module.exports={siteSpent,heldIncoming,withdrawalFeePct,withdrawalFee,payoutCents,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,approvedDeposits,
-  money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
+module.exports={siteSpent,heldIncoming,withdrawalFeePct,withdrawalFee,payoutCents,LEVELS,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,approvedDeposits,
+  money,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,
   syncPlayer,syncTournament,syncInvitees,balance,holdDays,dashboard,requestWithdrawal,cancelWithdrawal,pedirCancelamento,pixSaindo,startPayout,rejectOpenWithdrawals,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

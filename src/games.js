@@ -1,23 +1,24 @@
 "use strict";
 // Canonical game registry. 'legacy' keeps historical records unclassified;
 // never guess a title for old tournaments or guilds.
+// intro: uma frase curta, que cabe em duas linhas da carta (dono, 1 Jan 2027).
 const GAMES=Object.freeze([
   Object.freeze({id:"fate-trigger",name:"Fate Trigger",tag:"FT",type:"TACTICAL BATTLE ROYALE",
-    intro:"Entre na arena. Conquiste sua trajetória."}),
+    intro:"Escolha o seu herói e vença na tática."}),
   Object.freeze({id:"valorant",name:"VALORANT",tag:"VLR",type:"TACTICAL FPS",
-    intro:"Precisão, comunicação e decisões que fazem a diferença."}),
+    intro:"5 contra 5. Mira firme e time unido."}),
   Object.freeze({id:"superhero",name:"Super Hero",tag:"SH",type:"BATTLE ROYALE",
-    intro:"Reúna sua equipe. Faça parte de algo maior."}),
+    intro:"Junte o seu time e vire o herói da ilha."}),
   Object.freeze({id:"gta-vi",name:"GTA 6",tag:"GTA",type:"OPEN WORLD",
-    intro:"Monte sua crew. Domine as ruas."}),
+    intro:"Monte a sua crew e domine as ruas."}),
   // Entraram em 2026-11-23, a pedido do dono.
   Object.freeze({id:"free-fire",name:"Free Fire",tag:"FF",type:"BATTLE ROYALE MOBILE",
-    intro:"Caia na ilha com o seu squad. Booyah é de quem fica de pé."}),
+    intro:"Chame o squad e busque o Booyah."}),
   Object.freeze({id:"fortnite",name:"Fortnite",tag:"FN",type:"BATTLE ROYALE",
-    intro:"Construa, dispute e seja o último de pé."}),
+    intro:"Construa, atire e seja o último de pé."}),
   // El Rush (dono, 2026-12-19: "agora vamos promover o El Rush"): battle royale brasileiro, tema preto + amarelo.
   Object.freeze({id:"el-rush",name:"El Rush",tag:"ER",type:"BATTLE ROYALE",
-    intro:"Battle royale brasileiro em terceira pessoa. Caia na ilha e seja o último de pé."})
+    intro:"O battle royale brasileiro. Caia, lute e vença."})
 ]);
 // Saíram da lista de jogos (Capa Hero, dono, 2026-12-19). Não aparecem em listas nem formulários,
 // mas campeonatos, guildas e registros antigos com esse jogo continuam abrindo com o nome certo.

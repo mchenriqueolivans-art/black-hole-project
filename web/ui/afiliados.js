@@ -8,7 +8,7 @@
   "use strict";
   var root=document.querySelector("[data-aff]");
   if(!root)return;
-  var KEY="bh-aff-hide-money",MSG="bh-aff-msg-hh";
+  var KEY="bh-saldo",MSG="bh-aff-msg-hh";
   function load(k){try{return localStorage.getItem(k);}catch(e){return null;}}
   function save(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}
 
@@ -19,7 +19,8 @@
   function show(id,scroll){
     var start=root.getAttribute("data-aff-start")||"painel";
     if(ids.indexOf(id)<0)id=ids.indexOf(start)>=0?start:ids.indexOf("painel")<0?ids[0]:"painel";
-    [].forEach.call(panels,function(p){p.hidden=p.id!==id;});
+    // Só a cor muda de uma aba para a outra (dono, 2 Jan 2027): o brilho do fundo acompanha o cartão.
+    [].forEach.call(panels,function(p){p.hidden=p.id!==id;if(p.id===id)root.setAttribute("data-cor",p.getAttribute("data-cor")||"ouro");});
     [].forEach.call(tabs,function(t){var on=t.getAttribute("data-aff-tab")===id;t.classList.toggle("is-on",on);if(on)t.setAttribute("aria-current","true");else t.removeAttribute("aria-current");});
     if(scroll)window.scrollTo(0,0);
   }
@@ -48,13 +49,16 @@
       eye.setAttribute("aria-label",label);eye.title=label;
     }
   }
-  var hidden=load(KEY)==="1";
+  // Mesma escolha do olho da carteira (ui/carteira.js): vale em todas as páginas até apertar de novo.
+  var hidden=load(KEY)==="0";
   apply(hidden);
-  if(eye)eye.addEventListener("click",function(){hidden=!hidden;apply(hidden);save(KEY,hidden?"1":"0");});
+  function grava(h){hidden=h;apply(h);save(KEY,h?"0":"1");document.dispatchEvent(new CustomEvent("bh:olho",{detail:{ver:!h}}));}
+  document.addEventListener("bh:olho",function(e){if(e.detail&&e.detail.ver===hidden){hidden=!e.detail.ver;apply(hidden);}});
+  if(eye)eye.addEventListener("click",function(){grava(!hidden);});
   var hideDefault=root.querySelector("[data-aff-hide-default]");
   if(hideDefault){
     hideDefault.checked=hidden;
-    hideDefault.addEventListener("change",function(){hidden=hideDefault.checked;apply(hidden);save(KEY,hidden?"1":"0");});
+    hideDefault.addEventListener("change",function(){grava(hideDefault.checked);});
   }
 
   [].forEach.call(root.querySelectorAll("[data-pct]"),function(bar){

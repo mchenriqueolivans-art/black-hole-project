@@ -13,7 +13,12 @@
   document.addEventListener("bh:tela",function(){if(box&&!box.hidden)box.hidden=true;anchor=null;procura();});
   var csrf=csrfMeta.getAttribute("content");
   var HIDDEN="R$ •••••";
-  var state={data:null,show:false,tab:"dep",amount:5000,note:"",noteKind:"",busy:false,confirm:null,pix:null,saq:novoSaque()};
+  // O olho vale para o site todo (dono, 2 Jan 2027: "se eu deixar visível, fica visível até eu apertar de novo"): a escolha
+  // fica neste aparelho (bh-saldo) e a mesma chave serve à Carteira, à aba Afiliados e à Partida Valendo.
+  // O último saldo fica só nesta aba (sessionStorage), para aparecer na hora ao trocar de página.
+  var dono=document.querySelector('meta[name="bh-me"]'),OLHO="bh-saldo",ULTIMO="bh-saldo-valor-"+(dono?dono.getAttribute("content"):"");
+  function lembrado(){try{return localStorage.getItem(OLHO)==="1";}catch(e){return false;}}
+  var state={data:null,show:lembrado(),tab:"dep",amount:5000,note:"",noteKind:"",busy:false,confirm:null,pix:null,saq:novoSaque()};
   var box=null,anchor=null,topo=0,fora=false,janela=null;
   var TICKET="https://discord.com/channels/1543646911444291637/1581526389050576937";
 
@@ -45,15 +50,25 @@
     if(body){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body);}
     return fetch(url,opt).then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok)throw new Error(j.message||"Não deu certo. Tente de novo.");return j;});});
   }
+  function saldoTxt(){if(state.data)return brl(state.data.available);try{return sessionStorage.getItem(ULTIMO)||"";}catch(e){return "";}}
+  /** Mostra ou esconde em todo lugar. grava=false: só repete o que outro olho (ou outra aba do navegador) já gravou. */
+  function mostra(v,grava){
+    state.show=v;
+    if(grava){try{localStorage.setItem(OLHO,v?"1":"0");if(!v)sessionStorage.removeItem(ULTIMO);}catch(e){}document.dispatchEvent(new CustomEvent("bh:olho",{detail:{ver:v}}));}
+    paintPills();if(v&&!state.data)load();else render();
+  }
+  document.addEventListener("bh:olho",function(e){if(e.detail&&e.detail.ver!==state.show)mostra(e.detail.ver,false);});
+  window.addEventListener("storage",function(e){if(e.key===OLHO)document.dispatchEvent(new CustomEvent("bh:olho",{detail:{ver:e.newValue==="1"}}));});
   function paintPills(){
     pills.forEach(function(p){
       var v=p.querySelector("[data-wallet-pill]");
-      if(v)v.textContent=state.show&&state.data?brl(state.data.available):HIDDEN;
+      if(v)v.textContent=state.show&&saldoTxt()?saldoTxt():HIDDEN;
       p.classList.toggle("is-shown",state.show);
     });
   }
   function load(){
     return api("GET","/api/carteira").then(function(d){state.data=d;render();paintPills();
+        try{if(state.show)sessionStorage.setItem(ULTIMO,brl(d.available));else sessionStorage.removeItem(ULTIMO);}catch(e){}
         document.dispatchEvent(new CustomEvent("bh:saldo",{detail:{texto:brl(d.available)}}));})
       .catch(function(e){state.note=e.message;state.noteKind="err";render();});
   }
@@ -73,7 +88,8 @@
     bal.appendChild(el("b",state.show?"":"is-hidden",state.show&&d?brl(d.available):"R$ •••••"));
     var eye=el("button","bh-wallet-eye"+(state.show?" is-on":""));eye.type="button";
     eye.setAttribute("aria-label",state.show?"Esconder saldo":"Mostrar saldo");eye.setAttribute("aria-pressed",String(state.show));
-    eye.addEventListener("click",function(){state.show=!state.show;render();paintPills();});
+    eye.title=state.show?"Esconder saldo":"Mostrar saldo";
+    eye.addEventListener("click",function(){mostra(!state.show,true);});
     bal.appendChild(eye);box.appendChild(bal);
 
     var seg=el("div","bh-wallet-seg");seg.setAttribute("role","tablist");
@@ -453,7 +469,9 @@
     box.hidden=true;pills.forEach(function(p){p.setAttribute("aria-expanded","false");});
     if(anchor)anchor.focus({preventScroll:true});
   }
-  document.addEventListener("click",function(e){var p=e.target.closest?e.target.closest("[data-wallet-open]"):null;if(!p)return;e.preventDefault();if(box&&!box.hidden)close();else open(p);});
+  document.addEventListener("click",function(e){var p=e.target.closest?e.target.closest("[data-wallet-open]"):null;if(!p)return;e.preventDefault();
+    if(e.target.closest("[data-wallet-olho]")){mostra(!state.show,true);return;}   // o olho do topo só mostra ou esconde
+    if(box&&!box.hidden)close();else open(p);});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!janela)close();});
   function dentro(t){return !!box&&(box.contains(t)||pills.some(function(p){return p.contains(t);}));}
   // Selecionar o texto do campo e soltar o mouse fora também virava um "clique fora": vale onde o toque começou.
@@ -465,6 +483,7 @@
     close();
   });
   window.addEventListener("resize",place);
+  if(state.show){paintPills();load();}   // deixou visível: já entra visível em qualquer página
 
   // Volta do Mercado Pago: /?carteira=deposito (pago ou pendente) ou /?carteira=falha.
   var q=new URLSearchParams(location.search).get("carteira");

@@ -129,4 +129,3 @@
 @media (prefers-reduced-motion:reduce){.bh-look-fundo i,.bh-look-fundo i::after,.bh-look-ava img,.bh-look-ava::before,.bh-look-nome{animation-duration:12s!important}}
 .bh-ap-thumb .bh-look-fundo[data-fundo="padrao"]{display:block;background:linear-gradient(150deg,rgba(255,255,255,.08),rgba(124,58,237,.08)),#120f1c}
 .bh-ap-op.is-locked .bh-ap-thumb>.bh-look-fundo,.bh-ap-op.is-locked .bh-ap-ring img,.bh-ap-op.is-locked .bh-ap-nick{filter:grayscale(.7) brightness(.55)}
-.bh-mv-pv .bh-look-fundo{z-index:-1}

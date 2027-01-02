@@ -64,6 +64,7 @@ const MARKET_TILES=[
   {kind:"mercado",title:"Mercado",text:"Compre e venda com preço fixo, sem esperar.",art:"<i></i><i></i><i></i><i></i><i></i><i></i>"}
 ];
 
+const SETA_VOLTA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5.5 4.5 12l6.5 6.5"/></svg>';
 const fmtDate=iso=>{
   const d=new Date(iso);
   return Number.isNaN(d.getTime())?"":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric",timeZone:"America/Sao_Paulo"});
@@ -451,7 +452,7 @@ function gameShellAntigo(game,tournaments,{session,requestedType,filtros={},logi
   const nadaCel=tryAsset(`images/inicio-f-${game.id}.webp`);
   const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${nadaCel?`<picture><source media="(max-width:899px)" srcset="${h(nadaCel)}">${sideImg}</picture>`:sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
-<a class="bh-gx-back" href="/jogo/${h(game.id)}">← Voltar para ${h(game.name)}</a>
+<a class="bh-gx-back" href="/jogo/${h(game.id)}">${SETA_VOLTA}<span>Voltar para ${h(game.name)}</span></a>
 ${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`:groups}
     ${nextBox}
@@ -586,11 +587,11 @@ function gameChooser(game){
   // (geradas no ElevenLabs, personagens originais). São a imagem principal da página: prioridade alta.
   const seta='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const item=(label,description,go,href,img)=>`<a class="bh-game-module" href="${href}">
-    <span class="bh-game-module-face"><img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 1024w" sizes="(max-width:719px) 68vw, 470px" alt="" width="1024" height="1536" loading="eager" fetchpriority="high" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span></span>
+    <span class="bh-game-module-face"><img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 1024w" sizes="(max-width:719px) 68vw, 470px" alt="" width="1024" height="1536" loading="eager" fetchpriority="high" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span></span><i class="bh-game-module-luz" aria-hidden="true"></i>
     <span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">${go} ${seta}</span></span></a>`;
   // Partida Valendo (dono, 20 Dez 2026): terceira placa, só nos jogos que têm (por enquanto o El Rush).
   const valendo=require("../../src/partida-valendo").JOGOS.has(game.id);
-  const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
+  const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">${SETA_VOLTA}<span>Todos os jogos</span></a>
     <h1 class="bh-visually-hidden">${h(game.name)}: escolha um módulo</h1>
     <nav class="bh-game-modules${valendo?" is-3":""}" data-som-lobby aria-label="Módulos de ${h(game.name)}">
     ${item("CAMPEONATOS","Inscreva o seu time, veja a chave e os resultados.","Ver campeonatos",base+"/campeonatos","images/modulo-campeonatos")}

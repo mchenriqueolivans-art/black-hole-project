@@ -5,7 +5,7 @@
  *   GET  /jogo/:jogo/valendo   criar sala, procurar partida, salas abertas
  *   GET  /valendo/:id          a partida (lados, pagar, senha, resultado)
  *   POST /valendo/criar | entrar | pagar | pix | sair | resultado | squad | squad/entrar | squad/sair | squad/expulsar | convite/cancelar | procurar | parar
- *        | votar | sala/combinar | sala/aceitar (time da sala: capitão e quem paga) | revanche | chat | chat/denunciar
+ *        | votar | sala/combinar | sala/pronto | iniciar (time da sala: capitão, quem paga, pronto e começar) | revanche | chat | chat/denunciar
  *   GET  /valendo/:id/chat     mensagens novas do chat da partida (JSON)
  *        | mudar (modo/valor com o squad montado) | convidar (chama amigo: popup de 15 s) | amigo (pedido de amizade) | codigo (sala)
  */
@@ -18,7 +18,7 @@ const POSTS=new Set(["/valendo/criar","/valendo/entrar","/valendo/pagar","/valen
   "/valendo/squad","/valendo/squad/codigo","/valendo/combinar","/valendo/squad/entrar","/valendo/squad/sair","/valendo/squad/expulsar","/valendo/convite/cancelar","/valendo/procurar","/valendo/pronto","/valendo/parar",
   "/valendo/mudar","/valendo/convidar","/valendo/amigo","/valendo/codigo",
   "/valendo/iniciar","/valendo/trocar","/valendo/remover","/valendo/lider","/valendo/cancelar","/valendo/assistir","/valendo/assistir/sair","/valendo/sala/convidar",
-  "/valendo/votar","/valendo/sala/combinar","/valendo/sala/aceitar","/valendo/revanche","/valendo/chat","/valendo/chat/denunciar"]);
+  "/valendo/votar","/valendo/sala/combinar","/valendo/sala/pronto","/valendo/revanche","/valendo/chat","/valendo/chat/denunciar"]);
 const CHAT_RE=/^\/valendo\/(\d{1,9})\/chat$/;
 const isPath=path=>HUB_RE.test(path)||PARTIDA_RE.test(path)||CHAT_RE.test(path)||POSTS.has(path);
 const json=(res,status,data)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});res.end(JSON.stringify(data));};
@@ -87,27 +87,23 @@ async function post(res,path,form,session,{redirect,payHandoff}){
   try{
     if(path==="/valendo/criar"){
       const p=pv.criarSala(me,{gameId:jogo,nome:form.get("nome"),senha:form.get("senha"),modoJogo:"clash",porTime:form.get("por_time"),   // só Clash (dono, 31 Dez 2026)
-        rodadas:form.get("rodadas"),opcoes:form.getAll("opcoes"),valor:form.get("valor"),salaJogo:form.get("sala"),
-        paga:form.get("paga"),premioModo:form.get("premio_modo"),patrocinio:form.get("patrocinio")},
-        {sairDaFila:form.get("sair_fila")==="1"});
-      redirect(res,back(p.id)+q(p.paga==="capitao"?"Sala criada! O seu time inteiro está pago. Chame os amigos em Convidar amigos.":"Sala criada! A sua parte está paga. Chame a galera em Convidar amigos."));return true;
+        rodadas:form.get("rodadas"),opcoes:form.getAll("opcoes"),valor:form.get("valor"),salaJogo:form.get("sala")},{sairDaFila:form.get("sair_fila")==="1"});
+      redirect(res,back(p.id)+q("Sala criada! Chame a galera em Convidar amigos."));return true;
     }
-    if(path==="/valendo/entrar"){const p=pv.entrar(me,id,form.get("lado"));redirect(res,back(p.id)+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":p.paga!=="capitao"?"Você entrou! A sua parte está paga."
-      :pv.custoVaga(p,form.get("lado"))===0&&pv.ver(p,me).eu?.capitao?"Time aberto! Você pagou por todos. Chame os seus amigos.":"Você entrou! O capitão já pagou a sua vaga."));return true;}
+    // Entrar é de graça (dono, 1 Jan 2027): a parte sai da carteira no Pronto.
+    if(path==="/valendo/entrar"){const p=pv.entrar(me,id,form.get("lado"));redirect(res,back(p.id)+q("Você entrou! A sua parte só é paga no Pronto."));return true;}
     if(path==="/valendo/pagar"){const p=pv.pagar(me,id);redirect(res,(p.status==="pagando"?"/jogo/"+p.game_id+"/valendo":back(p.id))+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Pago. Esperando os outros jogadores."));return true;}
     if(path==="/valendo/pix"){
       const p=pv.partida(id);
       if(!p)throw Object.assign(new Error("Partida não encontrada."),{expose:true});
-      const lado=Number(form.get("lado"))||null;
-      // Capitão pagando tudo: o Pix é do time inteiro; vaga que ele já pagou entra direto, sem Pix.
-      const custo=p.status==="aberta"?pv.custoVaga(p,lado):(pv.ver(p,me).eu||{parte:p.valor_cents}).parte;
-      if(!custo&&p.status!=="aberta"){pv.pagar(me,p.id);redirect(res,"/jogo/"+p.game_id+"/valendo"+q("Pago. Esperando os outros jogadores."));return true;}
-      if(!custo){pv.entrar(me,p.id,lado);redirect(res,back(p.id)+q("Você entrou! O capitão já pagou a sua vaga."));return true;}
-      const out=await require("../wallet").startDeposit(me,custo,{valendoId:p.id,valendoLado:lado,minCents:Math.min(500,custo)});
+      if(p.status!=="pagando")throw Object.assign(new Error("Essa partida não está esperando pagamento."),{expose:true});
+      const custo=(pv.ver(p,me).eu||{parte:p.valor_cents}).parte;
+      if(!custo){pv.pagar(me,p.id);redirect(res,"/jogo/"+p.game_id+"/valendo"+q("Pago. Esperando os outros jogadores."));return true;}
+      const out=await require("../wallet").startDeposit(me,custo,{valendoId:p.id,minCents:Math.min(500,custo)});
       if(out.simulated){const now=pv.partida(p.id);redirect(res,(now&&now.status==="pagando"?"/jogo/"+now.game_id+"/valendo":back(p.id))+q("Pix confirmado (teste)."));return true;}
       payHandoff(out.url,"pagamento com Pix");return true;
     }
-    if(path==="/valendo/sair"){const p=pv.sair(me,id);redirect(res,(p.origem==="sala"?hub+"?modo=sala&":p.status==="cancelada"?back(p.id)+"?":hub+"?")+"ok="+encodeURIComponent("Você saiu da partida. O que você pagou voltou para a carteira."));return true;}
+    if(path==="/valendo/sair"){const p=pv.sair(me,id);redirect(res,(p.origem==="sala"?hub+"?modo=sala&":p.status==="cancelada"?back(p.id)+"?":hub+"?")+"ok="+encodeURIComponent("Você saiu da partida."));return true;}
     if(path==="/valendo/resultado"){const p=pv.reportar(me,id,form.get("vencedor"),form.get("prova"));
       redirect(res,back(p.id)+q(p.status==="finalizada"?"Resultado confirmado. O prêmio já caiu na carteira de quem ganhou.":p.status==="disputa"?"Os capitães discordaram. A staff vai decidir.":"Resultado enviado. Esperando o outro capitão."));return true;}
     // Negar partida (dono, 29 Dez 2026): pausa a partida e o saque dos jogadores e leva para o ticket do Discord.
@@ -130,22 +126,21 @@ async function post(res,path,form,session,{redirect,payHandoff}){
     // Time da sala e revanche (dono, 31 Dez 2026).
     if(path==="/valendo/votar"){pv.votar(me,id,form.get("alvo"));redirect(res,back(id));return true;}
     if(path==="/valendo/sala/combinar"){
-      const le=pre=>leMapa(form,pre);
-      pv.combinarSala(me,id,form.get("padrao")==="1"?{}:{paga:le("paga_"),recebe:form.get("recebe_modo")==="igual"?null:le("recebe_")});
-      redirect(res,back(id)+q(pv.ver(pv.partida(id),me).time?.proposta?"Divisão enviada. Vale quando todos do time aceitarem.":"Cada um paga a sua parte de novo."));return true;}
-    if(path==="/valendo/sala/aceitar"){
-      const sim=form.get("sim")==="1",p=pv.responderProposta(me,id,sim,form.get("termo"));
-      redirect(res,back(id)+q(!sim?"Você recusou. Nada mudou.":pv.ver(p,me).time?.proposta?"Você aceitou. Falta o resto do time.":"Combinado! Todos aceitaram."));return true;}
+      const le=pre=>leMapa(form,pre),modo=form.get("modo");
+      pv.combinarSala(me,id,modo==="capitao"?{modo}:modo==="cada"||form.get("padrao")==="1"?{}:{paga:le("paga_"),recebe:form.get("recebe_modo")==="igual"?null:le("recebe_")});
+      redirect(res,back(id));return true;}
+    if(path==="/valendo/sala/pronto"){
+      const p=pv.darPronto(me,id,form.get("sim")!=="0",form.get("termo"));redirect(res,back(id)+(p.status==="aberta"?"":q("Valendo! A senha da sala apareceu para todos.")));return true;}
     if(path==="/valendo/revanche"){
       const sim=form.get("sim")!=="0",o=pv.pedirRevanche(me,id,sim);
       redirect(res,o.nova?back(o.nova.id)+q("Revanche valendo! Mesmos times, mesmo valor."):back(id)+(o.sem?q("",o.sem.nome+" "+o.sem.motivo+". A revanche não começou."):q(sim?"Você quer revanche. Começa quando todos aceitarem.":"Você desistiu da revanche.")));return true;}
-    // Sala personalizada: dono aperta JOGAR, troca de vaga, passa liderança, remove, edita, cancela; espectadores; convite.
-    if(path==="/valendo/iniciar"){pv.iniciar(me,id);redirect(res,back(id)+q("Valendo! A senha da sala apareceu para todos."));return true;}
+    // Sala personalizada: capitão aperta COMEÇAR, troca de vaga, passa liderança, remove, edita, cancela; espectadores; convite.
+    if(path==="/valendo/iniciar"){const p=pv.comecar(me,id);redirect(res,back(id)+(p.status==="aberta"?"":q("Valendo! A senha da sala apareceu para todos.")));return true;}
     if(path==="/valendo/trocar"){pv.trocar(me,id,form.get("lado"));redirect(res,back(id));return true;}
-    if(path==="/valendo/remover"){pv.remover(me,id,form.get("alvo"));redirect(res,back(id)+q("Jogador expulso. O que ele pagou voltou para a carteira dele."));return true;}
-    if(path==="/valendo/lider"){pv.passarLideranca(me,id,form.get("alvo"));redirect(res,back(id)+q("Sala passada. Agora ele aperta JOGAR."));return true;}
-    if(path==="/valendo/cancelar"){pv.cancelarSala(me,id);redirect(res,hub+"?modo=sala&ok="+encodeURIComponent("Sala cancelada. Todos receberam de volta."));return true;}
-    if(path==="/valendo/assistir"){pv.assistir(me,id);redirect(res,back(id)+q("Você está assistindo. A senha aparece quando o dono apertar JOGAR."));return true;}
+    if(path==="/valendo/remover"){pv.remover(me,id,form.get("alvo"));redirect(res,back(id)+q("Jogador expulso."));return true;}
+    if(path==="/valendo/lider"){pv.passarLideranca(me,id,form.get("alvo"));redirect(res,back(id)+q("Sala passada."));return true;}
+    if(path==="/valendo/cancelar"){pv.cancelarSala(me,id);redirect(res,hub+"?modo=sala&ok="+encodeURIComponent("Sala fechada. Quem tinha pago recebeu de volta."));return true;}
+    if(path==="/valendo/assistir"){pv.assistir(me,id);redirect(res,back(id)+q("Você está assistindo. A senha aparece quando a partida começar."));return true;}
     if(path==="/valendo/assistir/sair"){pv.pararDeAssistir(me,id);redirect(res,hub+"?modo=sala");return true;}
     if(path==="/valendo/sala/convidar"){const r=pv.convidarSala(me,id,form.get("para"));redirect(res,back(id)+q("Chamamos "+r.para.name+". O convite aparece para ele por 15 segundos."));return true;}
     if(path==="/valendo/codigo"){const p=pv.partidaPorCodigo(form.get("codigo"));redirect(res,back(p.id));return true;}

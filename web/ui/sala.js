@@ -741,11 +741,12 @@
   });
   var saldoEl=$("[data-tl-saldo]"),saldoEye=$("[data-tl-saldo-eye]");
   function pintaSaldo(){
-    if(!saldoEl||!saldoEye)return;var off=false;try{off=localStorage.getItem("bh-pv-saldo-oculto")==="1";}catch(_){}
+    if(!saldoEl||!saldoEye)return;var off=false;try{off=localStorage.getItem("bh-saldo")==="0";}catch(_){}   // mesma escolha da carteira
     saldoEl.textContent=off?"R$ •••••":saldoEl.getAttribute("data-tl-saldo");
     saldoEye.classList.toggle("is-off",off);saldoEye.setAttribute("aria-pressed",off?"true":"false");saldoEye.setAttribute("aria-label",off?"Mostrar saldo":"Esconder saldo");
   }
-  if(saldoEye)saldoEye.addEventListener("click",function(){var off=false;try{off=localStorage.getItem("bh-pv-saldo-oculto")==="1";localStorage.setItem("bh-pv-saldo-oculto",off?"0":"1");}catch(_){}pintaSaldo();});
+  if(saldoEye)saldoEye.addEventListener("click",function(){var off=false;try{off=localStorage.getItem("bh-saldo")==="0";localStorage.setItem("bh-saldo",off?"1":"0");}catch(_){}pintaSaldo();document.dispatchEvent(new CustomEvent("bh:olho",{detail:{ver:off}}));});
+  document.addEventListener("bh:olho",pintaSaldo);
   pintaSaldo();
 
   // ---- painel de convite (capitão) ----

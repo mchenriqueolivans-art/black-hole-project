@@ -6,8 +6,12 @@
  */
 .bh-gs{position:relative;padding-block:clamp(2rem,5vw,4rem)}
 .bh-gs-head{margin-bottom:var(--bh-space-6)}
-.bh-gs-head h1{margin:0 0 .5rem;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.3rem + 3vw,3.6rem);line-height:1.02;color:var(--bh-white)}
-.bh-gs-head p{margin:0;color:var(--bh-violet-soft);font-size:var(--bh-text-lg)}
+/* Título "Cor do jogo" (dono, 1 Jan 2027): duas placas; a segunda tem a cor do jogo da frente (--gt, ui/games-ring.js). No
+   celular é a cor do jogo em destaque. Sem script, roxa. */
+.bh-gs{--gt:167,139,250}
+.bh .bh-gs-head h1{display:flex;align-items:center;justify-content:center;max-width:none;margin:0 0 .28em;font:italic 900 clamp(1.5rem,7.6vw,2.6rem)/1 "BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:0;text-transform:uppercase;white-space:nowrap;filter:drop-shadow(0 0 .5em rgba(var(--gt),.5))}
+.bh-gs-head h1>*{padding:.1em .5em .16em;color:#0b0714;font-weight:900;clip-path:polygon(.32em 0,100% 0,calc(100% - .32em) 100%,0 100%)}.bh-gs-head h1 span{background:#fff}.bh-gs-head h1 b{margin-left:-.2em;background:rgb(var(--gt));transition:background .4s}
+.bh-gs-head p{max-width:none;margin:0;text-align:center;color:var(--bh-violet-soft);font-size:var(--bh-text-lg)}
 .bh-gs-ring{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:var(--bh-space-4)}
 .bh-gs-slot{position:relative;display:block}
 .bh-gs-slot .bh-gc{height:100%}
@@ -19,8 +23,8 @@ html.bh-gs-lock .bh-footer{display:none}
 .bh-gs.is-live{padding-block:0}
 .bh-gs.is-live .bh-gs-pin{position:sticky;top:0;height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:clip;padding-top:5.5rem;padding-bottom:1.4rem}
 .bh-gs.is-live .bh-gs-head{margin:0 auto;text-align:center}
-.bh-gs.is-live .bh-gs-head h1{font-size:clamp(1.7rem,1.1rem + 2vw,2.9rem);max-width:none;margin-inline:auto;text-align:center}
-.bh-gs.is-live .bh-gs-head p{font-size:var(--bh-text-md);max-width:none;margin-inline:auto;text-align:center}
+.bh .bh-gs.is-live .bh-gs-head h1{font-size:clamp(2.2rem,min(4vw,6.6vh),3.5rem)}
+.bh-gs.is-live .bh-gs-head p{font-size:var(--bh-text-md);max-width:none;margin:0 auto .8rem;text-align:center}
 .bh-gs.is-live .bh-gs-stage{position:relative;display:grid;place-items:center;min-height:0;perspective:1500px;perspective-origin:50% 42%}
 .bh-gs.is-live .bh-gs-glow{display:block;transition:background .6s ease;position:absolute;left:50%;top:50%;width:min(70rem,96vw);aspect-ratio:2.1;transform:translate(-50%,-46%);pointer-events:none;
   background:radial-gradient(closest-side,rgba(124,58,237,.42),rgba(124,58,237,.12) 55%,transparent 75%)}
@@ -71,16 +75,32 @@ html.bh-gs-rolling .bh-gs.is-live .bh-gs-slot.is-front .bh-gc::after{animation-p
 .bh-gs-dots button:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px}
 .bh-gs-hint{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bh-violet-mute)}
 
-/* A carta do jogo (.bh-gc) mora em ui.css: é a mesma no /ranking e em Minhas guildas. */
+/* A carta do jogo (.bh-gc) mora em ui.css: é a mesma em Minhas guildas. */
 .bh-gc-go em{font-style:normal}
+
+/* Carta "Limpo" (dono, 1 Jan 2027): selo em cima; embaixo só o nome, a descrição e a seta redonda na cor do jogo, sobre um
+   fio da mesma cor. Tudo medido na largura da carta (cqw). O celular tem a carta dele, mais abaixo. */
+@media (min-width:900px){
+  .bh-gs-slot{container-type:inline-size}
+  .bh-gs .bh-gc{justify-content:flex-end}.bh-gs .bh-gc-top{display:none}
+  .bh-gs .bh-gc-shade{background:linear-gradient(0deg,rgba(3,2,8,.94) 8%,rgba(3,2,8,.62) 27%,rgba(3,2,8,0) 47%)}
+  .bh-gs .bh-gc-body{gap:1.6cqw;padding:0 6cqw 6.5cqw}
+  .bh-gs .bh-gc-body::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.3cqw;background:rgb(var(--gc))}
+  .bh-gs .bh-gc-body strong,.bh-gs .bh-gc-intro,.bh-gs-title{font-family:"BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;font-style:italic;font-stretch:100%;letter-spacing:0}
+  .bh-gs .bh-gc-body strong{font-weight:900;font-size:15cqw;line-height:1;text-transform:uppercase}.bh-gs .bh-gc--longo strong{font-size:13.2cqw}
+  .bh-gs .bh-gc-intro{max-width:67cqw;color:#fff;font-weight:800;font-size:6.7cqw;line-height:1.16;text-wrap:balance;text-shadow:0 1px 5px #000}.bh-gc-intro span{display:inline-block}
+  .bh-gs .bh-gc-live{position:absolute;left:5cqw;top:5cqw;gap:1.8cqw;padding:1.3cqw 3.4cqw;border:0;background:rgba(6,20,14,.78);color:#8df0b0;font-size:max(.72rem,3.9cqw);letter-spacing:0}
+  .bh-gs .bh-gc-go{position:absolute;right:6cqw;bottom:7cqw;width:17cqw;height:17cqw;margin:0;border-radius:50%;background:rgb(var(--gc));color:#0b0714;font-size:0}
+  .bh-gs .bh-gc-go i{position:absolute;inset:0;display:grid;place-items:center}.bh-gs .bh-gc:hover .bh-gc-go i{transform:translateX(1cqw)}.bh-gs .bh-gc-go svg{width:9cqw;height:9cqw}
+  .bh-gs-title{font-weight:900;font-size:1.5rem;line-height:1}
+}
 
 /* ---------- celular (dono, 30 Dez 2026, layout 2 "Destaque e grade"): o mais jogado grande e seis em grade, numa tela só ---------- */
 @font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
 @media (max-width:899px){
   .bh-gs:not(.is-live){--sobra:calc(100svh - 61px - 74px - 108px);padding-block:14px 12px}
   .bh-gs:not(.is-live) .bh-gs-head{margin-block:0 14px;text-align:center}.bh-gs:not(.is-live) .bh-gs-head p{display:none}
-  .bh .bh-gs:not(.is-live) .bh-gs-head h1{display:flex;align-items:center;justify-content:center;gap:.26em;max-width:none;margin:0;font:italic 900 clamp(1.45rem,7.8vw,2.6rem)/1 "BH Barlow C","Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;text-transform:uppercase;white-space:nowrap}
-  .bh-gs:not(.is-live) .bh-gs-head h1 span{padding:.04em .58em .12em .5em;background:linear-gradient(100deg,#6d28d9,#8b5cf6);clip-path:polygon(.32em 0,100% 0,calc(100% - .32em) 100%,0 100%)}
+  .bh .bh-gs:not(.is-live) .bh-gs-head h1{margin:0}
   .bh-gs:not(.is-live) .bh-gs-ring{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:620px}.bh-gs:not(.is-live) .bh-gs-slot:first-child{grid-column:1/-1}
   .bh-gs:not(.is-live) .bh-gc{height:clamp(84px,calc(var(--sobra)*.31),250px);min-height:0;justify-content:flex-end;padding:0;border:0;border-radius:14px;box-shadow:0 0 0 2px rgba(var(--gc),.6);transform:none}
   .bh-gs:not(.is-live) .bh-gc-art{object-position:50% 14%;transform:none}.bh-gs:not(.is-live) .bh-gc-shade{background:linear-gradient(0deg,rgba(5,3,10,.95) 12%,rgba(5,3,10,0) 56%)}

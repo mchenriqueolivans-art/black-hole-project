@@ -7,6 +7,8 @@
   "use strict";
   var ctx=null,sons={},ultimo=0,sobre=null,px=-1,py=-1,passando=null,AC=window.AudioContext||window.webkitAudioContext;
   var ligado=function(){try{return localStorage.getItem("bh-som")!=="0";}catch(e){return true;}};
+  // Nos lobbies, passar o mouse e clicar seguem a barrinha de Sons da Partida Valendo (0 a 100).
+  var forca=function(){if(!lobby)return 1;try{var v=localStorage.getItem("bh-pv-som-vol");return v!==null&&v!==""?Math.min(100,Math.max(0,Number(v)||0))/100:localStorage.getItem("bh-pv-som")==="0"?0:1;}catch(e){return 1;}};
   function abre(){if(!ctx&&AC)try{ctx=new AC();}catch(e){}return ctx;}
   var lobby=!!document.querySelector("[data-pv-sons]"),DO_SITE=/^(passa|clica|aba)$/;
   var ENDERECO=function(n,doLobby){return n==="tatico"?"/sons/pv-clique.mp3":"/sons/"+(!doLobby&&DO_SITE.test(n)?"site-":"")+n+".wav";};
@@ -15,11 +17,11 @@
     return sons[u];
   }
   function toca(n,doLobby){
-    if(!ligado()||!abre())return;
+    var vol=forca();if(!ligado()||!vol||!abre())return;
     // O navegador só libera som depois do primeiro clique: até lá fica quieto, sem acumular.
     if(ctx.state!=="running")ctx.resume().catch(function(){});
     var pedido=Date.now();
-    carrega(ENDERECO(n,lobby||doLobby)).then(function(b){if(!b||ctx.state!=="running"||(n==="passa"&&Date.now()-pedido>250))return;var s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);
+    carrega(ENDERECO(n,lobby||doLobby)).then(function(b){if(!b||ctx.state!=="running"||(n==="passa"&&Date.now()-pedido>250))return;var s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=vol;s.buffer=b;s.connect(g);g.connect(ctx.destination);
       if(n==="passa"){if(passando)try{passando.stop();}catch(e){}passando=s;}
       s.start();});
   }
@@ -28,7 +30,7 @@
   var acha=function(e){var b=e.target&&e.target.closest?e.target.closest(BOTAO):null;return b&&!b.disabled&&b.getAttribute("aria-disabled")!=="true"?b:null;};
   var lob=function(b){return !!b.closest("[data-som-lobby]");};
   document.addEventListener("pointerover",function(e){
-    if(e.pointerType&&e.pointerType!=="mouse")return;
+    if(e.pointerType&&e.pointerType!=="mouse"||!document.hasFocus())return;   // outro programa na frente: passar o mouse por cima fica mudo
     // Soa toda vez que o mouse entra no botão (dono, 1 Jan 2027). Andar dentro do mesmo botão não repete, e a tela que se
     // atualiza embaixo do mouse parado também não.
     var b=acha(e),parado=e.clientX===px&&e.clientY===py;px=e.clientX;py=e.clientY;

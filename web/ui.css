@@ -82,6 +82,21 @@ html::-webkit-scrollbar-button{display:none;width:0;height:0}
 .bh-nav a[aria-current="page"]:hover{color:#cdb8ff}
 .bh-account>summary[aria-current="page"]{border-color:rgba(167,139,250,.55)}
 .bh-header .bh-nav>a[aria-current="page"]::after{content:"";position:absolute;left:.75rem;right:.75rem;bottom:-.6rem;height:2px;border-radius:2px;background:#a78bfa;box-shadow:0 0 12px rgba(167,139,250,.9)}
+/* Mouse em cima do menu (dono, 1 Jan 2027: "quero que brilhe quando passe por cima"): uma luz roxa acende atrás, as letras
+   ficam brancas e brilhando, um reflexo passa por elas e o traço de baixo abre do meio. Perfil e carteira acendem também. */
+@media (hover:hover) and (min-width:721px){
+  .bh-header .bh-nav>a{isolation:isolate}
+  .bh-header .bh-nav>a::before{content:"";position:absolute;z-index:-1;inset:-.7rem -.35rem;pointer-events:none;background:radial-gradient(50% 50% at 50% 52%,rgba(167,139,250,.55),rgba(124,58,237,.22) 48%,transparent 100%);opacity:0;transform:scale(.6);transition:opacity .22s ease,transform .32s cubic-bezier(.2,.9,.3,1.3)}
+  .bh-header .bh-nav>a:hover::before,.bh-header .bh-nav>a:focus-visible::before{opacity:1;transform:none}
+  .bh-header .bh-nav>a:not(.bh-nav-cta):hover{color:#fff;text-shadow:0 0 5px rgba(255,255,255,.65),0 0 16px #a78bfa,0 0 32px rgba(139,92,246,.95)}
+  .bh-header .bh-nav>a:not(.bh-nav-cta,[aria-current="page"])::after{content:"";position:absolute;left:.75rem;right:.75rem;bottom:-.6rem;height:2px;border-radius:2px;background:#d8ccff;box-shadow:0 0 14px 1px rgba(167,139,250,1);transform:scaleX(0);opacity:0;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+  .bh-header .bh-nav>a:not(.bh-nav-cta,[aria-current="page"]):hover::after{transform:none;opacity:1}
+  .bh-header .bh-nav>a[aria-current="page"]:hover::after{background:#fff;box-shadow:0 0 18px 2px rgba(196,181,253,1)}
+  .bh-account>summary{transition:color .2s,border-color .2s,box-shadow .25s}
+  .bh-account>summary:hover{border-color:rgba(196,181,253,.9);box-shadow:0 0 22px -3px rgba(167,139,250,.95),inset 0 0 14px -6px rgba(167,139,250,.9);text-shadow:0 0 14px rgba(167,139,250,.9)}
+  .bh-account>summary:hover img{box-shadow:0 0 0 2px rgba(196,181,253,.8),0 0 14px #a78bfa}
+  .bh-brand{transition:text-shadow .25s,filter .25s}.bh-brand:hover{text-shadow:0 0 18px rgba(167,139,250,.95)}
+}
 /* Menu do perfil: "Sair da conta" fica aqui dentro, no fim, separado e discreto. */
 .bh-account{position:relative;margin-left:.35rem}
 .bh-account>summary{display:flex;align-items:center;gap:.45rem;list-style:none;cursor:pointer;padding:.35rem .6rem .35rem .4rem;border:1px solid var(--bh-line);border-radius:999px;

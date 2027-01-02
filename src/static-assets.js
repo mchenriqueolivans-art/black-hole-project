@@ -46,6 +46,11 @@ const PUBLIC_FILES=Object.freeze({
   // Recortes gerados por test/css-recortes.js (2026-12-14): a /loja baixa só os efeitos .bh-look-* do
   // player-hub.css e a escolha do módulo em /jogo/:id só as regras dela do game.css. As folhas inteiras continuam.
   "look.css":CSS,
+  "afiliados.css":CSS,
+  "missoes.css":CSS,
+  "perfil.css":CSS,
+  "images/fundo-nebulosa.webp":"image/webp",
+  "ui/ranking.js":JS,
   "game-choose.css":CSS,
   "images/hermes-logo-96.webp":"image/webp",
   "images/launcher-logo.webp":"image/webp",

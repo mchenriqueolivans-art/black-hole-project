@@ -7,7 +7,7 @@
 const c=require("./index");
 
 const COLORS=["void","surface-1","surface-2","surface-3","line","steel","silver","white","gold","ok","danger"];
-const game={id:"valorant",name:"VALORANT",tag:"VLR",intro:"Precisão, comunicação e decisões que fazem a diferença."};
+const game={id:"valorant",name:"VALORANT",tag:"VLR",intro:"5 contra 5. Mira firme e time unido."};
 const guild={id:1,name:"Black Hole",tag:"BHL",game_id:"valorant",description:"A guilda principal da organização.",member_count:12};
 const tourney={id:1,title:"VOID CUP · Abertura",game_id:"valorant",starts_at:"2027-02-01T23:00:00.000Z",mode:"squad",capacity:16,fee_cents:500,status:"open"};
 const ranking=[
@@ -49,7 +49,7 @@ function uiGallery(){
       `${c.glassCard(c.codeInput({name:"demo",label:"Digite o código recebido",hint:"Formato VOID-XXXX-XXXX-XXXX",groups:[4,4,4]}))}`)}
 
     ${section("Jogo","Porta de entrada de cada modalidade; a sigla gigante vive ao fundo.",
-      `<div class="bh-grid">${c.gameCard(game,{tournaments:3,guilds:7})}${c.gameCard({id:"fate-trigger",name:"Fate Trigger",tag:"FT",intro:"Entre na arena. Conquiste sua trajetória."},{tournaments:1,guilds:2})}</div>`)}
+      `<div class="bh-grid">${c.gameCard(game,{tournaments:3,guilds:7})}${c.gameCard({id:"fate-trigger",name:"Fate Trigger",tag:"FT",intro:"Escolha o seu herói e vença na tática."},{tournaments:1,guilds:2})}</div>`)}
 
     ${section("Guilda, campeonato e situação","Cartões de conteúdo e o indicador de estado.",
       `<div class="bh-grid">${c.guildCard(guild)}${c.tournamentCard(tourney,{confirmed:9,pending:2})}</div>

@@ -1,11 +1,12 @@
 "use strict";
 /*
- * Meu perfil › Missões (dono, 2026-12-06, layout 8 "Passe em destaque"). Abre pelo menu do perfil.
- * No topo, o passe da temporada como uma vitrine dos 7 prêmios, com a barra da temporada.
+ * Meu perfil › Missões. No topo, o passe da temporada (dono, 2 Jan 2027, modelo "Dez por vez"): uma coluna por nível, com o
+ * prêmio grátis em cima e o do Passe Elite embaixo; 10 níveis por vez, com setas (no celular, 4 e arrastando com o dedo).
+ * Passar o mouse ou tocar num prêmio abre o balão com o nome inteiro e quanto falta. Fundo preto com letras gigantes.
  * Embaixo, abas Diárias / Semanais / Únicas (uma por vez; sem JavaScript aparecem as três).
  * Resgatar não recarrega a página: ui/missoes.js manda o pedido por trás e anima
  * (+XP subindo, faíscas, barra enchendo, prêmio abrindo). Sem JavaScript o formulário funciona igual.
- * Dados em src/missions.js.
+ * Dados em src/missions.js. Visual em web/missoes.css.
  */
 const c=require("./index");
 const {html:h}=require("../../src/security");
@@ -36,10 +37,10 @@ function missaoHtml(session,m){
     <div class="bh-mv-acao">${acao}</div></li>`;
 }
 
-// "o cupom", "a moldura", "o Hermes": nome do próximo prêmio dentro da frase do topo.
-const premioNome=t=>(t==="Moldura"?"a ":"o ")+(t==="HIDRA"?t:String(t).toLowerCase());
+const SETA=d=>`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+// Nome curto para caber embaixo do ícone; o nome inteiro fica no balão e para leitor de tela.
+const curto=t=>t.replace(/^Vale-inscrição \+ moldura.*/,"Vale + moldura").replace(/(?<!^Vale) \+ .*/,"").replace(" de desconto na loja"," na loja").replace("vales-inscrição","vales").replace("Vale-inscrição de","Vale").replace("Vale-inscrição","Vale").replace(" de HIDRA Optimizer"," de HIDRA").replace("Nome em gradiente","Nome").replace(/^Fundo (?=\S+ \S)/,"").replace(/^Moldura (?=.{11,})/,"").replace("-","-\u2060");
 
-// Layout 8 (dono, 2026-12-06): o passe no topo como vitrine de prêmios; embaixo, uma aba por vez.
 function missionsPage(session,{flash="",error=""}={}){
   const account=community.account(session.userId);
   const p=missions.painel(session.userId);
@@ -52,45 +53,38 @@ function missionsPage(session,{flash="",error=""}={}){
     const lista=p.missoes.filter(m=>m.tipo===tipo);
     return `<section class="bh-mv-grupo" id="mv-${tipo}" role="tabpanel" aria-labelledby="mv-aba-${tipo}" data-mv-grupo="${tipo}"><p class="bh-mv-colh"><b>${titulo}</b><span>${quando}</span></p><ul class="bh-mv-lista">${lista.map(m=>missaoHtml(session,m)).join("")}</ul></section>`;
   }).join("");
-  const niveis=missions.NIVEIS.map(d=>({n:d.n,xp:d.xp,premio:d.premio,tipo:d.tipo}));
-  // Cada prêmio mostra o item de verdade (a moldura no seu avatar, o seu nome com o efeito,
-  // o fundo animado, o cupom), em vez de um ícone genérico (dono, 2026-12-06).
+  const niveis=missions.NIVEIS.map(d=>({n:d.n,xp:d.xp}));
+  // Cada ícone mostra o item de verdade (a moldura no seu avatar, o seu nome com o efeito, o fundo animado);
+  // cupom, vale e HIDRA viram número.
   const avatar=community.avatarUrl(account);
-  const nick=h(String(account.display_name||"Nick").split(/\s+/)[0].slice(0,10));
-  // Prévia de cada prêmio com o item de verdade (moldura no seu avatar, seu nome com o efeito, fundo animado).
+  const nome=Array.from(String(account.display_name||"Nick").split(/\s+/)[0]||"Nick").slice(0,8),nick=h(nome.join(""));
+  const ficha=(tipo,valor,nota)=>`<span class="bh-mv-tk is-${tipo}"><b>${h(valor)}</b><small>${nota}</small></span>`;
   const previa=d=>{
     const look=d.look||{};
-    const cargo=d.cargo?`<span class="bh-mv-pv-cargo">${h(d.cargo)}</span>`:"";
-    if(look.moldura)return `<span class="bh-mv-pv-ava bh-look-ava" data-moldura="${h(look.moldura)}"><img src="${h(avatar)}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer"></span>${look.efeito?`<span class="bh-look-nome bh-mv-pv-nick" data-efeito="${h(look.efeito)}">${nick}</span>`:""}${cargo}`;
-    if(look.efeito)return `<span class="bh-look-nome bh-mv-pv-nome" data-efeito="${h(look.efeito)}">${nick}</span>${cargo}`;
-    if(look.fundo)return `<span class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}"><i></i><i></i><i></i></span>${cargo}`;
-    if(d.cupom)return `<span class="bh-mv-pv-cupom"><b>${h(d.cupom)}</b><small>OFF na loja</small></span>`;
-    if(d.hermes)return `<span class="bh-mv-pv-hermes"><small>HIDRA</small><b>${h(d.hermes)}</b></span>`;
-    return `<span class="bh-mv-pv-cupom bh-mv-pv-vale"><b>Vale</b><small>inscrição${d.vale?" "+h(d.vale):""}</small></span>`;
+    if(look.moldura)return `<span class="bh-mv-pv-ava bh-look-ava" data-moldura="${h(look.moldura)}"><img src="${h(avatar)}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer"></span>`;
+    if(look.efeito)return `<span class="bh-look-nome bh-mv-pv-nome" data-c="${Math.max(4,nome.length)}" data-efeito="${h(look.efeito)}">${nick}</span>`;
+    if(look.fundo)return `<span class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}"><i></i><i></i><i></i></span>`;
+    if(d.cupom)return ficha("cupom",d.cupom,"off");
+    if(d.hermes)return ficha("hidra",`${parseInt(d.hermes,10)}d`,"hidra");
+    return ficha("vale",d.vale||"1","vale");
   };
-  const CADEADO='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const selos=`<i class="bh-mv-selo is-ok">${CHECK}</i><i class="bh-mv-selo is-lock">${CADEADO}</i>`;
-  const passe=p.passe.map(d=>{
-    const estado=d.ganho?"ganho":prox&&d.n===prox.n?"proximo":"bloq";
-    return `<li class="bh-mv-nv is-${estado}" data-mv-nv="${d.n}">
-      <span class="bh-mv-pv" aria-hidden="true">${previa(d)}${selos}</span>
-      <span class="bh-mv-nvn">Nível ${d.n} · <b>${h(d.tipo)}</b></span><small>${h(d.premio)}</small><span class="bh-mv-info">${d.ganho?"Ganho":`faltam ${n(d.falta)} XP`}</span></li>`;
-  }).join("");
-  // Trilha Elite (dono, 2026-12-11): uma casa por nível da trilha grátis; casa vazia onde o Elite não tem prêmio.
-  const E=p.elite;
-  const elitePorNivel=new Map(E.trilha.map(d=>[d.n,d]));
-  const trilhaElite=p.passe.map(g=>{
-    const d=elitePorNivel.get(g.n);
-    if(!d)return `<li class="bh-mv-nv bh-mv-nv--vazio" aria-hidden="true"></li>`;
-    const estado=d.ganho?"ganho":E.tem&&prox&&d.n===prox.n?"proximo":"bloq";
-    return `<li class="bh-mv-nv bh-mv-nv--elite is-${estado}" data-mv-nv="${d.n}" data-mv-elite>
-      <span class="bh-mv-pv" aria-hidden="true">${previa(d)}${selos}</span>
-      <span class="bh-mv-nvn">Nível ${d.n} · <b>${h(d.tipo)}</b></span><small>${h(d.premio)}</small><span class="bh-mv-info">${d.ganho?"Ganho":E.tem?`faltam ${n(d.falta)} XP`:"Passe Elite"}</span></li>`;
-  }).join("");
+  const E=p.elite,eliteDe=new Map(E.trilha.map(d=>[d.n,d]));
+  const estadoDe=d=>d.ganho?"ganho":prox&&d.n===prox.n?"proximo":"bloq";
+  const premio=(d,elite)=>{
+    const semElite=elite&&!E.tem;
+    return `<button type="button" class="bh-mv-p${elite?" bh-mv-p--elite":""} is-${semElite?"bloq":estadoDe(d)}" data-mv-nv="${d.n}"${elite?" data-mv-elite":""}>
+        <span class="bh-mv-ic" aria-hidden="true"><span class="bh-mv-z">${previa(d)}</span></span><i class="bh-mv-selo" aria-hidden="true">${CHECK}</i>
+        <span class="bh-mv-tx" aria-hidden="true">${h(curto(d.premio))}</span>
+        <span class="bh-visually-hidden"><span data-mv-nome>${h(d.premio)}</span>. Nível ${d.n}${elite?" do Elite":""}: <span class="bh-mv-info">${semElite?"Só com o Elite":d.ganho?"Ganho":`Faltam ${n(d.falta)} XP`}</span></span></button>`;
+  };
+  const colunas=p.passe.map(d=>`<li class="bh-mv-nv">
+      ${premio(d,false)}
+      <b class="bh-mv-nvn is-${estadoDe(d)}" data-mv-nv="${d.n}"><span class="bh-visually-hidden">Nível </span>${d.n}</b>
+      ${eliteDe.has(d.n)?premio(eliteDe.get(d.n),true):""}</li>`).join("");
   const referrals=require("../../src/referrals");
   const saldo=E.tem?0:referrals.balance(session.userId).available;
-  const comprar=E.tem?`<span class="bh-mv-elite-on">✦ Passe Elite ativo</span>`
-    :`<details class="bh-mv-elite-buy"><summary>✦ Liberar Passe Elite · ${h(referrals.money(E.preco))}</summary>
+  const comprar=E.tem?`<span class="bh-mv-elite-on">Passe Elite ativo</span>`
+    :`<details class="bh-mv-elite-buy"><summary><span>Liberar&nbsp;</span>Elite · ${h(referrals.money(E.preco))}</summary>
       <div class="bh-mv-elite-pop"><b>Passe Elite da temporada 1</b>
         <p>Libera a trilha dourada inteira: ${E.trilha.length} prêmios extras conforme o seu nível. Vale até o fim da temporada.</p>
         <p class="bh-mv-elite-saldo">Saldo da carteira: <b>${h(referrals.money(saldo))}</b></p>
@@ -98,35 +92,36 @@ function missionsPage(session,{flash="",error=""}={}){
           :`<a class="bh-mv-elite-ok" href="/afiliados#painel">Depositar na carteira</a><small>Faltam ${h(referrals.money(E.preco-saldo))} no saldo.</small>`}
       </div></details>`;
   const aviso=error?`<p class="bh-set-flash is-error" role="alert">${h(error)}</p>`:flash?`<p class="bh-set-flash" role="status">${h(flash)}</p>`:"";
-  const frase=prox?`<b>Nível ${p.nivel}</b> · faltam <b>${n(p.falta)} XP</b> para ${h(premioNome(prox.tipo))}`:`<b>Nível ${p.nivel}</b> · você chegou ao topo do passe`;
+  const frase=prox?`Faltam <b>${n(p.falta)} XP</b>`:"Nível máximo";
 
-  const body=`<div class="bh-set bh-mv" data-mv data-elite="${E.tem?1:0}" data-xp="${p.xp}" data-xp-camp="${p.xpCampeonato}" data-niveis="${h(JSON.stringify(niveis))}">
+  const body=`<div class="bh-set bh-mv" data-mv data-elite="${E.tem?1:0}" data-xp="${p.xp}" data-niveis="${h(JSON.stringify(niveis))}">
+  <div class="bh-mv-letras" aria-hidden="true"><b>Passe</b><b>N. 1</b></div>
   <div class="bh-wrap bh-mv-wrap">
     <a class="bh-set-back bh-mv-back" href="/minha-conta">← Voltar ao meu perfil</a>
     ${aviso}
     <section class="bh-mv-passe" data-mv-hero aria-labelledby="mv-passe-t">
-      <div class="bh-mv-passeh">
-        <div class="bh-mv-passet"><span class="bh-mv-eyebrow" id="mv-passe-t">Passe da temporada 1 · ${h(account.display_name)}</span>
-          <h1 class="bh-mv-frase" data-mv-texto>${frase}</h1>
-          <small class="bh-mv-sub"><b data-mv-total>${n(p.xp)} XP</b> · cada campeonato jogado vale +${n(p.xpCampeonato)} XP · fundo, moldura e nome liberam em <a href="/minha-conta/aparencia">Aparência</a></small></div>
+      <div class="bh-mv-cab">
+        <h1 id="mv-passe-t">Passe da temporada 1</h1>
+        <div class="bh-mv-xpl"><b data-mv-nivel>Nível ${p.nivel}</b><span class="bh-mv-linha" aria-hidden="true"><i data-mv-barra></i></span><span data-mv-texto>${frase}</span></div>
         <div class="bh-mv-todas">
           ${comprar}
           <form method="post" action="/minha-conta/missoes" data-mv-form data-mv-todas>${csrf(session)}<input type="hidden" name="missao" value="todas"><button class="bh-mv-todasbtn" type="submit"${p.prontas?"":" disabled"}>Resgatar todas<span data-mv-prontas>${p.prontas?` · ${p.prontas}`:""}</span></button></form>
         </div>
       </div>
-      <span class="bh-mv-linha" aria-hidden="true"><i data-mv-trilha></i></span>
-      <div class="bh-mv-trilhas" data-mv-faixa>
-        <p class="bh-mv-trilha-t">Trilha grátis</p>
-        <ol class="bh-mv-premios">${passe}</ol>
-        <p class="bh-mv-trilha-t bh-mv-trilha-t--elite">${E.tem?"Passe Elite · ativo":`Passe Elite · ${h(referrals.money(E.preco))} a temporada`}</p>
-        <ol class="bh-mv-premios bh-mv-premios--elite${E.tem?" is-ativo":""}" aria-label="Prêmios do Passe Elite">${trilhaElite}</ol>
+      <div class="bh-mv-esteira">
+        <button type="button" class="bh-mv-seta is-volta" data-mv-seta="-1" aria-label="Níveis anteriores" hidden>${SETA("M15 5l-7 7 7 7")}</button>
+        <ol class="bh-mv-niveis" data-mv-faixa aria-label="Prêmios de cada nível: grátis em cima, Passe Elite embaixo">${colunas}</ol>
+        <button type="button" class="bh-mv-seta is-vai" data-mv-seta="1" aria-label="Próximos níveis" hidden>${SETA("M9 5l7 7-7 7")}</button>
+        <div class="bh-mv-balao" data-mv-balao hidden></div>
       </div>
+      <div class="bh-mv-paginas" data-mv-paginas role="group" aria-label="Ir para os níveis" hidden></div>
     </section>
 
     <div class="bh-mv-abas" role="tablist" aria-label="Missões" data-mv-abas hidden>${abas}</div>
     <div class="bh-mv-grupos">${grupos}</div>
+    <p class="bh-mv-nota">Cada campeonato jogado vale +${n(p.xpCampeonato)} XP. Fundo, moldura e nome você usa em <a href="/minha-conta/aparencia">Aparência</a>.</p>
   </div>
 </div>`;
-  return c.page({title:"Missões",body,styles:["account.css","identity.css","player-hub.css"],scripts:["ui/missoes.js"]});
+  return c.page({title:"Missões",body,styles:["account.css","identity.css","player-hub.css","missoes.css"],scripts:["ui/missoes.js"]});
 }
 module.exports={missionsPage};

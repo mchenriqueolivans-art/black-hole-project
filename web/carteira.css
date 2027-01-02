@@ -147,6 +147,10 @@ html.bh-lite .bh-wallet{background:linear-gradient(160deg,#1e1236,#0c0818 45%,#0
 /* Mesma altura, borda e formato do botão "Meu perfil" (dono, 2026-12-06): não fica maior que o resto do topo. */
 .bh-nav .bh-wallet-pill.bh-wallet-top,.bh-wallet-pill.bh-wallet-top{box-sizing:border-box;height:35px;gap:8px;padding:0 12px 0 4px;border-radius:999px;border-color:#2b2b2b;background:transparent}
 .bh-wallet-top .bh-wt-ic{width:27px;height:27px;border-radius:50%}
+/* Mouse em cima: acende igual ao menu (dono, 1 Jan 2027) */
+@media (hover:hover){.bh-wallet-top{transition:border-color .2s,box-shadow .25s}.bh-wallet-top .bh-wt-ic{transition:box-shadow .25s}
+.bh-nav .bh-wallet-pill.bh-wallet-top:hover,.bh-wallet-pill.bh-wallet-top:hover{border-color:rgba(196,181,253,.9);box-shadow:0 0 22px -3px rgba(167,139,250,.95),inset 0 0 14px -6px rgba(167,139,250,.9);text-shadow:0 0 14px rgba(167,139,250,.9)}
+.bh-wallet-top:hover .bh-wt-ic{box-shadow:0 0 0 2px rgba(196,181,253,.8),0 0 16px #a78bfa}}
 .bh-wallet-top .bh-wt-ic svg{width:15px;height:15px}
 .bh-wallet-top .bh-wt-txt{line-height:1.05}
 .bh-wallet-top .bh-wt-txt small{font-size:.56rem}
@@ -246,3 +250,6 @@ html.bh-lite .bh-wallet{background:linear-gradient(160deg,#1e1236,#0c0818 45%,#0
 .bh-senha-x:focus-visible,.bh-senha-go:focus-visible,.bh-senha-ajuda a:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
 @media (max-width:420px),(max-height:640px){.bh-senha-in{padding:20px 18px 16px}.bh-senha-ic{width:50px;height:50px}.bh-senha-ic::before{width:21px;height:21px}.bh-senha h2{margin-top:11px;font-size:1.12rem}.bh-senha-corpo{gap:12px;margin-top:14px}.bh-senha-casas{gap:6px}.bh-senha-casas i{height:46px}.bh-senha .bh-senha-go{margin-top:14px}}
 @media (prefers-reduced-motion:reduce){.bh-senha,.bh-senha-casas.is-erro{animation:none}}
+
+/* o olho do topo é clicável sozinho (dono, 2 Jan 2027): área de toque maior, sem mexer no desenho */
+.bh-wallet-top .bh-wallet-pill-eye[data-wallet-olho]{width:32px;height:33px;margin:0 -10px 0 -7px;-webkit-mask-size:15px;mask-size:15px;cursor:pointer}.bh-wallet-top .bh-wallet-pill-eye[data-wallet-olho]:hover{color:#fff}

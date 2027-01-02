@@ -1,8 +1,7 @@
 "use strict";
 /*
  * PERFIL de jogador (/perfil/:discordId).
- * Perfil remasterizado (hole-profile.js): cartão à esquerda e, à direita, HOLE LIST SYSTEM,
- * Redes e Carreira. Visitante vê só o histórico homologado (community.history publicOnly).
+ * Mesmo desenho do Meu perfil (hole-profile.js, modelo Abas de 2 Jan 2027). Visitante vê só o histórico homologado (community.history publicOnly).
  */
 const c=require("./index");
 const {findGame}=require("../../src/games");
@@ -36,15 +35,15 @@ function playerProfile(discordId,{preview=false}={}){
   const achievements=hubData.achievementsFor(account.discord_id);
   const showcase=hubData.showcaseFor(achievements,hub.showcase);
   const career=hubData.careerOf(account.discord_id);
-  const historico=history.length?`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="Histórico de partidas">
-    <table class="bh-table"><caption>Histórico oficial</caption>
-    <thead><tr><th scope="col">Jogo</th><th scope="col">Campeonato</th><th scope="col">Equipe</th>
-      <th scope="col" class="is-num">Queda</th><th scope="col" class="is-num">Posição</th><th scope="col" class="is-num">Abates</th></tr></thead>
-    <tbody>${history.map(m=>`<tr><td>${h(findGame(m.game_id,{includeLegacy:true})?.name||"—")}</td>
-      <td><a href="/torneio/${Number(m.tournament_id)}">${h(m.title)}</a></td><td>${h(m.team_name)}</td>
-      <td class="is-num">${Number(m.round_no)}</td><td class="is-num">${Number(m.placement)}º</td>
-      <td class="is-num">${Number(m.player_kills||0)}</td></tr>`).join("")}</tbody></table></div>`
+  // Carreira: uma linha por queda homologada (foto, campeonato, equipe, queda, abates e posição).
+  const historico=history.length?`<div class="bh-dash-hist" aria-label="Histórico oficial">${history.map(m=>{const k=Number(m.player_kills||0),pos=Number(m.placement)||0;
+    return `<a class="bh-hist-row" href="/torneio/${Number(m.tournament_id)}">${hp.fotoCamp(m)}<span class="bh-hist-body"><span class="bh-hist-title">${h(m.title)}</span><span class="bh-hist-meta">Queda ${Number(m.round_no)} · ${k} ${k===1?"abate":"abates"} · ${h(m.team_name)} · ${h(findGame(m.game_id,{includeLegacy:true})?.name||"—")}</span></span><span class="bh-hist-result" data-result="${pos===1?"win":"loss"}">${pos?`${pos}º lugar`:"—"}</span></a>`;}).join("")}</div>`
     : empty("Sem partidas homologadas","Apenas quedas oficialmente homologadas aparecem no histórico público.");
+
+  // Resumo: os 4 últimos campeonatos homologados, com a melhor posição da equipe e os abates do jogador somados.
+  const porCamp=new Map();
+  for(const m of history){const k=Number(m.tournament_id),x=porCamp.get(k)||{id:k,title:m.title,game_id:m.game_id,team:m.team_name,melhor:99,abates:0};x.melhor=Math.min(x.melhor,Number(m.placement)||99);x.abates+=Number(m.player_kills||0);porCamp.set(k,x);}
+  const ultimos=[...porCamp.values()].slice(0,4).map(x=>`<a class="bh-hist-row" href="/torneio/${x.id}">${hp.fotoCamp(x)}<span class="bh-hist-body"><span class="bh-hist-title">${h(x.title)}</span><span class="bh-hist-meta">${h(x.team)} · ${x.abates} ${x.abates===1?"abate":"abates"}</span></span><span class="bh-hist-result" data-result="${x.melhor===1?"win":"loss"}">${x.melhor===99?"—":`${x.melhor}º lugar`}</span></a>`).join("");
 
   const guild=guilds[0]||null;
   // O dono vendo o próprio perfil público (pelo olhinho "Ver como público") ganha o botão
@@ -56,17 +55,17 @@ function playerProfile(discordId,{preview=false}={}){
   const logged=Boolean(requestContext.current()?.session?.userId);
   const donateBtn=canDonate?doar.button({logged,profileId:account.discord_id}):"";
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do perfil — ainda não publicada</div>':""}
-  <div class="bh-dash bh-dash--public bh-dash--hl">
-    <div class="bh-dash-scene" aria-hidden="true"></div>
+  <div class="bh-dash bh-dash--public bh-pf-pg">
     <div class="bh-wrap bh-dash-body bh-ph">
       ${hp.layout({account,avatar,guild,extras,hub,achievements,showcase,career,gameProfiles,records:competitiveRecords,
-        editable:false,ownPublic:own,donateBtn,highlights:extras.highlights,historyHtml:historico,historyCount:null})}
+        editable:false,ownPublic:own,donateBtn,highlights:extras.highlights,historyHtml:historico,historyCount:porCamp.size,
+        ultimosHtml:ultimos?`<div class="bh-dash-hist is-curta">${ultimos}</div>`:'<p class="bh-pf-vazio">Nenhum campeonato oficial ainda.</p>'})}
     </div>
   </div>
   ${ph.cardModal({own,profileId:account.discord_id})}
   ${identity.socialsModal(extras)}
   ${canDonate&&logged?doar.modal({account,hub,own}):""}`;
   return c.page({title:account.display_name,description:`Perfil de ${account.display_name} na BLACK HOLE.`,body,
-    styles:["pages.css","account.css","identity.css","player.css","player-hub.css","doar.css"],scripts:["ui/identity.js","ui/player.js","ui/player-hub.js","ui/doar.js"]});
+    styles:["pages.css","account.css","identity.css","player-hub.css","doar.css","perfil.css"],scripts:["ui/identity.js","ui/player.js","ui/player-hub.js","ui/doar.js"]});
 }
 module.exports={playerProfile};

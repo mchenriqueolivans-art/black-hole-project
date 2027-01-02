@@ -1,9 +1,10 @@
 "use strict";
 /*
- * Perfil remasterizado (dono, 2026-12-05): uma página só, sem abas.
- * De cima para baixo, separados por linhas: perfil (foto, nome, verificado, guilda, selos Criador/Pro), HOLE LIST SYSTEM (ficha + perfil competitivo + conquistas
- * oficiais + as 3 medalhas), Redes sociais (com "Adicionar site ou link" e a página @) e Carreira
- * (números, Highlights e o histórico de campeonatos). Serve Minha conta (editable) e o perfil público.
+ * Meu perfil e perfil público (dono, 2 Jan 2027, modelo "Abas": "sem ter que dar muito scroll, mantendo todas as
+ * funcionalidades"). Em cima: foto, nome, guilda, elo, nível, botões e 4 números. Embaixo, uma parte de cada vez:
+ * Resumo (ficha, jogos, redes, últimos campeonatos, conquistas e vídeos), Carreira, Conquistas, Vídeos e Redes.
+ * As abas são links (#carreira…): ui/player-hub.js troca na hora; sem JavaScript o :target mostra a parte escolhida.
+ * Serve Minha conta (editable) e o perfil público. Visual em web/perfil.css.
  */
 const c=require("./index");
 const {html:h}=require("../../src/security");
@@ -11,7 +12,7 @@ const {assetUrl}=require("../../src/static-assets");
 const hubData=require("../../src/player-hub");
 const identity=require("./identity");
 const ph=require("./player-hub");
-const {competitiveBlock}=require("./player-competitive");
+const {jogos,conquistas,selosCurtos}=require("./player-competitive");
 
 const ICON={livepix:"broadcast.svg",twitch:"twitch-logo.svg",youtube:"youtube-logo.svg",tiktok:"tiktok-logo.svg",instagram:"instagram-logo.svg",discord:"discord-logo.svg",link:"link.svg"};
 const SVG=(d,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
@@ -39,33 +40,40 @@ function roleBadges(account){
     roles.includes("pro")?'<span class="bh-fp-badge" data-role="pro">Jogador profissional</span>':""].join("");
 }
 
-/** Perfil no topo: faixa curta só com identidade (foto, nome, verificado, guilda, selos). */
-function profileCard({account,avatar,guild,hub,editable,ownPublic,donateBtn}){
-  const since=identity.memberSince(account.created_at);
+/** Elo e nível do jogador (src/rank.js e src/missions.js). Falhou a leitura: o selo só não aparece. */
+function eloDe(id){try{return require("../../src/rank").de(id);}catch{return null;}}
+function nivelDe(id){try{const r=require("../../src/missions").resumo(id);return r&&r.nivel||0;}catch{return 0;}}
+
+/** Topo: identidade à esquerda, botões e números à direita. O fundo animado de Aparência fica atrás. */
+function profileCard({account,avatar,guild,hub,editable,ownPublic,donateBtn,career:cr}){
+  const d=new Date(String(account.created_at||"").replace(" ","T")+"Z");
+  const since=Number.isNaN(d.getTime())?"":`${d.toLocaleDateString("pt-BR",{month:"short",timeZone:"UTC"}).replace(".","")} ${d.getUTCFullYear()}`; // "out 2026": cabe em uma linha no celular
   const roles=Array.isArray(account.profile&&account.profile.roles)?account.profile.roles:[];
   const guildRow=guild
-    ?`<a class="bh-hx-guild" href="/guilda/${Number(guild.id)}"><span class="bh-pg-tag">${h(guild.tag)}</span><span>${h(guild.name)}</span></a>`
-    :`<p class="bh-id-guild bh-id-guild--empty bh-hx-noguild" data-id-noguild data-lfg="${roles.includes("lfg")?"1":"0"}"><span class="bh-id-lfg">Busco guilda</span><span class="bh-muted bh-id-noguild">Sem guilda no momento</span></p>`;
-  // Dono, 2026-12-06: no lugar dos 4 ícones, um botão branco de Configurações (página própria)
-  // ao lado do Compartilhar cartão. No perfil público, o próprio dono vê "Editar perfil".
+    ?`<a class="bh-pf-tag is-guilda" href="/guilda/${Number(guild.id)}" title="Guilda ${h(guild.name)}">${h(guild.name)}</a>`
+    :`<p class="bh-id-guild bh-id-guild--empty bh-pf-semguilda" data-id-noguild data-lfg="${roles.includes("lfg")?"1":"0"}"><span class="bh-id-lfg">Busco guilda</span><span class="bh-id-noguild">Sem guilda</span></p>`;
+  const elo=eloDe(account.discord_id),nivel=nivelDe(account.discord_id);
   const side=editable
     ?`<a class="bh-hx-setbtn" href="/minha-conta/configuracoes">${SVG(I.gear,18)}<span>Configurações</span></a><a class="bh-hx-setbtn bh-hx-setbtn--look" href="/minha-conta/aparencia">${SVG(I.brush,18)}<span>Aparência</span></a>`
     :ownPublic?`<a class="bh-hx-setbtn" href="/minha-conta" title="Editar perfil">${SVG(I.edit,18)}<span>Editar perfil</span></a>`:"";
-  // Aparência (Meu perfil › Aparência): fundo do cartão, moldura da foto e efeito do nome.
+  const olho=editable?`<a class="bh-hx-setbtn bh-hx-setbtn--look is-olho" href="/perfil/${h(account.discord_id)}" title="Ver como público">${SVG(I.eye,18)}<span class="bh-visually-hidden">Ver como público</span></a>`:"";
+  // Aparência (Meu perfil › Aparência): fundo do topo, moldura da foto e efeito do nome.
   const look=hub.look||{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"};
-  // Dono, 2026-12-08 (layout 1): botões saem da frente do fundo e vão para uma barra logo abaixo do banner.
-  return `<div class="bh-hx-top"><div class="bh-hx-card bh-ph-glass">
+  const n=Array.from(String(account.display_name||"")).length,tam=n>18?"p":n>13?"m":n>9?"g":"gg";
+  const num=(v,um,varios,cls="")=>`<div${cls}><b>${Number(v||0).toLocaleString("pt-BR")}</b><span>${Number(v)===1?um:varios}</span></div>`;
+  return `<section class="bh-hx-card bh-pf-topo" data-tem-fundo="${look.fundo==="padrao"?0:1}">
     <div class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="bh-hx-ava bh-look-ava" data-moldura="${h(look.moldura)}">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="96" height="96" referrerpolicy="no-referrer"></div>
+    <div class="bh-hx-ava bh-look-ava" data-moldura="${h(look.moldura)}">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="128" height="128" referrerpolicy="no-referrer"></div>
     <div class="bh-hx-who">
-      <h1 class="bh-hx-name"><span class="bh-look-nome" data-efeito="${h(look.efeito)}">${h(account.display_name)}</span>${identity.verifiedBadge(account)}</h1>
+      <h1 class="bh-hx-name" data-tam="${tam}"><span class="bh-look-nome" data-efeito="${h(look.efeito)}">${h(account.display_name)}</span>${identity.verifiedBadge(account)}</h1>
       <p class="bh-hx-meta">${hub.handle?`<a href="/@${h(hub.handle)}">@${h(hub.handle)}</a>`:""}${hub.handle&&since?" · ":""}${since?`desde ${h(since)}`:""}</p>
-      <div class="bh-hx-tags">${guildRow}<div class="bh-hx-roles bh-fp-roles" data-fp-roles>${roleBadges(account)}</div></div>
+      <div class="bh-hx-tags">${guildRow}${elo?`<span class="bh-pf-tag"><img src="${assetUrl(elo.icone)}" alt="" width="28" height="28">${h(elo.name)}</span>`:""}${nivel?`<span class="bh-pf-tag">Nível ${Number(nivel)}</span>`:""}<span class="bh-hx-roles bh-fp-roles" data-fp-roles>${roleBadges(account)}</span></div>
     </div>
-  </div>
-  <div class="bh-hx-cta">
-    ${side}${donateBtn||""}<button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open>${SVG(I.card,18)}<span>Compartilhar cartão</span></button>
-  </div></div>`;
+    <div class="bh-pf-lado">
+      <div class="bh-hx-cta">${side}${donateBtn||""}<button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open title="Compartilhar cartão">${SVG(I.card,18)}<span>Cartão</span></button>${olho}</div>
+      <div class="bh-pf-nums">${num(cr.played,"campeonato","campeonatos")}${num(cr.titles,"título","títulos",cr.titles?' class="is-ouro"':"")}${num(cr.podiums,"pódio","pódios")}${num(cr.kills,"abate","abates")}</div>
+    </div>
+  </section>`;
 }
 
 /** Ficha: idade, aparelho, país e estado (data-fp: Configurações atualiza sem recarregar). */
@@ -81,94 +89,72 @@ function fichaGrid(account,extras){
     <div><dt>Estado</dt><dd data-fp="state">${txt(p.state)}</dd></div></dl>`;
 }
 
-const head=(kicker,title,right="")=>`<header class="bh-hx-head"><div><p class="bh-hx-k">${kicker}</p><h2>${title}</h2></div>${right}</header>`;
+const caixa=(titulo,corpo,{id="",nota="",cls="",tag="h2",idt=""}={})=>`<section class="bh-pf-cx${cls?" "+cls:""}"${id?` id="${id}"`:""}><header class="bh-pf-h"><${tag}${idt?` id="${idt}"`:""}>${titulo}</${tag}>${nota}</header>${corpo}</section>`;
+const ir=(aba,texto)=>`<a class="bh-pf-mais" href="#${aba}" data-ph-go="${aba}">${texto}</a>`;
 
-/** HOLE LIST SYSTEM: ficha + time + setup + perfil competitivo + conquistas oficiais + medalhas. */
-function holeList({account,extras,hub,achievements,showcase,gameProfiles,records,editable,session}){
+/** Ficha: bio, dados, funções e horários. Dono com algo faltando vê o atalho para completar. */
+function ficha({account,extras,hub,editable}){
+  const p=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
+  const falta=extras.age===null||![p.device,p.country,p.state].every(v=>typeof v==="string"&&v.trim());
   const bio=editable
-    ?`<div class="bh-hx-line" aria-hidden="true"></div><p class="bh-hx-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — edite em Configurações.">${account.bio?h(account.bio):"Sua bio aparece aqui — edite em Configurações."}</p>`
-    :account.bio?`<div class="bh-hx-line" aria-hidden="true"></div><p class="bh-hx-bio">${h(account.bio)}</p>`:"";
-  const chips=(list,ids,soft)=>`<ul class="bh-ph-chips${soft?" is-soft":""}">${ids.map(id=>`<li>${h(label(list,id))}</li>`).join("")}</ul>`;
-  const team=hub.funcoes.length||hub.horarios.length
-    ?`${hub.funcoes.length?`<div class="bh-ph-chipset"><span>Funções</span>${chips(hubData.FUNCOES,hub.funcoes)}</div>`:""}${hub.horarios.length?`<div class="bh-ph-chipset"><span>Joga de</span>${chips(hubData.HORARIOS,hub.horarios,true)}</div>`:""}`
-    :`<p class="bh-muted">${editable?"Diga suas funções e horários: os times procuram por isso.":"Funções e horários não informados."}</p>`;
-  return `<section class="bh-hx-sec bh-ph-glass" id="hole-list" aria-labelledby="hole-list-t">
-    ${head("Ficha do jogador",`<span id="hole-list-t">HOLE LIST</span> <em>SYSTEM</em>`,"")}
-    <div class="bh-hx-row" id="ficha">
-      <div class="bh-hx-block">${fichaGrid(account,extras)}</div>
-      <div class="bh-hx-block bh-hx-team"><div class="bh-hx-subhead"><p class="bh-ph-k">Time</p></div>${team}</div>
-    </div>
-    ${identity.setupBlock(account,{keepEmpty:editable})}
-    ${bio}
-    <div class="bh-hx-line" aria-hidden="true"></div>
-    <div class="bh-hx-comp">${competitiveBlock({gameProfiles,extras,records,bare:true})}</div>
-    <div class="bh-hx-line" aria-hidden="true"></div>
-    <div class="bh-hx-medals" id="conquistas">
-      <span class="bh-hx-medals-t"><p class="bh-ph-k">Medalhas BLACK HOLE</p><b>${showcase.filter(a=>a.unlocked).length} <small>de ${showcase.length}</small></b></span>
-      <ul class="bh-hx-vitrine">${showcase.map(a=>`<li class="${a.unlocked?"":"is-locked"}" title="${h(a.desc)}">${ph.medal(a,56)}<span><b>${h(a.name)}</b>${a.unlocked?`<span class="bh-ph-tier is-${h(a.tier)}">${h(a.tierName)}</span>`:`<small>${h(a.desc)}</small>`}</span></li>`).join("")}</ul>
-    </div>
-  </section>`;
+    ?`<p class="bh-hx-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Conte quem você é.">${account.bio?h(account.bio):"Conte quem você é."}</p>`
+    :account.bio?`<p class="bh-hx-bio">${h(account.bio)}</p>`:"";
+  const ids=[...hub.funcoes.map(x=>label(hubData.FUNCOES,x)),...hub.horarios.map(x=>label(hubData.HORARIOS,x))];
+  return `<div class="bh-pf-ficha" id="hole-list">${caixa("Ficha",`${bio}${fichaGrid(account,extras)}
+      ${ids.length?`<ul class="bh-pf-chips" aria-label="Funções e horários">${ids.map(x=>`<li>${h(x)}</li>`).join("")}</ul>`:""}`,
+    {id:"ficha",nota:editable&&(falta||!account.bio||!ids.length)?'<a class="bh-pf-mais" href="/minha-conta/configuracoes">Completar</a>':'<small>HOLE LIST</small>'})}</div>`;
 }
 
-/** Vidro das redes: as redes informadas com ícone, links extras, "Adicionar" (dono) e a página @. */
-function socials({account,hub,editable,ownPublic}){
-  const links=hubData.linksOf(account,hub);
-  const href=l=>hub.handle?`/@${h(hub.handle)}/ir/${h(l.key)}`:h(l.url);
-  const tiles=links.map(l=>`<li><a class="bh-hx-net${l.featured?" is-featured":""}" data-net="${h(l.net)}" href="${href(l)}" target="_blank" rel="noopener noreferrer">
-      <span class="bh-hx-net-ico"><img src="${h(assetUrl("vendor/phosphor/"+(ICON[l.net]||ICON.link)))}" width="22" height="22" alt="" aria-hidden="true"></span>
-      <span class="bh-hx-net-t"><b>${h(l.label)}</b><small>${h(hostOf(l.url))}</small></span>
-      <span class="bh-hx-net-go" aria-hidden="true">${SVG(I.arrow,16)}</span><span class="bh-visually-hidden">(abre em nova aba)</span></a></li>`).join("");
-  const add=editable?`<li><a class="bh-hx-net is-add" href="/minha-conta/configuracoes#links"><span class="bh-hx-net-ico">${SVG(I.plus,22)}</span><span class="bh-hx-net-t"><b>Adicionar site ou link</b><small>Kick, loja, grupo, o que quiser</small></span></a></li>`:"";
-  const page=hub.handle
-    ?`<a class="bh-hx-page" href="/@${h(hub.handle)}"><span class="bh-hx-page-ico">${SVG(I.link,22)}</span><span><b>Abrir página de links</b><small>blackholecup.com.br/@${h(hub.handle)}</small></span><span class="bh-hx-page-go" aria-hidden="true">${SVG(I.arrow,18)}</span></a>`
-    :editable?`<a class="bh-hx-page is-new" href="/minha-conta/configuracoes#links"><span class="bh-hx-page-ico">${SVG(I.link,22)}</span><span><b>Criar minha página de links</b><small>Um endereço só com todas as suas redes, estilo Linktree</small></span></a>`:"";
-  return `<section class="bh-hx-sec bh-ph-glass" id="redes" aria-labelledby="redes-t">
-    ${head("Conecte-se",`<span id="redes-t">Redes sociais</span>`,"")}
-    ${tiles||add?`<ul class="bh-hx-nets">${tiles}${add}</ul>`:`<p class="bh-muted">${ownPublic?"Você ainda não informou redes.":"Nenhuma rede informada ainda."}</p>`}
-    ${page}
-  </section>`;
+/* Redes: cada rede com a cor dela. Com @, o clique passa pelo contador da página de links. */
+function redesDe({account,hub}){
+  return hubData.linksOf(account,hub).map(l=>({...l,href:hub.handle?`/@${h(hub.handle)}/ir/${h(l.key)}`:h(l.url)}));
+}
+const redeHtml=(l,grande)=>`<li><a class="bh-hx-net${l.featured?" is-featured":""}" data-net="${h(l.net)}" href="${l.href}" target="_blank" rel="noopener noreferrer">
+    <span class="bh-hx-net-ico"><img src="${h(assetUrl("vendor/phosphor/"+(ICON[l.net]||ICON.link)))}" width="24" height="24" alt="" aria-hidden="true"></span>
+    <span class="bh-hx-net-t"><b>${h(grande||l.net!=="livepix"?l.label:"LivePix")}</b>${grande?`<small>${h(hostOf(l.url))}</small>`:""}</span><span class="bh-visually-hidden">(abre em nova aba)</span></a></li>`;
+function paginaLinks({hub,editable}){
+  return hub.handle
+    ?`<a class="bh-hx-page" href="/@${h(hub.handle)}"><b>Página de links</b><small>/@${h(hub.handle)}</small></a>`
+    :editable?'<a class="bh-hx-page is-new" href="/minha-conta/configuracoes#links"><b>Criar página de links</b><small>um endereço só</small></a>':"";
+}
+const CASAS=6,PRINCIPAIS=[["twitch","Twitch"],["youtube","YouTube"],["instagram","Instagram"],["tiktok","TikTok"],["discord","Discord"]];
+const faltam=(l,n)=>PRINCIPAIS.filter(([k])=>!l.some(x=>x.net===k)).slice(0,n).map(([k,t])=>`<li><a class="bh-hx-net is-falta" data-net="${k}" href="/minha-conta/configuracoes#redes" title="Adicionar ${t}"><span class="bh-hx-net-ico"><img src="${h(assetUrl("vendor/phosphor/"+ICON[k]))}" width="24" height="24" alt="" aria-hidden="true"></span><span class="bh-hx-net-t"><b>${t}</b></span><span class="bh-visually-hidden">(adicionar)</span></a></li>`);
+/** Redes no Resumo (dono, 2 Jan 2027): 6 casas. As que o dono ainda não colocou aparecem apagadas, como atalho para colocar. */
+function redesCurtas(o){
+  const l=redesDe(o),cheias=l.slice(0,CASAS).map(x=>redeHtml(x));
+  if(o.editable){
+    cheias.push(...faltam(l,Math.max(0,CASAS-1-cheias.length)));
+    if(cheias.length<CASAS)cheias.push(`<li><a class="bh-hx-net is-add" href="/minha-conta/configuracoes#links"><span class="bh-hx-net-ico">${SVG(I.plus,22)}</span><span class="bh-hx-net-t"><b>Outro link</b></span></a></li>`);
+  }
+  return caixa("Redes sociais",`${cheias.length?`<ul class="bh-hx-nets">${cheias.join("")}</ul>`:'<p class="bh-pf-vazio">Nenhuma rede informada ainda.</p>'}${paginaLinks(o)}`,
+    {cls:"bh-pf-redes",nota:l.length>CASAS?ir("redes",`Ver as ${l.length}`):""});
+}
+/** Aba Redes: todas, com o endereço de cada uma. */
+function socials(o){
+  const l=redesDe(o);
+  const add=`<li><a class="bh-hx-net is-add" href="/minha-conta/configuracoes#links"><span class="bh-hx-net-ico">${SVG(I.plus,22)}</span><span class="bh-hx-net-t"><b>Adicionar site ou link</b><small>Kick, loja ou grupo</small></span></a></li>`;
+  return caixa("Redes sociais",`${l.length||o.editable?`<ul class="bh-hx-nets is-grande">${l.map(x=>redeHtml(x,true)).join("")}${o.editable?faltam(l,5).join("")+add:""}</ul>`:`<p class="bh-pf-vazio">${o.ownPublic?"Você ainda não informou redes.":"Nenhuma rede informada ainda."}</p>`}${paginaLinks(o)}`,{cls:"bh-pf-redes"});
 }
 
-/** Highlights em seção própria, abaixo das Redes (dono, 2026-12-06). */
-function highlightsSec({highlights,editable}){
-  if(!editable&&!highlights.length)return "";
-  return `<section class="bh-hx-sec bh-ph-glass" id="highlights" data-hl-section aria-labelledby="highlights-t">
-    ${head("Melhores jogadas",`<span id="highlights-t">Highlights</span>`,`<span class="bh-dash-count">${String(highlights.length).padStart(2,"0")}</span>`)}
-    ${identity.highlightsGrid(highlights,editable?{emptyText:"Adicione vídeos das suas melhores jogadas em Configurações. Eles aparecem aqui e no seu perfil público."}:{})}
-  </section>`;
+/** Vídeos das melhores jogadas (até 4). */
+function videos({highlights,editable}){
+  return `<div data-hl-section>${caixa("Melhores jogadas",identity.highlightsGrid(highlights,editable?{emptyText:"Adicione os vídeos das suas melhores jogadas em Configurações."}:{}),
+    {nota:editable?'<a class="bh-pf-mais" href="/minha-conta/configuracoes#highlights">Editar vídeos</a>':""})}</div>`;
 }
 
-const CI={
-  flag:"M5 21V4M5 4h11l-2 4 2 4H5",
-  trophy:"M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4",
-  podium:"M3 20h18M4 20v-6h5v6M9 20V9h6v11M15 20v-8h5v8",
-  aim:"M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8",
-};
-/** Placar da carreira: um painel só, 4 números com ícone e divisórias, e os destaques em selos. */
-function careerScore(cr){
-  const fmt=v=>Number(v||0).toLocaleString("pt-BR");
-  const cell=(icon,v,t,cls="")=>`<div class="bh-hx-score-c${cls}"><span class="bh-hx-score-i">${SVG(icon,18)}</span><b>${fmt(v)}</b><span>${h(t)}</span></div>`;
-  const pills=[cr.best?`<span class="bh-hx-pill is-gold">Melhor colocação <b>${cr.best}º lugar</b></span>`:`<span class="bh-hx-pill">Ainda sem campeonato oficial encerrado</span>`,
-    cr.finished?`<span class="bh-hx-pill">Aproveitamento <b>${cr.winRate}%</b> em ${cr.finished} ${cr.finished===1?"oficial":"oficiais"}</span>`:""].join("");
-  return `<div class="bh-hx-score">
-      ${cell(CI.flag,cr.played,cr.played===1?"campeonato":"campeonatos")}
-      ${cell(CI.trophy,cr.titles,cr.titles===1?"título":"títulos",cr.titles?" is-gold":"")}
-      ${cell(CI.podium,cr.podiums,cr.podiums===1?"pódio":"pódios")}
-      ${cell(CI.aim,cr.kills,"abates")}
-    </div>
-    <div class="bh-hx-pills">${pills}</div>`;
+/** As 3 medalhas BLACK HOLE escolhidas em Aparência. */
+function medalhas(showcase,curta){
+  return `<ul class="bh-hx-vitrine${curta?" is-curta":""}" aria-label="Medalhas BLACK HOLE">${showcase.map(a=>`<li class="${a.unlocked?"":"is-locked"}" title="${h(a.desc)}">${ph.medal(a,curta?40:56)}<span><b>${h(a.name)}</b>${curta?"":a.unlocked?`<small class="bh-ph-tier is-${h(a.tier)}">${h(a.tierName)}</small>`:`<small>${h(a.desc)}</small>`}</span></li>`).join("")}</ul>`;
 }
 
-/** Carreira: placar e o histórico de campeonatos. */
-function career({career,historyHtml,historyCount}){
-  return `<section class="bh-hx-sec bh-ph-glass" id="carreira" aria-labelledby="carreira-t">
-    ${head("Trajetória",`<span id="carreira-t">Carreira</span>`)}
-    ${careerScore(career)}
-    <div class="bh-hx-subsec bh-player-history" id="historico">
-      <div class="bh-hx-subhead"><h3>Histórico de campeonatos</h3>${historyCount!=null?`<span class="bh-dash-count">${String(historyCount).padStart(2,"0")}</span>`:""}</div>
-      ${historyHtml}
-    </div>
-  </section>`;
+/** Aba Carreira: elo, melhor colocação e aproveitamento ao lado do histórico inteiro. */
+function career({account,career:cr,historyHtml,historyCount}){
+  const elo=eloDe(account.discord_id);
+  const card=elo?`<section class="bh-pf-cx bh-pf-elo"><img src="${assetUrl(elo.icone)}" alt="" width="120" height="120"><div><b>${h(elo.name)}</b><progress max="100" value="${elo.pct}" aria-label="Progresso do elo ${h(elo.name)}">${elo.pct}%</progress><span>${h(elo.texto)}${elo.next?` · próximo: ${h(elo.next)}`:""}</span></div></section>`:"";
+  const dado=(v,t,cls="")=>`<div${cls}><b>${v}</b><span>${h(t)}</span></div>`;
+  return `<div class="bh-pf-carreira"><div>${card}
+      <div class="bh-pf-nums is-duas">${dado(cr.best?`${Number(cr.best)}º`:"—","melhor colocação",cr.best===1?' class="is-ouro"':"")}${dado(cr.finished?`${Number(cr.winRate)}%`:"—",cr.finished?`aproveitamento em ${cr.finished} ${cr.finished===1?"oficial":"oficiais"}`:"aproveitamento")}</div></div>
+    <div class="bh-player-history" id="historico">${caixa("Histórico de campeonatos",historyHtml,{nota:historyCount?`<small>${Number(historyCount)} no total</small>`:""})}</div></div>`;
 }
 
 /** Janelas do dono: funções/horários e a página de links (com o @, QR, números e os links extras). */
@@ -178,21 +164,33 @@ function ownerDialogs(session,account,hub){
   return dlg("hl-funcoes","Funções e horários",ph.hubForm(session,hub))+dlg("hl-links","Página de links e sites",ph.linksPanel(session,account,hub));
 }
 
-/** Página inteira, uma coisa embaixo da outra: perfil, HOLE LIST, Redes, Highlights e Carreira, com linhas entre elas. */
+/** Topo + abas. ultimosHtml: as linhas dos últimos campeonatos para o Resumo (quem chama monta). */
 function layout(o){
-  const line='<div class="bh-hx-div" aria-hidden="true"></div>';
-  return `<div class="bh-ph-aura" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="bh-hx">
+  const temVideo=o.highlights.length>0,ABAS=[["resumo","Resumo"],["carreira","Carreira"],["conquistas","Conquistas"],...(o.editable||temVideo?[["highlights","Vídeos"]]:[]),["redes","Redes"]];
+  const painel=(id,html)=>`<div class="bh-pf-painel" id="${id}" data-ph-panel${id==="resumo"?"":" hidden"}>${html}</div>`;
+  const ganhas=o.showcase.filter(a=>a.unlocked).length;
+  const resumo=`<div class="bh-pf-l1">${ficha(o)}${jogos(o)}${redesCurtas(o)}</div>
+    ${identity.setupBlock(o.account,{keepEmpty:o.editable})}
+    <div class="bh-pf-l2${temVideo?" tem-video":""}">${caixa("Últimos campeonatos",o.ultimosHtml,{nota:o.historyCount>4?ir("carreira","Ver todos"):""})}
+      ${caixa("Conquistas",selosCurtos(o)+medalhas(o.showcase,true),{nota:ir("conquistas","Ver todas")})}
+      ${temVideo?caixa("Vídeos",identity.highlightsGrid(o.highlights.slice(0,2)),{cls:"bh-pf-vid",nota:o.highlights.length>1?ir("highlights","Ver"):""}):""}</div>`;
+  return `<div class="bh-pf-ceu" aria-hidden="true"></div>
+  <div class="bh-pf">
     ${profileCard(o)}
-    ${line}
     ${o.flash||""}
-    ${holeList(o)}
-    ${line}
-    ${socials(o)}
-    ${highlightsSec(o)?line+highlightsSec(o):""}
-    ${line}
-    ${career(o)}
+    <nav class="bh-pf-abas" data-ph-tabs aria-label="Partes do perfil">${ABAS.map(([id,t],i)=>`<a href="#${id}" data-ph-tab="${id}"${i===0?' aria-current="true"':""}>${t}</a>`).join("")}</nav>
+    ${painel("resumo",resumo)}
+    ${painel("conquistas",`${conquistas(o)}${caixa("Medalhas BLACK HOLE",medalhas(o.showcase),{nota:`<small>${ganhas} de ${o.showcase.length}</small>`})}`)}
+    ${painel("carreira",career(o))}
+    ${o.editable||temVideo?painel("highlights",videos(o)):""}
+    ${painel("redes",socials(o))}
   </div>`;
 }
 
-module.exports={layout,ownerDialogs,roleBadges,SVG,I};
+/** Miniatura de um campeonato: o banner dele ou, sem banner, a arte do jogo. */
+function fotoCamp(ch){
+  if(ch.banner_url)return `<img class="bh-hist-photo" src="${h(ch.banner_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+  const a=c.GAME_ART[ch.game_id],t=a&&(a.thumb||a);
+  return t?`<img class="bh-hist-photo" src="${h(assetUrl(t.src))}" alt="" width="${t.w}" height="${t.h}" loading="lazy" decoding="async">`:'<span class="bh-hist-photo bh-hist-photo--empty" aria-hidden="true"></span>';
+}
+module.exports={layout,fotoCamp,ownerDialogs,roleBadges,SVG,I};

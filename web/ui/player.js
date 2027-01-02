@@ -1,50 +1,29 @@
-/* Owner shortcuts select the real game radio and open its existing editor.
- * Radio keyboard behavior and POST forms remain native, with no inline code. */
+/* Meus jogos no perfil (modelo "Cartas com nome"): setas da fila de cartas e o atalho #perfil-<jogo>.
+ * Sem JavaScript as setas ficam escondidas e a fila continua deslizando com o dedo ou o teclado. */
 (function(){
   "use strict";
-  const root=document.querySelector(".bh-cp");
-  if(!root)return;
-  const automaticLegend=root.querySelector('[data-auto-award="lenda-do-void"]');
-  function syncAutomaticLegend(){
-    if(!automaticLegend)return;
-    const choices=[...root.querySelectorAll(".game-in")];
-    const selected=choices.findIndex(choice=>choice.checked);
-    const states=String(automaticLegend.dataset.gameStates||"").split(",");
-    const unlocked=selected>=0&&states[selected]==="1";
-    automaticLegend.classList.toggle("is-unlocked",unlocked);
-    automaticLegend.classList.toggle("is-locked",!unlocked);
-    const lock=automaticLegend.querySelector("[data-auto-award-lock]");
-    const status=automaticLegend.querySelector("[data-auto-award-status]");
-    if(lock)lock.hidden=unlocked;
-    if(status)status.textContent=unlocked?"Conquistado":"Não obtido";
+  const caixa=document.querySelector("[data-cartas]");
+  if(!caixa)return;
+  const fila=caixa.querySelector(".bh-cartas-fila"),setas=[...caixa.querySelectorAll("[data-cartas-ir]")];
+  const calmo=matchMedia("(prefers-reduced-motion:reduce)");
+  function mostra(){
+    const resta=fila.scrollWidth-fila.clientWidth;
+    for(const s of setas)s.hidden=Number(s.dataset.cartasIr)<0?fila.scrollLeft<4:fila.scrollLeft>resta-4;
   }
-  function openRequestedProfile(){
+  caixa.addEventListener("click",function(ev){
+    const s=ev.target.closest("[data-cartas-ir]");
+    if(s)fila.scrollBy({left:Number(s.dataset.cartasIr)*fila.clientWidth,behavior:calmo.matches?"auto":"smooth"});
+  });
+  fila.addEventListener("scroll",mostra,{passive:true});
+  if(window.ResizeObserver)new ResizeObserver(mostra).observe(fila);else addEventListener("resize",mostra);
+  function pedido(){
     const id=location.hash.slice(1);
     if(!/^perfil-[a-z0-9-]+$/.test(id))return;
-    const panel=document.getElementById(id);
-    if(!panel||!root.contains(panel))return;
-    const choice=root.querySelector('.game-in[aria-controls="'+id+'"]');
-    if(!choice)return;
-    choice.checked=true;
-    const editor=panel.querySelector(".bh-dash-edit");
-    if(editor)editor.open=true;
-    panel.scrollIntoView({block:"start",behavior:"instant"});
-    editor?.querySelector("summary")?.focus({preventScroll:true});
+    const carta=document.getElementById(id);
+    if(!carta||!fila.contains(carta))return;
+    fila.scrollLeft=carta.offsetLeft-fila.offsetLeft;
+    carta.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
   }
-  window.addEventListener("hashchange",openRequestedProfile);
-  root.addEventListener("change",function(event){
-    if(event.target.matches(".game-in"))syncAutomaticLegend();
-  });
-  root.addEventListener("click",function(event){
-    const cancel=event.target.closest("[data-account-cancel]");
-    if(!cancel||!root.contains(cancel))return;
-    const details=cancel.closest(".bh-dash-edit,.bh-dash-add-wrap");
-    if(!details)return;
-    const nested=details.querySelector("details");
-    if(nested)nested.open=false;
-    details.open=false;
-    details.querySelector("summary")?.focus({preventScroll:true});
-  });
-  syncAutomaticLegend();
-  openRequestedProfile();
+  addEventListener("hashchange",pedido);
+  mostra();pedido();
 })();

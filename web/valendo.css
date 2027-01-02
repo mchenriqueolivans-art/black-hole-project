@@ -701,19 +701,6 @@ html .bh .bh-wallet-seg button.is-on,html .bh .bh-wallet-go.is-dep,html .bh .bh-
 .bh .bh-wallet-pending,.bh .bh-wallet-note,.bh .bh-wallet-eye,.bh .bh-wallet-cancel,.bh .bh-wallet-row{border-radius:0}
 .bh .bh-wallet-chips button.is-on{background:rgba(250,204,21,.16);border-color:#facc15;color:#facc15}
 .bh .bh-wallet-field input:focus{outline-color:#facc15}
-/* ---------------- quem paga: capitão paga tudo e patrocínio (dono, 27 Dez 2026) ---------------- */
-.bh-cs .a-premio>legend{position:relative;width:100%}
-.bh-cs-pct{position:absolute;right:0;bottom:-3px;display:none;align-items:center;gap:8px;font-family:system-ui,sans-serif;font-size:.8rem;font-weight:700;letter-spacing:0;text-transform:none;color:#cfcfcf}
-.bh-cs-pct select{height:24px;padding:0 4px;border:1px solid rgba(250,204,21,.5);background:#0a0a0a;color:var(--y);font:inherit;font-weight:900}
-.bh-cs-pct select:focus-visible{outline:2px solid #fff}
-.bh-cs:has(input[name=premio_modo][value=patrocinio]:checked) .bh-cs-pct{display:flex}
-.bh .bh-cs-nota{margin:0;padding:clamp(8px,1.2vh,14px) 16px;background:#111;color:#bdbdbd;font-size:clamp(.8rem,1.6vh,.92rem);line-height:1.4}
-.bh-cs:has(input[name=por_time][value="1"]:checked) .is-time,
-.bh-cs:has(input[name=paga][value=cada]:checked) .is-cap,.bh-cs:has(input[name=paga][value=capitao]:checked) .is-cada{display:none}
-.bh-cs .a-premio .bh-cs-opt span,.bh-cs .a-paga .bh-cs-opt span{font-size:clamp(.88rem,1.75vh,1.1rem)}
-.bh-sala-free.is-gratis{border-color:#4ade80}
-.bh-sala-free.is-gratis small,.bh-sala-free.is-static small{opacity:1}
-.bh-sala-free.is-gratis small{color:#86efac}
 
 /* ---------------- ajustes do lobby (dono, 29 Dez 2026) ---------------- */
 /* bonequinhos do modo */
@@ -752,6 +739,16 @@ html .bh .bh-wallet-seg button.is-on,html .bh .bh-wallet-go.is-dep,html .bh .bh-
 .bh-lob-som.is-mov.is-chama{display:flex;align-items:center;gap:8px;width:auto;padding:0 12px 0 9px;border-color:#facc15;color:#fff;font:700 .82rem/1 Archivo,system-ui,sans-serif;white-space:nowrap}
 .bh-lob-som.is-mov.is-chama svg{stroke:#facc15}.bh-lob-som.is-mov.is-chama .on{display:inline}.bh-lob-som.is-mov.is-chama .off{display:none}.bh-lob-som.is-mov.is-chama>span{display:block}
 @media (min-width:861px) and (max-width:1240px){.bh-lob-som.is-mov.is-chama{display:grid;width:38px;padding:0}.bh-lob-som.is-mov.is-chama>span{display:none}}
+/* barrinha de volume dos ícones de música e som (dono, 1 Jan 2027) */
+.bh-vol{position:fixed;z-index:400;width:232px;padding:14px 16px 12px;background:#14110a;border:1px solid rgba(250,204,21,.5);box-shadow:0 18px 44px rgba(0,0,0,.7);color:#fff;font-family:Archivo,system-ui,sans-serif}.bh-vol[hidden]{display:none}
+.bh .bh-vol p,.bh-vol p{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 8px}
+.bh-vol b{font:900 italic 1.3rem/1 "BH Barlow C","Arial Narrow",sans-serif;text-transform:uppercase}.bh-vol output{font:900 italic 1.6rem/1 "BH Barlow C","Arial Narrow",sans-serif;color:#facc15;font-variant-numeric:tabular-nums}
+.bh-vol input{--v:40%;display:block;width:100%;height:28px;margin:0;background:none;cursor:pointer;appearance:none;-webkit-appearance:none}.bh .bh-vol input:focus,.bh .bh-vol input:focus-visible{outline:0;box-shadow:none;border-radius:0}
+.bh-vol input::-webkit-slider-runnable-track{height:10px;background:linear-gradient(90deg,#facc15 var(--v),#37301c var(--v))}.bh-vol input::-moz-range-track{height:10px;background:linear-gradient(90deg,#facc15 var(--v),#37301c var(--v))}
+.bh-vol input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:26px;margin-top:-8px;border:0;border-radius:0;background:#fff;transform:skewX(-10deg)}.bh-vol input::-moz-range-thumb{width:16px;height:26px;border:0;border-radius:0;background:#fff;transform:skewX(-10deg)}
+.bh-vol input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px #facc15}.bh-vol input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px #facc15}
+.bh-vol button{width:100%;min-height:36px;margin-top:8px;border:0;background:#262013;color:#fff;font:700 .92rem/1 Archivo,system-ui,sans-serif;cursor:pointer}.bh-vol button:hover{background:#3a3018}.bh-vol button:focus-visible{outline:2px solid #facc15}
+.bh-lob-som[aria-expanded=true]{border-color:#facc15;background:#2b2411}
 .bh-lob-som:hover{border-color:#facc15}.bh-lob-som:focus-visible{outline:2px solid #facc15;outline-offset:2px}
 .bh-sala-top .bh-lob-sons,.bh-salas-top .bh-lob-sons{display:flex;margin-left:auto}.bh .bh-lob-sons+.bh-salas-x,.bh .bh-lob-sons+.bh-sala-xf{flex:none;margin-left:0}
 @media (max-width:480px){.bh-salas-cod,.bh-salas-cod input{min-width:0}.bh .bh-salas-top{gap:10px}.bh .bh-salas-top h1{font-size:1.45rem}}
@@ -888,7 +885,12 @@ form.bh-lob-code-row button[aria-busy]{opacity:.7}
   .bh-comb-tot{margin:8px 0}.bh-comb-tabs button{min-height:44px}.bh-comb-rap{margin:10px 0 8px}.bh-comb-rap button{min-height:36px}.bh-comb-barra{height:26px}
   .bh-comb-ls{margin-top:8px;gap:5px}.bh-comb-l{padding-block:3px}.bh-comb-fim{margin-top:10px;padding-top:8px;gap:3px}.bh-comb-acoes{margin-top:10px}.bh-comb-ok,.bh-comb-volta{min-height:48px}.bh .bh-lob-dlg .bh-comb-nota{margin-top:7px}
 }
-.bh-sala-trato{display:block;margin-top:2px;color:#fde68a;font-family:Archivo,system-ui,sans-serif;font-weight:600;font-size:.92rem;letter-spacing:0;white-space:normal}
+.bh-sala-trato{display:block;color:#fde68a;font-family:Archivo,system-ui,sans-serif;font-weight:600;font-size:.88rem;letter-spacing:0;line-height:1.25}
+/* nome e etiquetas em cima, quanto paga e recebe embaixo; ✓ verde na foto de quem deu Pronto (dono, 1 Jan 2027) */
+.bh-sala-foto{position:relative;flex:none;display:grid}.bh-sala-foto em{position:absolute;right:-5px;bottom:-5px;display:grid;place-items:center;width:22px;height:22px;background:#22c55e;box-shadow:0 0 0 2px #14120c}.bh-sala-foto em svg{width:16px;height:16px;fill:none;stroke:#04150a;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.bh-sala-pl.is-pronto:not(.is-menu),.bh-sala-pl.is-menu.is-pronto>summary{border-left-color:#22c55e;background:#12251a}
+.bh-sala-times.is-2 .tem-trato:not(.is-menu),.bh-sala-times.is-2 .tem-trato.is-menu>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:0 10px;align-content:center}
+.bh-sala-times.is-2 .tem-trato:not(.is-menu){grid-template-columns:auto minmax(0,1fr) auto}.tem-trato .bh-sala-foto{grid-row:1/3}.tem-trato .bh-sala-trato{grid-column:2/-1;grid-row:2}.tem-trato .bh-sala-mais{grid-column:4;grid-row:1}.bh-sala-times.is-2 .tem-trato b{line-height:1.2}
 @media (max-width:380px){.is-comb .bh-comb-l{grid-template-columns:minmax(0,1fr) 38px 3.7rem 38px;gap:4px}.bh-comb-l>button{width:38px}.bh-comb-q{gap:7px}.bh-comb-q>:first-child{width:26px;height:26px}.bh .bh-lob-dlg.is-comb h2{font-size:1.75rem}.bh-comb-tot{flex-wrap:wrap;gap:0 12px}}
 @media (max-width:560px){
   .bh-lob-dlg.is-comb{padding:18px 14px 14px;max-height:96vh}
@@ -920,20 +922,26 @@ form.bh-lob-code-row button[aria-busy]{opacity:.7}
 .bh-cs-premio b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:clamp(1.9rem,4.4vh,2.5rem);line-height:1;color:#fff}.bh-cs-premio span{color:#d1fae5;font-size:.95rem}
 .bh-cs .bh-salas-criar.is-in{margin:0;min-height:clamp(64px,9vh,92px)}
 @media (min-width:900px){
-  .bh-cs.is-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(18px,2vw,28px);grid-template-areas:"nome equipe" "senha valor" "rod rod" "ops ops" "paga premio" "fecho fecho"}
-  .is-grid .a-nome{grid-area:nome}.is-grid .a-senha{grid-area:senha}.is-grid .a-equipe{grid-area:equipe}.is-grid .a-valor{grid-area:valor}.is-grid .a-rod{grid-area:rod}.is-grid .a-ops{grid-area:ops}.is-grid .a-paga{grid-area:paga}.is-grid .a-premio{grid-area:premio}
-  .is-grid p.a-premio{align-self:end;min-height:clamp(44px,6vh,62px);display:flex;align-items:center}
+  .bh-cs.is-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(18px,2vw,28px);grid-template-areas:"nome equipe" "senha valor" "rod rod" "ops ops" "fecho fecho"}
+  .is-grid .a-nome{grid-area:nome}.is-grid .a-senha{grid-area:senha}.is-grid .a-equipe{grid-area:equipe}.is-grid .a-valor{grid-area:valor}.is-grid .a-rod{grid-area:rod}.is-grid .a-ops{grid-area:ops}
   .bh-cs-seg.is-ops{grid-template-columns:repeat(4,minmax(0,1fr))}
   .bh-cs-fecho{grid-area:fecho;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
 }
 @media (max-width:899px){.bh-cs-seg.is-ops{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-cs-seg.n13{grid-template-columns:repeat(7,minmax(0,1fr))}.bh-cs-opt.is-liga span{padding-inline:10px}}
 @media (max-width:480px){.bh-cs-vals{grid-template-columns:repeat(5,minmax(0,1fr))}.bh-cs-vals label{grid-column:1/-1;min-height:42px}.bh-cs-seg.is-ops{grid-template-columns:minmax(0,1fr)}.bh-cs-fecho{grid-template-columns:minmax(0,1fr)}}
-.bh-cs:has(input[name=por_time][value="1"]:checked) p.a-premio,.bh-cs:has(input[name=paga][value=capitao]:checked) p.a-premio{display:none}
+
 
 /* ---------- lista de salas: as configurações já aparecem ---------- */
 .bh-salas-fmt{min-width:86px;text-transform:uppercase}
 .bh-salas-cfg{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.bh .bh-salas-cfg em{padding:3px 9px;background:#26221b;color:#eee4cf;font-style:normal;font-weight:600;font-size:.84rem}
 .bh-salas-t{font-size:.92rem}.bh-salas-t b{font-family:var(--cd);font-weight:800;font-size:1.15rem}.bh-salas-t .is-premio b{color:#4ade80}
+
+/* equipe com bonequinhos e valor em destaque (dono, 1 Jan 2027) */
+.bh-cs .bh-lob-bon{width:auto;height:clamp(15px,2.2vh,20px);margin-bottom:3px;justify-self:center}
+.bh-cs .a-equipe .bh-cs-opt span{min-height:clamp(58px,8.6vh,84px)}
+.bh-cs .a-valor{padding:clamp(8px,1.3vh,13px) clamp(10px,1vw,14px) clamp(10px,1.5vh,14px);background:linear-gradient(135deg,#2b2308,#15120a);border:1px solid rgba(250,204,21,.55);border-left:5px solid var(--y)}
+.bh-cs .a-valor legend{float:left;width:100%;margin-bottom:clamp(5px,.9vh,9px);color:#fff;font-weight:900;font-style:italic;font-size:clamp(1.1rem,2.5vh,1.45rem);line-height:1;letter-spacing:.02em}.bh-cs .a-valor .bh-cs-vals{clear:both}
+.bh-cs .a-valor .bh-cs-vals button,.bh-cs .a-valor .bh-cs-vals input{font-weight:900;font-size:clamp(1.15rem,2.5vh,1.45rem)}.bh-cs .a-valor .bh-cs-vals button{color:#fff}.bh-cs .a-valor .bh-cs-vals [aria-pressed=true]{color:#111}
 
 /* ================== A sala (dono, 31 Dez 2026): prêmio, capitão, quem paga, revanche, configurações e chat ================== */
 .bh-sala-meio{display:flex;flex-direction:column;gap:clamp(10px,1.5vh,16px);min-width:0}
@@ -943,10 +951,10 @@ form.bh-lob-code-row button[aria-busy]{opacity:.7}
 .bh-sala-chama{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .bh-sala-chama .bh-sala-invite{min-height:clamp(46px,6vh,58px);padding:0 8px;font-size:clamp(1rem,1.15vw,1.2rem);line-height:1}.bh-sala-invite.is-copia{background:#242424;color:#fff}.bh-sala-invite.is-copia:hover{background:#333}
 .bh-sala-invite:not(.is-copia){background:var(--y)}
-.bh-sala-premio{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:2px 12px;padding:clamp(12px,1.8vh,18px);background:linear-gradient(135deg,#0f3d22,#0c1f14 75%);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.bh-sala-premio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:2px 12px;padding:clamp(12px,1.8vh,18px);background:linear-gradient(135deg,#0f3d22,#0c1f14 75%);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
 .bh-sala-premio small{display:block;font-family:var(--cd);font-weight:700;font-size:1rem;letter-spacing:.1em;text-transform:uppercase;color:#a7d9b8}
 .bh-sala-premio b{display:block;font-family:var(--cd);font-weight:900;font-style:italic;font-size:clamp(1.5rem,3.4vh,2rem);line-height:1.1;white-space:nowrap}
-.bh-sala-premio>div:first-child b{font-size:clamp(2rem,4.8vh,2.9rem);line-height:.98;color:#4ade80}.bh-sala-premio>div+div{align-self:end}
+.bh-sala-premio>div{align-self:end}.bh-sala-premio .is-rec b{font-size:clamp(1.9rem,4.4vh,2.6rem);line-height:1;color:#4ade80}
 .bh-sala-premio progress{grid-column:1/-1;width:100%;height:8px;margin-top:8px;border:0;background:#08130c;appearance:none;-webkit-appearance:none}
 .bh-sala-premio progress::-webkit-progress-bar{background:#08130c}.bh-sala-premio progress::-webkit-progress-value{background:#4ade80}.bh-sala-premio progress::-moz-progress-bar{background:#4ade80}
 .bh .bh-sala-premio p{grid-column:1/-1;margin:2px 0 0;color:#d6e9dc;font-size:.95rem}
@@ -975,9 +983,11 @@ form.bh-lob-code-row button[aria-busy]{opacity:.7}
 .bh-voto .bh-pv-av{grid-row:1/3;width:42px;height:42px}.bh-voto b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--cd);font-weight:800;font-size:1.25rem}.bh-voto small{color:var(--y);font-weight:700;font-size:.92rem}
 .bh-voto i{grid-column:1/-1;margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#cfc8b8;font-style:normal;font-size:.9rem}
 .bh-voto:hover{background:#332b14}.bh-voto.is-meu{border-color:var(--y)}
-.is-prop li{display:grid;grid-template-columns:36px minmax(0,1fr) 7.6rem 8.6rem 5.4rem;gap:10px;align-items:center;padding:6px 10px;background:#1d190f;color:#cfc8b8}.is-prop li.is-me{background:#2a2410}.is-prop li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
-.is-prop li i{font-style:normal;font-weight:800;color:#fff}.is-prop li i.is-ok,.is-prop li em.is-ok{color:#4ade80}.is-prop li em{font-style:normal;text-align:right;font-size:.92rem}
-.bh-prop-acoes{display:flex;gap:10px;margin-top:12px}.bh-prop-acoes form:first-child{flex:1;display:grid}
+/* capitão escolhe quem paga (dono, 1 Jan 2027) */
+.bh-sala-painel>header>span{color:#d8d2c4;font-size:.95rem}
+.bh-quem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;padding:4px;background:#0a0906}.bh-quem form{display:grid}
+.bh-quem button{width:100%;min-height:clamp(46px,6vh,56px);padding:4px 8px;border:0;background:none;color:#c9c3b3;font-family:var(--cd);font-weight:800;font-size:1.2rem;line-height:1.05;text-transform:uppercase;cursor:pointer}.bh-quem button:hover{background:#221d0f;color:#fff}
+.bh-quem [aria-pressed=true],.bh-quem [aria-pressed=true]:hover{background:var(--y);color:#1a1300}
 .bh-sala-painel .bh-comb-ok,.bh-sala-painel .bh-comb-volta{min-height:50px}
 .bh-sala-painel.is-cap{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}.is-cap .bh-comb-ok{flex:none;font-size:1.35rem}
 .bh-sala-painel .bh-rev-ls{grid-template-columns:repeat(4,minmax(0,1fr))}.bh-sala-painel .bh-rev-ls.n-3{grid-template-columns:repeat(3,minmax(0,1fr))}.bh-sala-painel .bh-rev-ls.n-1{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -997,7 +1007,7 @@ form.bh-lob-code-row button[aria-busy]{opacity:.7}
 .bh-sala-st.is-fecha{color:#d4d4d4}.bh-sala-st.is-fecha b{display:inline-block;min-width:2.9em;color:var(--y);font-variant-numeric:tabular-nums}
 .bh-cs-pay .bh-sala-act{display:block;width:100%}
 @media (min-width:1181px){.bh-sala-times{overflow:visible}.bh-sala-meio{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#333 transparent}.bh-sala-meio>*{flex:none}.bh-sala-left{overflow:hidden auto}}
-.bh-sala-acao>.bh-sala-play{width:100%}
+.bh-sala-acao>.bh-sala-play{width:100%}.bh-sala-acao{display:grid;gap:8px}.bh-sala-right .bh-sala-acao .bh-sala-act{min-height:40px}.bh-sala-acao .bh-sala-play small{max-width:100%;letter-spacing:.05em;line-height:1.2}.bh-sala-acao .bh-sala-play.is-ok b{font-size:clamp(1.8rem,4.2vh,2.5rem)}
 .bh-sala-tags{flex:none}
 @media (max-width:1560px){.bh-sala-tags{max-width:7.5rem}}
 @media (min-width:1181px) and (max-height:760px){.bh-sala-esp>p{display:none}.bh-sala-painel,.bh-sala-cfg{padding-block:12px}.bh-sala-painel>header{margin-bottom:8px}.bh-voto{padding-block:7px}.bh-voto i{margin-top:5px;padding-top:4px}}
@@ -1012,8 +1022,9 @@ form.bh-lob-code-row button[aria-busy]{opacity:.7}
   .bh-salas-row{grid-template-columns:auto minmax(0,1fr);gap:10px 12px;padding:12px}.bh-salas-fmt{min-width:70px;align-self:start}.bh-salas-t{grid-column:1/-1;grid-row:auto;justify-content:space-between;flex-wrap:wrap}.bh .bh-salas-go{grid-column:1/-1;text-align:center}
 }
 @media (max-width:620px){
-  .is-prop li{grid-template-columns:30px minmax(0,1fr) auto;gap:2px 8px}.is-prop li>.bh-pv-av{width:30px;height:30px;grid-row:1/3}.is-prop li span{grid-column:2/-1}.is-prop li span+span{grid-column:2/-1}.is-prop li em{grid-column:3;grid-row:1}
   .bh-voto-ls,.bh-sala-painel .bh-rev-ls[class]{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-rev-ls li{padding:6px 8px;gap:7px}.bh-rev-ls li em{display:none}.bh-sala-painel .bh-rev-ls .bh-pv-av{width:28px;height:28px}
   .is-cap .bh-comb-ok{width:100%}.bh-sala-cfg dl{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-sala-cfg ul{grid-template-columns:minmax(0,1fr)}
   .bh-rev-btn b{font-size:1.7rem}.bh-rev-btn{padding-inline:18px}
 }
+/* celular bem estreito: o relógio não fica embaixo dos botões de som e o nome cabe na linha */
+@media (max-width:374px){.bh-sala-mode,.bh-sala-pl.is-me .bh-sala-tag.is-w{display:none}}

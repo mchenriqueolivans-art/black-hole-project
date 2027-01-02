@@ -34,10 +34,11 @@ function membersBanner(){
       <span class="bh-home-member-role">${u.role==="owner"?"Liderança":"Integrante"}</span></span></a>`).join("")}</div>`;
 }
 
+// Frases curtas e diretas (dono, 1 Jan 2027: as antigas "ficaram complexas").
 const STEPS=[
-  {title:"Para quem compete",text:"Campeonatos oficiais, regulamento claro e resultado homologado. Você evolui queda após queda.",label:"Ver os jogos",href:"/campeonatos"},
-  {title:"Para quem joga junto",text:"Monte sua equipe ou entre em uma guilda com convite. Um jogo, um time, um propósito.",label:"Escolher o jogo",href:"/campeonatos"},
-  {title:"Para quem cria",text:"Seu perfil reúne conquistas, redes e história. Dê voz à comunidade com o seu conteúdo.",label:"Abrir meu perfil",href:"/minha-conta"}
+  {title:"Jogue campeonatos",text:"Escolha o seu jogo, entre e dispute.",label:"Ver os jogos",href:"/campeonatos"},
+  {title:"Jogue com amigos",text:"Monte a sua equipe ou entre em uma guilda.",label:"Escolher o jogo",href:"/campeonatos"},
+  {title:"Crie o seu perfil",text:"Suas conquistas e redes em um só lugar.",label:"Abrir meu perfil",href:"/minha-conta"}
 ];
 const FIND=[
   {title:"Campeonatos",text:"Inscrição, regulamento e resultado oficial.",href:"/campeonatos",icon:"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"},

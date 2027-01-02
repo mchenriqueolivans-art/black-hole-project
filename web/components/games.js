@@ -24,6 +24,8 @@ const RING_START=1,RING_VISIBLE=3;
 // e a carta pode ter quase a largura da tela (100vw).
 const srcset=art=>art.thumb
   ?` srcset="${assetUrl(art.thumb.src)} 400w, ${assetUrl(art.src)} ${art.w}w" sizes="(min-width:1400px) 372px, (min-width:1000px) 24vw, (min-width:900px) 240px, 100vw"`:"";
+// Cada frase da descrição só quebra no meio se não couber inteira na linha.
+const frases=text=>String(text||"").split(/(?<=[.!?])\s+/);
 function showcaseCard(game,stats,h,i){
   const art=c.GAME_ART[game.id];
   const load=i===RING_START?' fetchpriority="high"':Math.abs(i-RING_START)>RING_VISIBLE?' loading="lazy"':"";
@@ -36,8 +38,8 @@ function showcaseCard(game,stats,h,i){
     <span class="bh-gc-body">
       ${stats.open>0?`<span class="bh-gc-live">Inscrições abertas</span>`:""}
       <strong>${h(game.name)}</strong>
-      <span class="bh-gc-intro">${h(game.intro)}</span>
-      <span class="bh-gc-go">Entrar<em> no jogo</em> <i aria-hidden="true">→</i></span>
+      <span class="bh-gc-intro">${frases(game.intro).map(x=>`<span>${h(x)}</span>`).join(" ")}</span>
+      <span class="bh-gc-go">Entrar<em> no jogo</em> <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5.5l6.5 6.5-6.5 6.5"/></svg></i></span>
     </span></a>`;
 }
 
@@ -51,8 +53,8 @@ function gamesPage(){
   // A carta só usa "tem campeonato aberto": uma consulta para todos os jogos (auditoria, 14 Dez 2026).
   const open=store.openCountsByGame();
   const body=`<section class="bh-gs" data-games-ring><div class="bh-gs-pin"><div class="bh-wrap bh-gs-head">
-      <h1>Onde você quer <span>competir?</span></h1>
-      <p>Cada jogo tem seus próprios campeonatos, guildas e equipes.</p></div>
+      <h1><span>Escolha o seu</span> <b>jogo</b></h1>
+      <p>Cada um tem os seus campeonatos, guildas e equipes.</p></div>
     <div class="bh-gs-stage"><span class="bh-gs-glow" aria-hidden="true"></span><span class="bh-gs-floor" aria-hidden="true"></span>
       <div class="bh-wrap bh-gs-ring" data-ring>
         ${GAMES.map((game,i)=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${showcaseCard(game,{open:open[game.id]||0},h,i)}</div>`).join("")}

@@ -1929,6 +1929,42 @@ const MIGRATIONS=Object.freeze([
     // pv_times.caiu_ate: o combinado aceito caiu porque o time mudou; o JOGAR espera até essa hora para todos verem.
     up:db=>db.exec(`ALTER TABLE pv_jogadores ADD COLUMN chat_desde INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE pv_times ADD COLUMN caiu_ate INTEGER;`)
+  },
+  {
+    version:87,
+    name:"valendo_sala_pronto",
+    // Sala da Partida Valendo (dono, 1 Jan 2027): entrar é de graça, cada um paga no PRONTO (pronto_em) e os capitães apertam
+    // COMEÇAR (pv_times.comecou_em). prop_* , prop_ate e caiu_ate ficam sem uso. Sala que estava aberta na troca: o que foi
+    // pago volta para a carteira e todos dão PRONTO.
+    up:db=>db.exec(`ALTER TABLE pv_jogadores ADD COLUMN pronto_em INTEGER;
+      ALTER TABLE pv_times ADD COLUMN comecou_em INTEGER;
+      UPDATE pv_jogadores SET pago_cents=0,pago_em=NULL,deposito_id=NULL,deve_cents=NULL,recebe_pct=NULL
+        WHERE saiu_em IS NULL AND partida_id IN (SELECT id FROM pv_partidas WHERE status='aberta');
+      UPDATE pv_partidas SET paga='cada',premio_modo='igual',patrocinio_pct=0 WHERE status='aberta';`)
+  },
+  {
+    version:88,
+    name:"convite_por_elo",
+    // Bônus de convite pelos elos de verdade (dono, 2 Jan 2027; src/convite.js): 'elo' = quem convidou, 'elo_ele' = o
+    // convidado; level = posição do elo em src/rank.js. As linhas antigas ficam como estão.
+    up:db=>db.exec(`CREATE TABLE referral_rewards_v88 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('affiliate','player','deposit','elo','elo_ele')),
+        source_discord_id TEXT NOT NULL,
+        level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 20),
+        affiliate_level INTEGER,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        regra_gasto INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(kind,source_discord_id,level)
+      );
+      INSERT INTO referral_rewards_v88(id,discord_id,kind,source_discord_id,level,affiliate_level,amount_cents,created_at,regra_gasto)
+        SELECT id,discord_id,kind,source_discord_id,level,affiliate_level,amount_cents,created_at,regra_gasto FROM referral_rewards;
+      DROP TABLE referral_rewards;
+      ALTER TABLE referral_rewards_v88 RENAME TO referral_rewards;
+      CREATE INDEX referral_rewards_owner ON referral_rewards(discord_id,id);
+      CREATE INDEX referral_rewards_origem ON referral_rewards(source_discord_id);`)
   }
 ]);
 

@@ -318,8 +318,9 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
 
 /* ---------------- página da partida ---------------- */
 /* ---------------- Criar sala (dono, 31 Dez 2026: só Clash e mais organizado) ----------------
- * Nome, senha opcional (com olho), equipe, valor (atalhos ou digitado), rodadas numa linha só, opções com liga/desliga e,
- * em time, quem paga. Embaixo o prêmio e o botão. A janela só fecha no X. */
+ * Nome, senha opcional (com olho), equipe com bonequinhos, valor em destaque, rodadas numa linha só (7 marcada) e opções com
+ * liga/desliga. Embaixo quanto cada um recebe e o botão. Quem paga é escolhido dentro da sala, pelo capitão votado (dono,
+ * 1 Jan 2027). A janela só fecha no X. */
 const OLHO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z"/></svg>';
 /** Como o prêmio cai no time quando o capitão paga: "capitão R$ 28 · os outros R$ 12 cada". */
 function textoPartes(partes,premioModo){
@@ -327,25 +328,21 @@ function textoPartes(partes,premioModo){
   if(premioModo==="patrocinio")return `capitão ${reais(partes[0])} · os outros ${reais(partes[1]||0)} cada`;
   return `${reais(partes[partes.length-1])} para cada um`;
 }
-const seg=(name,itens,{tipo="radio"}={})=>itens.map(([val,txt,on,extra="",sub=""])=>`<label class="bh-cs-opt${extra}"><input type="${tipo}" name="${name}" value="${h(val)}"${on?" checked":""}><span>${h(txt)}${sub?`<small>${h(sub)}</small>`:""}</span></label>`).join("");
+const seg=(name,itens,{tipo="radio"}={})=>itens.map(([val,txt,on,extra="",sub="",ico=""])=>`<label class="bh-cs-opt${extra}"><input type="${tipo}" name="${name}" value="${h(val)}"${on?" checked":""}><span>${ico}${h(txt)}${sub?`<small>${h(sub)}</small>`:""}</span></label>`).join("");
 const VALORES_SALA=[2,5,10,20,50];
 function formSala(session,{gameId,v=500,confirma=""}){
-  const premio=pv.premioDe(v*2,pv.taxaPct());
+  const recebe=pv.premioDe(v*2,pv.taxaPct());
   return `<form method="post" action="/valendo/criar" class="bh-cs is-grid" data-pv-resumo data-pv-taxa="${pv.taxaPct()}"${confirma?` data-pv-confirma="${confirma}"`:""}>${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}"><input type="hidden" name="sair_fila" value="" data-pv-sair-fila>
     <label class="bh-cs-f a-nome"><small>Nome da sala</small><input name="nome" required minlength="3" maxlength="20" placeholder="3 a 20 letras" autocomplete="off"></label>
     <label class="bh-cs-f a-senha"><small>Senha (opcional)</small><span class="bh-cs-pass"><input type="password" name="senha" maxlength="24" placeholder="Vazio: criada quando começar" autocomplete="new-password">
       <button type="button" data-pv-eye aria-label="Mostrar senha" aria-pressed="false">${OLHO}</button></span></label>
-    <fieldset class="a-equipe"><legend>Equipe</legend><div class="bh-cs-seg n3">${seg("por_time",[["1","Solo",true,"","1 contra 1"],["2","Duo",false,"","2 contra 2"],["4","Squad",false,"","4 contra 4"]])}</div></fieldset>
+    <fieldset class="a-equipe"><legend>Equipe</legend><div class="bh-cs-seg n3">${seg("por_time",[["1","Solo",true,"","1 contra 1",bonecos(1)],["2","Duo",false,"","2 contra 2",bonecos(2)],["4","Squad",false,"","4 contra 4",bonecos(4)]])}</div></fieldset>
     <fieldset class="a-valor"><legend>Cada jogador paga</legend><div class="bh-cs-vals">${VALORES_SALA.map(x=>`<button type="button" data-pv-vale="${x}" aria-pressed="${x*100===v}">R$ ${x}</button>`).join("")}
       <label><span>R$</span><input name="valor" inputmode="decimal" required maxlength="7" autocomplete="off" value="${v/100}" data-pv-valor aria-label="Outro valor por jogador, em reais"></label></div></fieldset>
-    <fieldset class="a-rod"><legend>Rodadas para vencer</legend><div class="bh-cs-seg n13">${seg("rodadas",Array.from({length:13},(_,i)=>[String(i+1),String(i+1),i===0]))}</div></fieldset>
+    <fieldset class="a-rod"><legend>Rodadas para vencer</legend><div class="bh-cs-seg n13">${seg("rodadas",Array.from({length:13},(_,i)=>[String(i+1),String(i+1),i===6]))}</div></fieldset>
     <fieldset class="a-ops"><legend>Opções da partida</legend><div class="bh-cs-seg is-ops">${seg("opcoes",pv.OPCOES_DO.clash.map(k=>[k,pv.OPCOES[k],false," is-liga"]),{tipo:"checkbox"})}</div></fieldset>
-    <fieldset class="a-paga is-time"><legend>Quem paga</legend><div class="bh-cs-seg n2">${seg("paga",[["cada","Cada um a sua",true],["capitao","Capitão paga tudo",false]])}</div></fieldset>
-    <fieldset class="a-premio is-time is-cap"><legend>Se o time ganhar <label class="bh-cs-pct">Extra do capitão <select name="patrocinio">${pv.PATROCINIO_PCT.map(x=>`<option value="${x}"${x===20?" selected":""}>${x}%</option>`).join("")}</select></label></legend>
-      <div class="bh-cs-seg n3">${seg("premio_modo",[["igual","Igual",true],["patrocinio","Patrocínio",false],["capitao","Tudo do capitão",false]])}</div></fieldset>
-    <p class="bh-cs-nota a-premio is-time is-cada">Time completo: vocês votam no capitão e ele escolhe quanto cada um paga.</p>
-    <div class="bh-cs-fecho"><div class="bh-cs-premio"><small>Prêmio</small><b data-pv-premio>${h(reais(premio))}</b><span data-pv-resumo-out>${h(reais(premio))} para quem ganhar</span></div>
-      <button class="bh-salas-criar is-in a-btn" type="submit"><b>Criar sala</b><small>Criar é grátis · <span data-pv-custo-txt>a sua vaga custa</span> <span data-pv-custo>${h(reais(v))}</span></small></button></div>
+    <div class="bh-cs-fecho"><div class="bh-cs-premio"><small>Se ganhar</small><b data-pv-recebe>${h(reais(recebe))}</b><span>para cada jogador do time</span></div>
+      <button class="bh-salas-criar is-in a-btn" type="submit"><b>Criar sala</b><small>É grátis · você só paga no Pronto</small></button></div>
   </form>`;
 }
 function dlgSala(id,titulo,corpo,{saldo=null,lock=true,cls=""}={}){
@@ -363,10 +360,10 @@ function salasTela(session,gameId,{saldo,filtro,v,sq=null,ativa=null}){
     `<a class="bh-salas-f${fx===k?" is-on":""}" href="${base}${k?"&f="+k:""}"${fx===k?' aria-current="page"':""}><span>${h(name)}</span><b>${cnt}</b></a>`).join("");
   // As configurações aparecem já na lista, antes de entrar (dono, 31 Dez 2026).
   const row=p=>{const dono=(p.lados.flatMap(l=>l.jogadores).find(j=>j.dono)||{}).name||"Jogador";
-    const tem=[p.modoJogo==="br"?"Battle Royale":`${p.rodadas} rodada${p.rodadas>1?"s":""}`,...p.opcoesNomes,...(p.paga==="capitao"?["Capitão paga o time"]:[]),...(p.temSenha?["Com senha"]:[])];
+    const tem=[p.modoJogo==="br"?"Battle Royale":`${p.rodadas} rodada${p.rodadas>1?"s":""}`,...p.opcoesNomes,...(p.temSenha?["Com senha"]:[])];
     return `<li class="bh-salas-row" data-pv-k="${p.id}"><span class="bh-salas-fmt">${h(pv.EQUIPES[p.porTime]||"Sala")}</span>
       <span class="bh-salas-m"><b>${h(p.nome)}</b><small>de ${h(dono)}</small><span class="bh-salas-cfg">${tem.map(t=>`<em>${h(t)}</em>`).join("")}</span></span>
-      <span class="bh-salas-t"><i><b>${p.jogadoresN}/${p.vagasTotal}</b> jogadores</i><i><b>${h(reais(p.custoAbrirTime))}</b> ${p.paga==="capitao"?"o time":"cada um"}</i><i class="is-premio"><b>${h(reais(p.poteCheio))}</b> prêmio</i></span>
+      <span class="bh-salas-t"><i><b>${p.jogadoresN}/${p.vagasTotal}</b> jogadores</i><i><b>${h(reais(p.valor))}</b> cada um paga</i><i class="is-premio"><b>${h(reais(p.recebeCada))}</b> cada um recebe</i></span>
       <a class="bh-salas-go" href="/valendo/${p.id}">Ver sala</a></li>`;};
   return `<section class="bh-salas" data-pv-auto>
     <header class="bh-salas-top"><h1>Salas personalizadas</h1><span>A lista atualiza sozinha</span>
@@ -378,12 +375,12 @@ function salasTela(session,gameId,{saldo,filtro,v,sq=null,ativa=null}){
         <ul class="bh-salas-list">${lista.length?lista.map(row).join(""):`<li class="bh-salas-empty">Sem salas abertas. Crie agora!</li>`}</ul></div>
       <aside class="bh-salas-aside">
         <div class="bh-salas-card"><small>Sua carteira</small><div class="bh-salas-saldo"><b data-pv-saldo="${h(money(saldo))}">${h(money(saldo))}</b><button type="button" class="bh-lob-eye" data-pv-saldo-eye aria-pressed="false" aria-label="Esconder saldo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z"/></svg></button></div>
-          <p>Criar: você paga na hora. Entrar: paga ao escolher a vaga (de graça se o capitão pagou o time). ${h(fraseTaxa())}</p>
+          <p>Criar e entrar é grátis. Você só paga quando dá Pronto. ${h(fraseTaxa())}</p>
           <div class="bh-salas-links"><button type="button" class="bh-salas-link" data-wallet-open data-wallet-tab="dep">Adicionar saldo ›</button><button type="button" class="bh-salas-link" data-wallet-open data-wallet-tab="saq">Sacar ›</button></div></div>
         <form class="bh-salas-card" method="post" action="/valendo/codigo">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}">
           <label for="pv-sala-cod"><small>Entrar por código</small></label>
           <div class="bh-salas-cod"><input id="pv-sala-cod" name="codigo" placeholder="PV-XXXXXX" maxlength="9" required autocomplete="off" spellcheck="false"><button type="submit">Entrar</button></div></form>
-        <button type="button" class="bh-salas-criar" data-pv-open="${ativa?"pv-ativa":"pv-criar"}" aria-haspopup="dialog"><b>Criar sala</b><small>${saldo<pv.MIN_CENTS?"Você está sem saldo":"Clash Solo, Duo ou Squad"}</small></button>
+        <button type="button" class="bh-salas-criar" data-pv-open="${ativa?"pv-ativa":"pv-criar"}" aria-haspopup="dialog"><b>Criar sala</b><small>Clash Solo, Duo ou Squad</small></button>
       </aside>
     </div></section>
     ${dlgSala("pv-criar","Criar sala",formSala(session,{gameId,v,confirma:sq&&sq.status==="procurando"?"pv-fila":""}),{saldo})}
@@ -398,18 +395,19 @@ function salasTela(session,gameId,{saldo,filtro,v,sq=null,ativa=null}){
 
 /* ---------------- a sala (dono, 20 Dez 2026: no jeito da sala personalizada do jogo) ----------------
  * À esquerda ID, senha e convite, números da sala e os botões; no meio os times (2 no Clash, vários no Battle Royale);
- * à direita os espectadores e o JOGAR. Serve também para as partidas da fila (2 times).
- * Dono, 31 Dez 2026: prêmio em destaque e o chat da partida à esquerda; no meio, embaixo dos times, a votação de capitão, quem
- * paga por quem, a revanche e as configurações (quem ainda não entrou também vê). O X sai da sala. */
+ * à direita os espectadores e o PRONTO. Serve também para as partidas da fila (2 times).
+ * Dono, 31 Dez 2026: o chat da partida à esquerda; no meio, embaixo dos times, a votação de capitão, quem paga, a revanche e as
+ * configurações (quem ainda não entrou também vê). O X sai da sala.
+ * Dono, 1 Jan 2027: nada de prêmio total, só quanto cada um paga e recebe. Todos dão PRONTO e os capitães apertam COMEÇAR. */
 const NOMES_CLASH=["","Time Azul","Time Vermelho"];
 const num=l=>String(l).padStart(2,"0");
 /** Como é esta partida, para quem joga e para quem ainda está escolhendo. Prêmio e valor ficam no cartão verde. */
 function configDaSala(v,sala){
-  const quem=v.paga==="capitao"?`Capitão paga o time · prêmio ${v.premioModo==="capitao"?"do capitão":v.premioModo==="patrocinio"?`com ${v.patrocinio}% a mais para ele`:"igual para todos"}`:"Cada um a sua";
+  const quem=v.paga==="capitao"?`Capitão pagou o time · prêmio ${v.premioModo==="capitao"?"do capitão":v.premioModo==="patrocinio"?`com ${v.patrocinio}% a mais para ele`:"igual para todos"}`:"O capitão escolhe";
   const fatos=[["Modo",sala?pv.MODOS_JOGO[v.modoJogo]||"Clash":"Fila"],[v.modoJogo==="br"?"Equipe de":"Equipe",`${pv.NOME_FILA[v.porTime]==="X1"?"Solo":pv.EQUIPES[v.porTime]} · ${v.modoJogo==="br"?v.porTime:`${v.porTime} contra ${v.porTime}`}`],
     ...(v.modoJogo==="clash"?[["Rodadas para vencer",String(v.rodadas)]]:v.modoJogo==="br"?[["Times",`${v.times} de ${v.porTime}`]]:[]),
     ["Taxa",v.taxaPct?pctTxt(v.taxaPct)+", já fora do prêmio":"Sem taxa"],
-    ...(sala?[["Quem paga",quem],...(v.status==="aberta"?[["Senha",v.temSenha?"Aparece no JOGAR":"Criada no JOGAR"]]:[])]:[])];
+    ...(sala&&v.porTime>1&&(v.status==="aberta"||v.paga==="capitao")?[["Quem paga",quem]]:[]),...(sala&&v.status==="aberta"?[["Senha","Aparece ao começar"]]:[])];
   return `<section class="bh-sala-cfg" data-pv-k="cfg"><h2>${sala?"Configurações da sala":"Como é a partida"}</h2>
     <dl>${fatos.map(([k,x])=>`<div><dt>${h(k)}</dt><dd>${h(x)}</dd></div>`).join("")}</dl>
     ${sala?`<ul>${pv.OPCOES_DO[v.modoJogo==="br"?"br":"clash"].map(k=>{const on=v.opcoes.includes(k);return `<li class="${on?"is-on":"is-no"}"><span>${h(pv.OPCOES[k])}</span><b>${on?"Ligado":"Desligado"}</b></li>`;}).join("")}</ul>`:""}</section>`;
@@ -419,34 +417,29 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
   const dois=!sala||v.modoJogo==="clash";
   const nomeTime=l=>dois?(NOMES_CLASH[l]||"Time "+num(l)):"";
   const entrarLivre=!eu&&aberta;
-  // Capitão paga tudo (dono, 27 Dez 2026): quem abre o time paga por todos; os amigos dele entram de graça.
-  const pat=v.paga==="capitao",capDe=l=>(v.lados[l-1].jogadores.find(j=>j.capitao)||{}).name||"capitão";
+  const pat=v.paga==="capitao";   // partida antiga, de quando o capitão pagava o time inteiro
   const esp=v.espectadores||[];
   const tag=(t,cls="")=>`<em class="bh-sala-tag${cls?" "+cls.trim():""}">${h(t)}</em>`;
   const hid=`${csrf(session)}<input type="hidden" name="id" value="${v.id}">`;
   const meuL=eu?v.lados[eu.lado-1]:null,mando=Boolean(eu&&eu.capitao&&aberta&&sala);
   const linha=(j,l)=>{
-    const tags=(j.dono?tag("Dono","is-y"):"")+(j.id===me?tag("Você","is-w"):"")+(pat&&j.capitao?tag("Pagou o time","is-ok"):v.porTime>1&&j.capitao?tag(dois?"Capitão":"Cap.","is-cap"):"")
+    // Capitão vale mais que Dono na etiqueta; o Pronto é o ✓ verde na foto.
+    const cap=v.porTime>1&&j.capitao,tags=(j.dono&&!(cap&&aberta)?tag("Dono","is-y"):"")+(j.id===me?tag("Você","is-w"):"")+(pat&&j.capitao?tag("Pagou o time","is-ok"):cap?tag(dois?"Capitão":"Cap.","is-cap"):"")
       +(v.status==="pagando"?tag(j.pago?"Pago ✓":"Falta pagar",j.pago?" is-ok":" is-bad"):"");
-    const L=eu&&v.lados[eu.lado-1],trato=L&&L.combinado&&L.jogadores.includes(j)?`<small class="bh-sala-trato">${h(j.paga?"Paga "+reais(j.paga):"Não paga")} · recebe ${h(j.recebe?reais(j.recebe):"nada")}</small>`:"";
-    const corpo=`${avatar(j)}<b>${h(j.name)}${trato}</b><span class="bh-sala-tags">${tags}</span>`;
+    // Quanto cada um do meu time paga e recebe; no fim, os dois times.
+    const trato=(eu&&eu.lado===l)||v.status==="finalizada"?`<small class="bh-sala-trato">${v.status==="finalizada"?`${h(j.paga?"Pagou "+reais(j.paga):"Não pagou")} · ${l===v.vencedor&&j.recebe?`recebeu ${h(reais(j.recebe))}`:"não recebeu"}`:`${h(j.paga?"Paga "+reais(j.paga):"Não paga")} · recebe ${h(j.recebe?reais(j.recebe):"nada")}`}</small>`:"";
+    const ok=aberta&&j.pronto,corpo=`<span class="bh-sala-foto">${avatar(j)}${ok?'<em title="Pronto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span class="bh-visually-hidden">Pronto</span></em>':""}</span><b>${h(j.name)}</b><span class="bh-sala-tags">${tags}</span>${trato}`,cls=(trato?" tem-trato":"")+(ok?" is-pronto":"");
     // O dono mexe em qualquer um; o capitão expulsa gente do time dele (dono, 31 Dez 2026).
     const expulso=aberta&&sala&&j.id!==me&&!j.dono&&(v.dono||(mando&&eu.lado===l));
-    if(expulso)return `<details class="bh-sala-pl is-menu" data-gf-dd data-pv-k="${h(j.id)}"><summary title="Opções de ${h(j.name)}">${corpo}<i class="bh-sala-mais" aria-hidden="true"></i></summary><div class="bh-sala-plm">
+    if(expulso)return `<details class="bh-sala-pl is-menu${cls}" data-gf-dd data-pv-k="${h(j.id)}"><summary title="Opções de ${h(j.name)}">${corpo}<i class="bh-sala-mais" aria-hidden="true"></i></summary><div class="bh-sala-plm">
       ${v.dono?`<form method="post" action="/valendo/lider">${hid}<input type="hidden" name="alvo" value="${h(j.id)}"><button type="submit">Passar a sala para ele</button></form>`:""}
-      <form method="post" action="/valendo/remover">${hid}<input type="hidden" name="alvo" value="${h(j.id)}"><button type="submit" class="is-danger" data-pv-certeza="Expulsar mesmo?">${!pat?`Expulsar (devolve ${h(reais(v.valor))})`:j.capitao?`Expulsar o time dele (devolve ${h(reais(v.custoAbrirTime))})`:"Expulsar (não pagou nada)"}</button></form></div></details>`;
-    return `<div class="bh-sala-pl${j.id===me?" is-me":""}" data-pv-k="${h(j.id)}">${corpo}</div>`;
+      <form method="post" action="/valendo/remover">${hid}<input type="hidden" name="alvo" value="${h(j.id)}"><button type="submit" class="is-danger" data-pv-certeza="Expulsar mesmo?">Expulsar${j.pronto&&j.paga?` (devolve ${h(reais(j.paga))})`:""}</button></form></div></details>`;
+    return `<div class="bh-sala-pl${j.id===me?" is-me":""}${cls}" data-pv-k="${h(j.id)}">${corpo}</div>`;
   };
   const vaga=l=>{
-    const L=v.lados[l-1];
-    if(pat&&eu&&!(eu.capitao&&eu.lado===l))return `<div class="bh-sala-free is-static"${eu.lado===l?` title="Vaga já paga por ${h(eu.capitao?"você":capDe(l))}"`:""}><span>${eu.lado===l?"Vaga paga ✓":"Vaga livre"}</span></div>`;
-    // Time que o capitão já pagou: amigo dele entra de graça, os outros veem por que não podem.
-    if(pat&&entrarLivre&&!L.custo)return L.livreParaMim
-      ?`<form method="post" action="/valendo/entrar">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="lado" value="${l}"><button class="bh-sala-free is-gratis" type="submit"><span>Entrar de graça</span><small>${h(capDe(l))} já pagou</small></button></form>`
-      :`<div class="bh-sala-free is-static" title="${h(capDe(l))} pagou esse time: só entra amigo dele"><span>Só amigos</span></div>`;
-    if(eu&&aberta&&eu.lado!==l)return `<form method="post" action="/valendo/trocar">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="lado" value="${l}"><button class="bh-sala-free" type="submit"><span>Vaga livre</span><small>Trocar para cá</small></button></form>`;
-    if(eu&&aberta&&eu.lado===l)return `<button class="bh-sala-free" type="button" data-pv-open="pv-amigos" aria-haspopup="dialog"><span>${pat?"Vaga paga ✓":"Vaga livre"}</span><small>Convidar</small></button>`;
-    if(entrarLivre)return `<button class="bh-sala-free is-entra" type="button" data-pv-entrar="${l}" data-pv-entrar-nome="${h(nomeTime(l)||"Time "+num(l))}"><span>${pat?"Abrir time":"Vaga livre"}</span><small>${pat?h(reais(L.custo)):`Entrar · ${h(reais(v.valor))}`}</small></button>`;
+    if(eu&&aberta&&eu.lado!==l)return `<form method="post" action="/valendo/trocar">${hid}<input type="hidden" name="lado" value="${l}"><button class="bh-sala-free" type="submit"><span>Vaga livre</span><small>Trocar para cá</small></button></form>`;
+    if(eu&&aberta)return `<button class="bh-sala-free" type="button" data-pv-open="pv-amigos" aria-haspopup="dialog"><span>Vaga livre</span><small>Convidar</small></button>`;
+    if(entrarLivre)return `<form method="post" action="/valendo/entrar">${hid}<input type="hidden" name="lado" value="${l}"><button class="bh-sala-free is-entra" type="submit"><span>Vaga livre</span><small>Entrar</small></button></form>`;
     return `<div class="bh-sala-free is-static"><span>Vaga livre</span></div>`;
   };
   const time=L=>{
@@ -458,14 +451,17 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
   };
   const kv=(k,val)=>`<div class="bh-sala-kv"><span>${h(k)}</span>${val}</div>`;
   const senhaV=v.senha?`<b data-pv-code="${h(v.senha)}" data-pv-mask="••••••">••••••</b><button type="button" data-pv-reveal aria-pressed="false">Ver</button><button type="button" data-pv-copy="${h(v.senha)}">Copiar</button>`
-    :`<b class="is-dim">${v.semSenha?"Esperando a API":aberta||v.status==="pagando"?"Aparece no JOGAR":"—"}</b>`;
-  const convite=`Partida Valendo · ${v.nome} · ${v.modoNome} · ${pat?`o capitão paga o time (${reais(v.custoAbrirTime)})`:`${reais(v.valor)} por jogador`}\nCódigo: ${v.codigo}\nEntre:`;
-  const br=v.modoJogo==="br",fim=v.status==="finalizada";
+    :`<b class="is-dim">${v.semSenha?"Esperando a API":aberta?"Aparece ao começar":v.status==="pagando"?"Aparece quando todos pagarem":"—"}</b>`;
+  const convite=`Partida Valendo · ${v.nome} · ${v.modoNome} · ${reais(v.valor)} por jogador\nCódigo: ${v.codigo}\nEntre:`;
+  const fim=v.status==="finalizada",euJ=eu&&meuL.jogadores.find(j=>j.id===me),ganhei=fim&&eu&&eu.lado===v.vencedor;
+  // Só o individual (dono, 1 Jan 2027): quem joga vê a parte dele; quem está de fora, a de um jogador.
+  const val=c=>h(c?reais(c):"nada"),conta=euJ?[fim?"Você pagou":"Você paga",val(euJ.paga),fim?"Você recebeu":"Se ganhar",val(fim&&!ganhei?0:euJ.recebe)]
+    :["Cada um "+(fim?"pagou":"paga"),val(v.valor),fim?"Quem ganhou":"Se ganhar",val(v.recebeCada)];
   const left=`<aside class="bh-sala-left">
     <div class="bh-sala-card">${kv("ID",`<b>${h(v.codigo)}</b><button type="button" data-pv-copy="${h(v.codigo)}">Copiar</button>`)}${kv("Senha",senhaV)}
       ${v.salaJogo?kv("Sala no jogo",`<b>${h(v.salaJogo)}</b><button type="button" data-pv-copy="${h(v.salaJogo)}">Copiar</button>`):""}
-      ${sala&&aberta?`<div class="bh-sala-chama">${eu&&(!pat||eu.capitao)&&v.jogadoresN<v.vagasTotal?`<button type="button" class="bh-sala-invite" data-pv-open="pv-amigos" aria-haspopup="dialog">Convidar amigos</button>`:""}<button type="button" class="bh-sala-invite is-copia" data-pv-copy="${h(convite)}" data-pv-copy-link="/valendo/${v.id}">Copiar convite</button></div>`:""}</div>
-    <div class="bh-sala-premio"><div><small>${fim?"Prêmio pago":br&&aberta?"Prêmio até":"Prêmio"}</small><b>${h(reais(fim?v.pote:v.poteCheio))}</b></div><div><small>${pat?"O capitão paga":"Cada um paga"}</small><b>${h(reais(pat?v.custoAbrirTime:v.valor))}</b></div>
+      ${sala&&aberta?`<div class="bh-sala-chama">${eu&&v.jogadoresN<v.vagasTotal?`<button type="button" class="bh-sala-invite" data-pv-open="pv-amigos" aria-haspopup="dialog">Convidar amigos</button>`:""}<button type="button" class="bh-sala-invite is-copia" data-pv-copy="${h(convite)}" data-pv-copy-link="/valendo/${v.id}">Copiar convite</button></div>`:""}</div>
+    <div class="bh-sala-premio"><div><small>${conta[0]}</small><b>${conta[1]}</b></div><div class="is-rec"><small>${conta[2]}</small><b>${conta[3]}</b></div>
       <progress max="${v.vagasTotal}" value="${v.jogadoresN}" aria-hidden="true"></progress><p>${v.jogadoresN} de ${v.vagasTotal} jogadores${v.status==="pagando"?` · ${v.lados.flatMap(l=>l.jogadores).filter(j=>j.pago).length} já pagaram`:""}</p></div>
     ${v.status==="cancelada"?`<p class="bh-sala-note is-bad">${h(v.motivo||"Cancelada. Quem pagou recebeu de volta.")}</p>`:""}
     ${v.negada&&eu&&["finalizada","cancelada"].includes(v.status)?'<p class="bh-sala-note is-bad">A staff já decidiu. O saque volta quando ela concluir o caso.</p>':""}
@@ -476,22 +472,19 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
   const T=v.time,nomeDe=id=>{const j=v.lados.flatMap(l=>l.jogadores).find(x=>x.id===id);return j?j.id===me?"Você":j.name:"Jogador";},avDe=id=>avatar(v.lados.flatMap(l=>l.jogadores).find(x=>x.id===id)||{});
   const cabP=(t,d,relogio)=>`<header><h2>${t} <em>${d}</em></h2>${relogio}</header>`;
   let painel="";
-  const caiu=T&&meuL.caiu?`<p><b>O combinado caiu</b> porque o time mudou. Agora cada um paga ${h(reais(v.valor))}.</p>`:"";
   if(T&&T.votacao){
     painel=`<section class="bh-sala-painel is-voto" data-pv-k="voto">${cabP("Vote no","capitão",`<b class="bh-sala-relogio" data-pv-falta="${Math.ceil(T.votacao.falta)}">${Math.ceil(T.votacao.falta/1000)}s</b>`)}
       <div class="bh-voto-ls">${meuL.jogadores.map(j=>{const n=T.votacao.votos[j.id]||0,meu=T.votacao.meu===j.id;return `<form method="post" action="/valendo/votar" data-pv-k="${h(j.id)}">${hid}<input type="hidden" name="alvo" value="${h(j.id)}"><button type="submit" class="bh-voto${meu?" is-meu":""}" aria-pressed="${meu}">${avatar(j)}<b>${h(j.id===me?"Você":j.name)}</b><small>${meu?"Seu voto":"Votar"}</small><i>${n} voto${n===1?"":"s"}</i></button></form>`;}).join("")}</div>
-      <p>O capitão escolhe quanto cada um paga e informa o resultado. ${T.votacao.votaram} de ${meuL.jogadores.length} votaram.</p>${caiu}</section>`;
-  }else if(T&&T.proposta){
-    const P=T.proposta,minha=P.partes.find(x=>x.id===me),volta=v.valor-minha.paga;
-    painel=`<section class="bh-sala-painel is-prop" data-pv-k="prop">${cabP("Quem paga","por quem",`<b class="bh-sala-relogio" data-pv-falta="${Math.ceil(P.falta)}">${Math.ceil(P.falta/1000)}s</b>`)}
-      <ul>${P.partes.map(x=>`<li${x.id===me?' class="is-me"':""}>${avDe(x.id)}<b>${h(nomeDe(x.id))}</b><span>paga <i>${h(x.paga?reais(x.paga):"nada")}</i></span><span>recebe <i class="is-ok">${h(x.recebe?reais(x.recebe):"nada")}</i></span><em class="${x.aceitou?"is-ok":""}">${x.aceitou?"Aceitou":"Esperando"}</em></li>`).join("")}</ul>
-      ${P.normal?"<p><b>Voltar ao normal:</b> cada um paga a sua parte e o prêmio é igual.</p>":""}${P.aceitei?`<p>Você aceitou. Vale quando todos do time aceitarem.</p>`:`<p>${P.extra?`Você paga ${h(reais(minha.paga))}: mais ${h(reais(P.extra))} ficam separados agora.`:volta>0?`Você paga ${h(reais(minha.paga))}: ${h(reais(volta))} voltam para a sua carteira no JOGAR.`:P.normal?`Aceitando, você paga ${h(reais(minha.paga))}. Recusando, vale o combinado de antes.`:`Você paga ${h(reais(minha.paga))}, como já pagou.`}</p>
-      <div class="bh-prop-acoes">${saldo<P.extra?`<button type="button" class="bh-comb-ok" data-wallet-open data-wallet-tab="dep">Adicionar saldo</button>`:`<form method="post" action="/valendo/sala/aceitar">${hid}<input type="hidden" name="sim" value="1"><input type="hidden" name="termo" value="${h(P.termo)}"><button class="bh-comb-ok" type="submit">Aceitar</button></form>`}
-        <form method="post" action="/valendo/sala/aceitar">${hid}<input type="hidden" name="sim" value="0"><button class="bh-comb-volta" type="submit">Recusar</button></form></div>`}</section>`;
+      <p>O capitão escolhe quem paga e começa a partida. ${T.votacao.votaram} de ${meuL.jogadores.length} votaram.</p></section>`;
+  }else if(T&&T.podeCombinar){
+    const op=(modo,txt)=>`<form method="post" action="/valendo/sala/combinar">${hid}<input type="hidden" name="modo" value="${modo}"><button type="submit" aria-pressed="${T.quem===modo}">${txt}</button></form>`;
+    painel=`<section class="bh-sala-painel is-quem" data-pv-k="quem">${cabP("Quem","paga?",'<span>Você é o capitão</span>')}
+      <div class="bh-quem">${op("cada","Cada um a sua")}${op("capitao","Capitão paga tudo")}<button type="button" data-pv-open="pv-combinar" aria-haspopup="dialog" aria-pressed="${T.quem==="outro"}">Escolher valores</button></div>
+      <p>${meuL.jogadores.some(j=>j.pronto)?"Se você mudar, o seu time dá Pronto de novo.":"Depois, todos do time conferem a parte deles e dão Pronto."}</p></section>`;
   }else if(T){
     const cap=meuL.jogadores.find(j=>j.capitao)||{};
-    painel=`<section class="bh-sala-painel is-cap" data-pv-k="cap">${caiu}${!T.cheio?`<p><b>Quando o seu time completar</b>, vocês votam no capitão e ele escolhe quanto cada um paga.</p>`
-      :`<p><b>${cap.id===me?"Você é o capitão":`${h(cap.name)} é o capitão`}</b>${meuL.combinado?" · combinado aceito, está embaixo de cada nome":cap.id===me?"":" · pode mudar quanto cada um paga"}</p>${T.podeCombinar?`<button type="button" class="bh-comb-ok" data-pv-open="pv-combinar" aria-haspopup="dialog">Quanto cada um paga</button>`:""}`}</section>`;
+    painel=`<section class="bh-sala-painel is-cap" data-pv-k="cap">${!T.cheio?"<p><b>Quando o seu time completar</b>, vocês votam no capitão e ele escolhe quem paga.</p>"
+      :`<p><b>${h(cap.name)} é o capitão</b> e escolhe quem paga. Confira a sua parte e dê Pronto.</p>`}</section>`;
   }else if(v.revanche&&eu){
     const R=v.revanche,todos=v.lados.flatMap(l=>l.jogadores);
     painel=`<section class="bh-sala-painel is-rev" data-pv-k="rev">${cabP("Quer","revanche?",`<b class="bh-sala-relogio" data-pv-clock="${R.ate}">10:00</b>`)}
@@ -500,17 +493,24 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
         :saldo<R.custo?`<button type="button" class="bh-rev-btn" data-wallet-open data-wallet-tab="dep"><b>Adicionar saldo</b><small>A revanche custa ${h(reais(R.custo))}</small></button>`
         :`<form method="post" action="/valendo/revanche" class="bh-rev-f">${hid}<input type="hidden" name="sim" value="1"><button class="bh-rev-btn" type="submit"><b>Revanche</b><small>${R.custo?`${h(reais(R.custo))} saem da carteira quando todos aceitarem`:"Você não paga nada"}</small></button></form>`}</section>`;
   }
-  // Botão grande da direita: JOGAR do dono, pagar (fila), informar resultado, ou o estado da partida.
+  // Botão grande da direita: PRONTO e COMEÇAR (sala), pagar (fila), informar resultado, ou o estado da partida.
   const big=(txt,sub,{btn="",dis=false,cls=""}={})=>btn?`<button class="bh-sala-play${cls}" ${btn}${dis?" disabled":""}><b>${h(txt)}</b><small>${sub}</small></button>`:`<div class="bh-sala-play is-wait${cls}"><b>${h(txt)}</b><small>${sub}</small></div>`;
   const informaram=v.lados.filter(l=>l.jogadores.length&&l.resultado).length,comGente=v.lados.filter(l=>l.jogadores.length).length;
-  // O JOGAR espera a votação de capitão e a resposta de quem paga, dos dois times.
-  const espera=v.lados.some(l=>l.votando)?"Votação aberta":v.lados.some(l=>l.propondo)?"Acertando quem paga":v.lados.some(l=>l.caiu)?"Um combinado caiu: aguarde":"";
+  /* PRONTO e COMEÇAR (dono, 1 Jan 2027): cada um confere quanto paga e recebe e dá Pronto; com todos prontos, os capitães
+   * começam. Quem não tem saldo para a parte dele vê o botão de depositar. */
   let acao;
-  if(aberta&&v.dono)acao=`<form method="post" action="/valendo/iniciar">${csrf(session)}<input type="hidden" name="id" value="${v.id}">${big("Jogar",!v.podeIniciar?"Faltam jogadores":espera||"Todos prontos",{btn:'type="submit"',dis:!v.podeIniciar||Boolean(espera)})}</form>`;
-  else if(aberta&&eu)acao=big("Jogar",v.podeIniciar&&espera||"Esperando o dono apertar");
-  else if(aberta){const gratis=pat&&v.lados.find(l=>l.vagas>0&&!l.custo&&l.livreParaMim),livre=v.lados.find(l=>l.vagas>0&&l.custo>0);
-    if(gratis)acao=`<form method="post" action="/valendo/entrar">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="lado" value="${gratis.lado}">${big("Entrar",`De graça · ${h(capDe(gratis.lado))} já pagou`,{btn:'type="submit"'})}</form>`;
-    else acao=livre?big(pat?"Abrir time":"Entrar",pat?`${h(reais(v.custoAbrirTime))} pelo time inteiro`:`${h(reais(v.valor))} · escolha uma vaga`,{btn:`type="button" data-pv-entrar="${livre.lado}" data-pv-entrar-nome="${h(nomeTime(livre.lado)||"Time "+num(livre.lado))}"`}):big("Sala cheia","Assista ou espere uma vaga");}
+  const nomes=js=>{const n=js.map(j=>h(j.id===me?"você":j.name));return n.length>2?`${n.length} jogadores`:n.join(" e ");};
+  if(aberta&&eu){
+    const faltam=v.lados.flatMap(l=>l.jogadores).filter(j=>!j.pronto),cheia=v.podeIniciar,parte=`Você ${euJ.paga?"paga "+h(reais(euJ.paga)):"não paga"}<br>Se ganhar, recebe ${val(euJ.recebe)}`;
+    const tirar=`<form method="post" action="/valendo/sala/pronto">${hid}<input type="hidden" name="sim" value="0"><button class="bh-sala-act" type="submit">Tirar Pronto</button></form>`;
+    if(eu.trava)acao=big("Pronto",h(eu.trava),{btn:'type="button"',dis:true});
+    else if(!eu.pronto)acao=saldo<euJ.paga?big("Depositar",`Você paga ${h(reais(euJ.paga))}<br>Faltam ${h(reais(euJ.paga-saldo))} na carteira`,{btn:'type="button" data-wallet-open data-wallet-tab="dep"'})
+      :`<form method="post" action="/valendo/sala/pronto">${hid}<input type="hidden" name="sim" value="1"><input type="hidden" name="termo" value="${h(eu.termo)}">${big("Pronto",parte,{btn:'type="submit"'})}</form>`;
+    else if(!cheia||faltam.length)acao=big("Pronto ✓",faltam.length?`Falta${faltam.length>1?"m":""} ${nomes(faltam)}`:"Esperando o outro time completar",{cls:" is-ok"})+tirar;
+    else if(eu.capitao&&!meuL.comecou)acao=`<form method="post" action="/valendo/iniciar">${hid}${big("Começar",v.lados.some(l=>l.comecou)?"O outro capitão já apertou":"Todos prontos",{btn:'type="submit"'})}</form>${tirar}`;
+    else acao=big("Pronto ✓",eu.capitao?"Falta o outro capitão começar":"Esperando os capitães começarem",{cls:" is-ok"})+tirar;
+  }else if(aberta){const livre=v.lados.find(l=>l.vagas>0);
+    acao=livre?`<form method="post" action="/valendo/entrar">${hid}<input type="hidden" name="lado" value="${livre.lado}">${big("Entrar","É grátis<br>Você só paga no Pronto",{btn:'type="submit"'})}</form>`:big("Sala cheia","Assista ou espere uma vaga");}
   else if(v.status==="pagando")acao=eu&&!eu.pago?`<form method="post" action="/valendo/pagar">${csrf(session)}<input type="hidden" name="id" value="${v.id}">${big("Pagar "+reais(eu.parte),`Tempo para pagar <b data-pv-clock="${Number(v.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b>`,{btn:'type="submit"',dis:saldo<eu.parte})}</form>
       <form method="post" action="/valendo/pix">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><button class="bh-sala-act" type="submit">Pagar com Pix</button></form>`
       :big("Pago ✓",`Esperando os outros · <b data-pv-clock="${Number(v.prazo)}">${pv.PRAZO_PAGAR_MIN}:00</b>`,{cls:" is-ok"});
@@ -521,47 +521,43 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
       <a class="bh-sala-act is-link" href="${h(require("../../src/situacoes").ticketUrl())}" target="_blank" rel="noopener noreferrer">Abrir ticket no Discord</a>`
       :big("Partida pausada","Um capitão negou. A staff vai resolver.",{cls:" is-bad"});
   else if(v.status==="disputa")acao=big("Com a staff","Os capitães discordaram. A staff decide.",{cls:" is-bad"});
-  else if(v.status==="finalizada")acao=big(`Time ${num(v.vencedor)} venceu`,pat?`${h(textoPartes(v.partes,v.premioModo))}, já na carteira`:(v.lados[v.vencedor-1]||{}).combinado?`${v.lados[v.vencedor-1].jogadores.map(j=>`${h(j.name)} ${h(j.recebe?reais(j.recebe):"nada")}`).join(" · ")}, já na carteira`:`${h(reais(v.premioPorJogador))} para cada jogador do time, já na carteira`,{cls:" is-ok"});
+  else if(v.status==="finalizada")acao=big(`Time ${num(v.vencedor)} venceu`,pat?`${h(textoPartes(v.partes,v.premioModo))}, já na carteira`:(v.lados[v.vencedor-1]||{}).combinado?"O prêmio já está na carteira":`${h(reais(v.recebeCada))} para cada jogador do time, já na carteira`,{cls:" is-ok"});
   else acao=big("Cancelada","Quem pagou recebeu de volta",{cls:" is-bad"});
   const right=`<aside class="bh-sala-right"><div class="bh-sala-esp"><h2>Espectadores <span>${esp.length}/${v.maxEspectadores}</span></h2>
       <ul>${esp.map(e=>`<li>${avatar(e)}<b>${h(e.name)}</b>${e.id===me?tag("Você","is-w"):""}</li>`).join("")}
         ${sala&&aberta&&!eu&&!v.souEspectador&&esp.length<v.maxEspectadores?`<li><form method="post" action="/valendo/assistir">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><button class="bh-sala-watch" type="submit">Assistir</button></form></li>`:""}</ul>
-      <p>${v.maxEspectadores} vagas. Espectador entra na partida só para assistir e vê a senha quando o dono apertar JOGAR.</p></div><div class="bh-sala-acao">${acao}</div></aside>`;
+      <p>${v.maxEspectadores} vagas. Espectador só assiste e vê a senha quando a partida começar.</p></div><div class="bh-sala-acao">${acao}</div></aside>`;
   const auto=["aberta","pagando","liberada","resultado","disputa"].includes(v.status)||Boolean(eu&&v.revanche);
   // X (dono, 31 Dez 2026): na sala aberta ele sai de verdade; com a partida valendo ninguém sai, então só fecha a tela.
   const noMeio=eu&&["liberada","resultado","disputa"].includes(v.status);
   const xis=eu&&aberta?`<button type="button" class="bh-salas-x" data-pv-open="pv-sair" aria-haspopup="dialog" aria-label="Sair da sala">×</button>`
     :v.souEspectador&&aberta?`<form method="post" action="/valendo/assistir/sair" class="bh-sala-xf">${hid}<button type="submit" class="bh-salas-x" aria-label="Deixar de assistir">×</button></form>`
     :`<a class="bh-salas-x" href="/jogo/${h(v.game)}${noMeio?"":`/valendo${sala?"?modo=sala":""}`}" aria-label="Fechar">×</a>`;
-  const body=`<section class="bh-sala"${eu||v.souEspectador?` data-pv-estado="${h(v.status)}:${v.id}"${v.revancheDe?` data-pv-revanche="${v.revancheDe}"`:""}`:""}${auto?" data-pv-auto":""}>
+  const body=`<section class="bh-sala"${eu||v.souEspectador?` data-pv-estado="${h(v.status)}:${v.id}"${v.revancheDe?` data-pv-revanche="${v.revancheDe}"`:""}`:""}${auto?" data-pv-auto":""}${aberta&&eu&&v.jogadoresN>1?" data-pv-rapido":""}>
     <header class="bh-sala-top"><small>${sala?"Sala personalizada":"Partida Valendo"}</small><h1>${h(v.nome)}</h1><span class="bh-sala-mode">${h(v.modoNome)}</span>
-      ${aberta&&sala?`<span class="bh-sala-st is-fecha" title="Sem JOGAR até lá, a sala fecha e todos recebem de volta">Fecha em <b data-pv-clock="${v.fechaEm}">${pv.SALA_ABERTA_MIN}:00</b></span>`:""}
+      ${aberta&&sala?`<span class="bh-sala-st is-fecha" title="Se a partida não começar até lá, a sala fecha e quem pagou recebe de volta">Fecha em <b data-pv-clock="${v.fechaEm}">${pv.SALA_ABERTA_MIN}:00</b></span>`:""}
       ${aberta?"":`<span class="bh-sala-st is-${h(v.status)}">${h(v.negada&&v.status==="disputa"?"Pausada":STATUS[v.status]||v.status)}</span>`}
       ${sonsBtns()}${xis}</header>
     <div class="bh-sala-grid">${left}<main class="bh-sala-meio"><div class="bh-sala-times${dois?" is-2":""}">${v.lados.map(time).join("")}</div>${painel}${configDaSala(v,sala)}</main>${right}</div></section>`;
-  // Janelas: entrar (pagar a vaga), convidar amigos, quem paga por quem, sair da sala, informar resultado.
+  // Janelas: convidar amigos, escolher valores (capitão), sair da sala, informar resultado.
   let dialogs="";
-  if(entrarLivre)dialogs+=dlgSala("pv-entrar","Entrar na sala",`<p class="bh-lob-dlg-sub">Vaga no <b data-pv-lado-nome>time</b>. ${pat?`Você vira o capitão e paga <b>${h(reais(v.custoAbrirTime))}</b> agora pelo time inteiro (${v.porTime} × ${h(reais(v.valor))}). Os seus amigos entram de graça. Se o time ganhar ${h(reais(v.poteCheio))}: ${h(textoPartes(pv.dividirPremio({paga:v.paga,premio_modo:v.premioModo,patrocinio_pct:v.patrocinio},v.poteCheio,v.porTime),v.premioModo))}. Se você sair antes do JOGAR, o time sai junto e você recebe de volta.`:`Você paga <b>${h(reais(v.valor))}</b> agora. Se sair antes do JOGAR, recebe de volta.`}</p>
-      <div class="bh-cs-pay"><form method="post" action="/valendo/entrar">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="lado" value="1" data-pv-lado-in>
-        <button class="bh-salas-criar is-in" type="submit"${saldo<v.custoAbrirTime?" disabled":""}><b>Pagar com a carteira</b><small>Saldo ${h(money(saldo))}</small></button></form>
-        <form method="post" action="/valendo/pix">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="lado" value="1" data-pv-lado-in><button class="bh-sala-act" type="submit">Pagar com Pix</button></form></div>`,{saldo,lock:false});
   if(aberta&&eu){
     let lista=[];try{lista=require("../../src/social").friends(me).friends||[];}catch{}
     const dentro=new Set(v.lados.flatMap(l=>l.jogadores.map(j=>j.id)));
     const chamados=pv.chamados({partidaId:v.id});
     const item=f=>linhaAmigo(f,{dentro:dentro.has(f.id)?"Na sala":"",convite:chamados.get(f.id),
       form:`<form method="post" action="/valendo/sala/convidar">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="para" value="${h(f.id)}"><button class="bh-lob-fr-call" type="submit">Chamar</button></form>`});
-    dialogs+=dlgSala("pv-amigos","Convidar amigos",`<p class="bh-lob-dlg-sub">Chame quantos quiser. O convite aparece para o amigo por 15 segundos. ${pat?"Ele entra no seu time de graça: você já pagou a vaga.":`Ele escolhe a vaga e paga ${h(reais(v.valor))} ao entrar.`}</p>
+    dialogs+=dlgSala("pv-amigos","Convidar amigos",`<p class="bh-lob-dlg-sub">Chame quantos quiser. O convite aparece para o amigo por 15 segundos. Entrar é grátis.</p>
       ${lista.length>5?`<input class="bh-lob-dlg-in" type="search" placeholder="Procurar amigo" data-pv-filter autocomplete="off" aria-label="Procurar amigo">`:""}
       <ul class="bh-lob-frs">${lista.length?lista.map(item).join(""):`<li class="bh-lob-fr-empty">Você ainda não tem amigos aqui. Adicione no chat ou no lobby, ou mande o convite copiado.</li>`}</ul>`,{lock:false});
   }
-  if(T&&T.podeCombinar&&!T.proposta)dialogs+=combinarJanela(COMB_CAB,session,{membros:meuL.jogadores,igual:!meuL.combinado||meuL.jogadores.some(j=>j.recebePct==null),combinado:meuL.combinado,total:T.total,premio:T.premio,v:v.valor,
-    action:"/valendo/sala/combinar",campos:`<input type="hidden" name="id" value="${v.id}">`,nota:"Ninguém é cobrado agora: só vale quando todos do time aceitarem."});
+  if(T&&T.podeCombinar)dialogs+=combinarJanela(COMB_CAB,session,{membros:meuL.jogadores,igual:!meuL.combinado||meuL.jogadores.some(j=>j.recebePct==null),combinado:meuL.combinado,total:T.total,premio:T.premio,v:v.valor,
+    action:"/valendo/sala/combinar",campos:`<input type="hidden" name="id" value="${v.id}">`,nota:"Ninguém é cobrado agora. Cada um confere a parte dele e dá Pronto."});
   if(eu&&aberta){
-    const sos=v.jogadoresN-(pat&&eu.capitao?meuL.jogadores.length:1)<=0,comigo=pat&&eu.capitao&&meuL.jogadores.length>1,pago=pat?(eu.capitao?v.custoAbrirTime:0):v.valor;
-    dialogs+=dlgSala("pv-sair","Sair da sala?",`<p class="bh-lob-dlg-sub">${pago?`<b>${h(reais(pago))}</b> voltam para a sua carteira na hora.`:"Você não pagou nada."}${comigo?" O seu time sai junto.":""}${v.dono?sos?" A sala fecha.":" A sala passa para outro jogador.":""}</p>
+    const sos=v.jogadoresN<=1;
+    dialogs+=dlgSala("pv-sair","Sair da sala?",`<p class="bh-lob-dlg-sub">${eu.pronto&&euJ.paga?`<b>${h(reais(euJ.paga))}</b> voltam para a sua carteira na hora.`:"Você ainda não pagou nada."}${v.dono?sos?" A sala fecha.":" A sala passa para outro jogador.":""}</p>
       <div class="bh-cs-pay"><form method="post" action="/valendo/sair">${hid}<button class="bh-sala-act is-danger" type="submit">Sair da sala</button></form>
-        ${v.dono&&!sos?`<form method="post" action="/valendo/cancelar">${hid}<input type="hidden" name="jogo" value="${h(v.game)}"><button class="bh-sala-act" type="submit">Fechar a sala e devolver para todos</button></form>`:""}
+        ${v.dono&&!sos?`<form method="post" action="/valendo/cancelar">${hid}<input type="hidden" name="jogo" value="${h(v.game)}"><button class="bh-sala-act" type="submit">Fechar a sala</button></form>`:""}
         <form method="dialog"><button class="bh-sala-act">Ficar</button></form></div>`,{lock:false,cls:" is-mini"});
   }
   if(eu&&eu.capitao&&["liberada","resultado"].includes(v.status))dialogs+=dlgSala("pv-resultado","Quem ganhou?",`<p class="bh-lob-dlg-sub">Cada capitão informa. Se todos disserem o mesmo time, o prêmio cai na hora. Se alguém discordar, a staff decide.</p>

@@ -13,14 +13,12 @@
 
   let niveis=[];
   try{niveis=JSON.parse(raiz.dataset.niveis||"[]");}catch{niveis=[];}
-  const xpCamp=Number(raiz.dataset.xpCamp)||100;
   let xp=Number(raiz.dataset.xp)||0;
   const barra=raiz.querySelector("[data-mv-barra]");
+  const nivelEl=raiz.querySelector("[data-mv-nivel]");
   const texto=raiz.querySelector("[data-mv-texto]");
-  const totalEl=raiz.querySelector("[data-mv-total]");
   const hero=raiz.querySelector("[data-mv-hero]");
   const prontasEl=raiz.querySelector("[data-mv-prontas]");
-  const trilha=raiz.querySelector("[data-mv-trilha]");
   const todasBtn=raiz.querySelector("[data-mv-todas] button");
 
   const estado=total=>{
@@ -28,43 +26,93 @@
     niveis.forEach((d,i)=>{if(total>=d.xp)atual=d;else if(idx<0)idx=i;});
     const prox=idx>=0?niveis[idx]:null;
     const pct=prox?Math.round((total-atual.xp)/(prox.xp-atual.xp)*100):100;
-    // Trilha: posição entre os degraus (0 a 100% da linha).
-    const passos=niveis.length-1||1;
-    const trilhaPct=prox?((idx-1)+(total-atual.xp)/(prox.xp-atual.xp))/passos*100:100;
-    return {atual,prox,pct,trilhaPct};
+    return {atual,prox,pct,idx:idx>=0?idx:niveis.length-1};
   };
   const pintar=(total,{subiu=false}={})=>{
     const e=estado(total);
     if(barra){barra.dataset.p=e.pct;largura(barra);}
-    if(trilha){trilha.dataset.p=Math.round(e.trilhaPct);largura(trilha);}
+    if(nivelEl)nivelEl.textContent=`Nível ${e.atual.n}`;
     if(texto){
-      texto.replaceChildren();
-      const b=document.createElement("b");b.textContent=`Nível ${e.atual.n}`;texto.append(b);
-      if(e.prox){
-        const b2=document.createElement("b");b2.textContent=`${fmt(e.prox.xp-total)} XP`;
-        const t=String(e.prox.tipo||"");
-        texto.append(" · faltam ",b2,` para ${t==="Moldura"?"a ":"o "}${t==="HIDRA"?t:t.toLowerCase()}`);
-      }else texto.append(" · você chegou ao topo do passe");
+      if(e.prox){const b=document.createElement("b");b.textContent=`${fmt(e.prox.xp-total)} XP`;texto.replaceChildren("Faltam ",b);}
+      else texto.textContent="Nível máximo";
     }
-    if(totalEl)totalEl.textContent=`${fmt(total)} XP`;
     const temElite=raiz.dataset.elite==="1";
-    raiz.querySelectorAll("[data-mv-nv]").forEach(li=>{
+    raiz.querySelectorAll("[data-mv-nv]").forEach(li=>{   // prêmio grátis, placa do nível e prêmio do Elite
       const d=niveis.find(x=>String(x.n)===li.dataset.mvNv);if(!d)return;
       // Trilha Elite: sem o passe, fica trancada (dono, 2026-12-11).
       if(li.hasAttribute("data-mv-elite")&&!temElite)return;
       const ganho=total>=d.xp,proximo=e.prox&&e.prox.n===d.n;
       li.classList.toggle("is-ganho",ganho);li.classList.toggle("is-proximo",Boolean(proximo));li.classList.toggle("is-bloq",!ganho&&!proximo);
-      const info=li.querySelector(".bh-mv-info");if(info)info.textContent=ganho?"Ganho":`faltam ${fmt(d.xp-total)} XP`;
+      const info=li.querySelector(".bh-mv-info");if(info)info.textContent=ganho?"Ganho":`Faltam ${fmt(d.xp-total)} XP`;
     });
     if(subiu&&hero){hero.classList.remove("is-subiu");void hero.offsetWidth;hero.classList.add("is-subiu");}
   };
   pintar(xp);
 
-  // No celular os prêmios viram uma faixa que rola de lado: abre já no próximo prêmio.
-  // As duas trilhas rolam juntas de lado: abre já no próximo prêmio.
-  const faixa=raiz.querySelector("[data-mv-faixa]")||raiz.querySelector(".bh-mv-premios");
-  const proxEl=faixa&&faixa.querySelector(".bh-mv-premios .is-proximo");
-  if(proxEl&&faixa.scrollWidth>faixa.clientWidth)faixa.scrollLeft=Math.max(0,proxEl.offsetLeft-faixa.offsetLeft-faixa.clientWidth*.3);
+  // Passe: as setas andam uma tela de níveis (10 no computador), os tracinhos embaixo também, e no celular dá para arrastar
+  // com o dedo. Abre já na tela do próximo prêmio.
+  const faixa=raiz.querySelector("[data-mv-faixa]"),cols=faixa?[...faixa.children]:[];
+  const setas=[...raiz.querySelectorAll("[data-mv-seta]")],paginasBox=raiz.querySelector("[data-mv-paginas]");
+  const calmo=matchMedia("(prefers-reduced-motion:reduce)");
+  const passo=()=>cols.length>1?cols[1].offsetLeft-cols[0].offsetLeft:1;
+  const porTela=()=>Math.max(1,Math.floor((faixa.clientWidth-16)/passo()+.2));
+  const ir=(i,suave=true)=>{
+    const k=Math.max(0,Math.min(cols.length-porTela(),i));
+    faixa.scrollTo({left:k*passo(),behavior:suave&&!calmo.matches?"smooth":"instant"});
+  };
+  let por=0;
+  const tracinhos=()=>{                                   // um tracinho por tela: muda com o tamanho da janela
+    const t=porTela();if(t===por)return;
+    por=t;if(!paginasBox)return;
+    paginasBox.replaceChildren(...Array.from({length:Math.ceil(cols.length/t)},(_,i)=>{
+      const b=document.createElement("button");b.type="button";b.dataset.mvPagina=String(i*t);
+      b.setAttribute("aria-label",`Níveis ${niveis[i*t].n} a ${niveis[Math.min(cols.length,(i+1)*t)-1].n}`);return b;
+    }));
+  };
+  const marcar=()=>{
+    tracinhos();
+    const i=Math.round(faixa.scrollLeft/passo()),fim=faixa.scrollLeft>=faixa.scrollWidth-faixa.clientWidth-4;
+    setas.forEach(b=>{b.disabled=Number(b.dataset.mvSeta)<0?i<=0:fim;});
+    if(!paginasBox)return;
+    const ult=paginasBox.children.length-1,k=fim?ult:Math.min(ult,Math.round(i/por));
+    [...paginasBox.children].forEach((b,j)=>{if(j===k)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");});
+  };
+  const grupoDe=i=>porTela()===10?Math.floor(i/10)*10:i-1;   // tela menor: o próximo prêmio logo no começo
+  if(faixa&&cols.length===niveis.length&&cols.length){
+    raiz.classList.add("is-js");setas.forEach(b=>{b.hidden=false;});if(paginasBox)paginasBox.hidden=false;
+    setas.forEach(b=>b.addEventListener("click",()=>ir(Math.round(faixa.scrollLeft/passo())+Number(b.dataset.mvSeta)*porTela())));
+    if(paginasBox)paginasBox.addEventListener("click",e=>{const b=e.target.closest("[data-mv-pagina]");if(b)ir(Number(b.dataset.mvPagina));});
+    let q=0;const depois=()=>{if(aberto&&aberto.matches(":focus-visible"))mostrar(aberto,true);else fechar();cancelAnimationFrame(q);q=requestAnimationFrame(marcar);};
+    faixa.addEventListener("scroll",depois,{passive:true});window.addEventListener("resize",depois);
+    ir(grupoDe(estado(xp).idx),false);marcar();
+  }
+
+  // Balão do prêmio: nome inteiro e quanto falta. Abre ao passar o mouse, ao focar e ao tocar.
+  const balao=raiz.querySelector("[data-mv-balao]");
+  let aberto=null;
+  function fechar(){if(!aberto)return;aberto.classList.remove("is-aberto");aberto=null;balao.hidden=true;}
+  const mostrar=(p,denovo)=>{
+    if(!balao||p===aberto&&!denovo)return;
+    fechar();aberto=p;p.classList.add("is-aberto");
+    const info=p.querySelector(".bh-mv-info"),b=document.createElement("b"),s=document.createElement("span");
+    b.textContent=p.querySelector("[data-mv-nome]").textContent;
+    s.textContent=`Nível ${p.dataset.mvNv} · ${info.textContent}`;
+    s.className=p.classList.contains("is-ganho")?"is-ganho":p.classList.contains("is-proximo")?"is-proximo":p.hasAttribute("data-mv-elite")&&raiz.dataset.elite!=="1"?"is-elite":"";
+    balao.replaceChildren(b,s);balao.hidden=false;
+    const base=balao.offsetParent.getBoundingClientRect(),q=p.querySelector(".bh-mv-ic").getBoundingClientRect(),L=balao.offsetWidth;
+    const meio=q.left+q.width/2-L/2,x=Math.max(12,Math.min(document.documentElement.clientWidth-12-L,meio));
+    balao.style.left=`${Math.round(x-base.left)}px`;
+    balao.style.top=`${Math.round(q.bottom-base.top+6)}px`;   // por cima do nome curto, que ele repete inteiro
+  };
+  if(faixa&&balao){
+    faixa.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const p=e.target.closest(".bh-mv-p");if(p)mostrar(p);else fechar();});
+    faixa.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch")fechar();});
+    faixa.addEventListener("focusin",e=>{const p=e.target.closest(".bh-mv-p");if(p&&p.matches(":focus-visible"))mostrar(p);});
+    faixa.addEventListener("focusout",fechar);
+    faixa.addEventListener("click",e=>{const p=e.target.closest(".bh-mv-p");if(p)mostrar(p);});
+    document.addEventListener("click",e=>{if(!e.target.closest(".bh-mv-p"))fechar();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")fechar();});
+  }
 
   // Abas: uma lista por vez. Abre na primeira que tem missão pronta.
   const abasBox=raiz.querySelector("[data-mv-abas]");
@@ -136,7 +184,8 @@
       const itens=todas?[...raiz.querySelectorAll(".bh-mv-item.is-pronta")]:[form.closest("[data-mv-item]")].filter(Boolean);
       itens.forEach(it=>it.classList.remove("is-pronta"));
       itens.forEach((it,i)=>setTimeout(()=>festa(it,Number(it.dataset.xp)||0),i*140));
-      pintar(xp,{subiu:estado(xp).atual.n>antes});
+      const subiu=estado(xp).atual.n>antes;
+      pintar(xp,{subiu});if(subiu&&faixa)ir(grupoDe(estado(xp).idx));
       atualizarProntas();
     }catch{
       if(botao)botao.disabled=false;

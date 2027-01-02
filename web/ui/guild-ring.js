@@ -1,6 +1,6 @@
 /*
  * BLACK HOLE — "Minhas guildas" em roda (dono, 2026-12-06): as cartas das guildas num arco
- * em 3D, igual à roda de jogos do /ranking. Setas, teclado (← →), arrastar e a roda do mouse
+ * em 3D. Setas, teclado (← →), arrastar e a roda do mouse
  * giram; clicar numa carta do lado traz ela para a frente. A cor do brilho e do título segue
  * o jogo da guilda da frente. Sem este script, as cartas ficam numa faixa que rola (CSS).
  */
