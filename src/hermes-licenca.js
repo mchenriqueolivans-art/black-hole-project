@@ -81,7 +81,7 @@ function paidOrders(discordId){
  * uma compra encolhe o prazo do jeito certo; comissão estornada leva os dias junto.
  */
 // Dias ganhos na Box (2 Jan 2027) seguem a mesma regra: somam na fila e não sobrevivem a uma compra reembolsada.
-const BOX_HIDRA="premio_tipo='hidra' AND premio_valor>0 AND aberta_em IS NOT NULL AND json_extract(premio,'$.sempre') IS NULL";
+const BOX_HIDRA="premio_tipo IN ('hidra','kit') AND premio_valor>0 AND aberta_em IS NOT NULL AND estornada_em IS NULL AND json_extract(premio,'$.sempre') IS NULL";
 const BOX_EM="datetime(aberta_em/1000,'unixepoch')";
 function bonusOrders(discordId){
   return store.all(`SELECT 'bonus' slug,settled_at paid_at,settled_at created_at,bonus_days days,1 bonus FROM affiliate_commissions

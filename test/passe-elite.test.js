@@ -1,5 +1,5 @@
 "use strict";
-// Passe Elite (dono, 2026-12-11): R$ 24,90 do saldo da carteira, uma vez por temporada; libera a trilha dourada.
+// Passe Elite (dono, 2 Jan 2027): R$ 29,90 do saldo da carteira por 30 dias; libera a trilha Elite, 10 Sem Taxa e o selo.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -23,61 +23,93 @@ test("trilha grátis com 20 prêmios até o nível 50 e trilha Elite nos mesmos 
   assert.equal(missions.NIVEIS.at(-1).n,50);
   const niveis=new Set(missions.NIVEIS.map(d=>d.n));
   assert.ok(missions.ELITE.every(d=>niveis.has(d.n)&&d.xp===missions.NIVEIS.find(x=>x.n===d.n).xp));
-  assert.equal(missions.ELITE_PRECO,2490);
+  assert.equal(missions.ELITE_PRECO,2990);
 });
 
-test("sem saldo não compra; com saldo desconta R$ 24,90 uma vez só",()=>{
+test("sem saldo não compra; com saldo desconta R$ 29,90 uma vez só",()=>{
   const id=user();
   assert.throws(()=>missions.comprarElite(id),/Saldo insuficiente/);
-  deposit(id,3000);
-  assert.equal(referrals.balance(id).available,3000);
+  deposit(id,3500);
+  assert.equal(referrals.balance(id).available,3500);
   missions.comprarElite(id);
   assert.equal(referrals.balance(id).available,510);
   assert.equal(missions.elite(id),true);
   assert.throws(()=>missions.comprarElite(id),/já tem o Passe Elite/);
+  assert.equal(require("../src/sem-taxa").livres(id),10);assert.equal(require("../src/selo").verificado({discord_id:id}),"elite");
   assert.equal(referrals.balance(id).available,510);
   assert.equal(store.row("SELECT COUNT(*) n FROM audit_logs WHERE event='passe.elite.compra'").n,1);
 });
 
 test("itens Elite: trancados sem o passe; com o passe, liberam pelo nível",()=>{
   const id=user();
-  assert.equal(missions.trava(id,"fundo","aurora"),"elite");
-  assert.throws(()=>hub.saveLook(id,{fundo:"aurora"}),/Passe Elite/);
-  deposit(id,2490);missions.comprarElite(id);
-  assert.equal(missions.trava(id,"fundo","aurora"),0,"nível 1 da trilha Elite");
-  assert.equal(missions.trava(id,"fundo","hiperespaco"),35);
-  hub.saveLook(id,{fundo:"aurora"});
-  assert.equal(hub.hub(id).look.fundo,"aurora");
-  xp(id,7000);
-  hub.saveLook(id,{fundo:"hiperespaco"});
-  assert.equal(hub.hub(id).look.fundo,"hiperespaco");
-  // os 20 níveis do Elite têm prêmio; Chuva de ouro (nível 33) já liberou com 7000 XP
+  assert.equal(missions.trava(id,"efeito","galaxia"),"elite");
+  assert.throws(()=>hub.saveLook(id,{efeito:"galaxia"}),/Passe Elite/);
+  deposit(id,2990);missions.comprarElite(id);
+  assert.equal(missions.trava(id,"efeito","galaxia"),0,"nível 1 da trilha Elite");
+  assert.equal(missions.trava(id,"fundo","supernova"),25);
+  hub.saveLook(id,{efeito:"galaxia"});
+  assert.equal(hub.hub(id).look.efeito,"galaxia");
+  xp(id,4000);
+  hub.saveLook(id,{fundo:"supernova"});
+  assert.equal(hub.hub(id).look.fundo,"supernova");
   assert.equal(missions.ELITE.length,20);
-  assert.equal(missions.trava(id,"fundo","ouro"),0);
+  // Acabou o mês: o que ganhou fica, o resto do Elite para.
+  store.run("UPDATE passe_elite SET fim_em=? WHERE discord_id=?",Date.now()-1,id);store.run("UPDATE sem_taxa SET expira_em=? WHERE discord_id=?",Date.now()-1,id);
+  assert.equal(missions.elite(id),false);
+  assert.equal(missions.trava(id,"fundo","supernova"),0);assert.equal(missions.trava(id,"moldura","supernova"),"elite");
+  assert.equal(require("../src/sem-taxa").livres(id),0);assert.equal(require("../src/selo").verificado({discord_id:id}),"");
+});
+
+test("o que sai na Box não sai no passe",()=>{
+  const B=require("../src/boxes"),daBox=new Set(B.RARIDADES.flatMap(r=>r.premios).flatMap(p=>p.itens||[p]).filter(p=>p.tipo==="look").map(p=>p.campo+":"+p.item));
+  const doPasse=[...missions.NIVEIS,...missions.ELITE].flatMap(d=>Object.entries(d.look||{}).map(([c,i])=>c+":"+i));
+  assert.deepEqual(doPasse.filter(k=>daBox.has(k)),[]);
+  // Todo visual que não é livre tem de onde sair.
+  for(const [campo,lista] of Object.entries(hub.SO_CAIXA))for(const i of lista)assert.ok(daBox.has(campo+":"+i),campo+":"+i);
+  const id=user();for(const [campo,lista] of Object.entries(hub.LOOK))for(const [i] of lista.slice(1))assert.notEqual(missions.trava(id,campo,i)===0&&i!=="neon",true,campo+":"+i+" livre sem querer");
+});
+
+test("renovar: só nos últimos 7 dias, e o mês novo começa quando o atual acaba",()=>{
+  const id=user(),DIA=864e5;deposit(id,9000);
+  missions.comprarElite(id);assert.throws(()=>missions.comprarElite(id),/últimos 7 dias/);
+  const fim=Date.now()+3*DIA;store.run("UPDATE passe_elite SET inicio_em=?,fim_em=? WHERE discord_id=?",fim-30*DIA,fim,id);
+  missions.comprarElite(id);assert.equal(missions.eliteAte(id),fim+30*DIA);
+  assert.throws(()=>missions.comprarElite(id),/últimos 7 dias/,"clique duplo não compra o terceiro mês");
+  assert.equal(require("../src/sem-taxa").livres(id),10,"os 10 do mês que vem esperam ele começar");
 });
 
 test("trilha grátis tranca pelo nível; quem já usava o item continua com ele",()=>{
   const id=user();
-  assert.equal(missions.trava(id,"fundo","cristais"),3);
-  assert.throws(()=>hub.saveLook(id,{fundo:"cristais"}),/nível 3/);
+  assert.equal(missions.trava(id,"fundo","synthwave"),40);
+  assert.throws(()=>hub.saveLook(id,{fundo:"synthwave"}),/nível 40/);
   // Como estava antes do item virar prêmio: já equipado. Salvar outra coisa não é barrado.
   hub.saveHub;const r=store.row("SELECT data_json FROM player_hub WHERE discord_id=?",id);
-  const d=JSON.parse(r?r.data_json:"{}");d.look={fundo:"cristais",moldura:"nenhuma",efeito:"padrao"};
+  const d=JSON.parse(r?r.data_json:"{}");d.look={fundo:"synthwave",moldura:"nenhuma",efeito:"padrao"};
   if(r)store.run("UPDATE player_hub SET data_json=? WHERE discord_id=?",JSON.stringify(d),id);
   else store.run("INSERT INTO player_hub(discord_id,data_json) VALUES(?,?)",id,JSON.stringify(d));
-  assert.equal(hub.hub(id).look.fundo,"cristais");
-  hub.saveLook(id,{fundo:"cristais",moldura:"neon",efeito:"padrao"});
-  assert.deepEqual(hub.hub(id).look,{fundo:"cristais",moldura:"neon",efeito:"padrao"});
+  assert.equal(hub.hub(id).look.fundo,"synthwave");
+  hub.saveLook(id,{fundo:"synthwave",moldura:"neon",efeito:"padrao"});
+  assert.deepEqual(hub.hub(id).look,{fundo:"synthwave",moldura:"neon",efeito:"padrao",titulo:"nenhum"});
+});
+
+test("quem já tinha ganho um visual na trilha antiga continua com ele",()=>{
+  const id=user(),novo=user();missions.prepara();
+  store.run("INSERT INTO mission_claims(discord_id,mission_id,periodo,xp,claimed_at) VALUES(?,'velho','sempre',1400,'2026-12-20 10:00:00')",id);
+  xp(novo,1400);
+  assert.equal(missions.trava(id,"fundo","cristais"),0);assert.equal(missions.trava(id,"moldura","gelo"),0);
+  assert.equal(missions.trava(id,"fundo","meteoros"),"caixa","não tinha chegado no 15");
+  assert.equal(missions.trava(novo,"fundo","cristais"),"caixa","XP de depois da mudança não conta");
 });
 
 test("estorno do depósito gasto no Elite tira o Elite",()=>{
   const wallet=require("../src/wallet");
   const id=user();
-  deposit(id,2490);missions.comprarElite(id);
+  deposit(id,2990);missions.comprarElite(id);
   const dep=store.row("SELECT * FROM wallet_deposits WHERE discord_id=?",id);
   store.run("UPDATE wallet_deposits SET status='reversed' WHERE id=?",dep.id);
   // revokeSpentDeposit é interno: o estorno passa por applyVerifiedDeposit; aqui conferimos a regra direto.
-  store.run("UPDATE passe_elite SET reverted_at=CURRENT_TIMESTAMP WHERE discord_id=?",id);
+  assert.ok(missions.estornarElite(id));assert.equal(missions.estornarElite(id),0);
+  assert.equal(require("../src/sem-taxa").livres(id),0);
   assert.equal(missions.elite(id),false);
   assert.equal(referrals.balance(id).available,0);
 });

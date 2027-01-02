@@ -833,3 +833,9 @@ form.is-steps .bh-cn-basic,form.is-steps .bh-cf,form.is-steps .bh-pz,form.is-ste
 .bh-adm-loss .bh-adm-link{margin-left:.35rem}
 /* Cofre: os 5 números numa linha só no computador */
 @media (min-width:1100px){.bh-adm-stats:has(> :nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* tabelas simples do painel (Boxes, 2 Jan 2027) */
+.bh-adm-rolar{overflow-x:auto}.bh-adm-tb{width:100%;border-collapse:collapse;font-size:.93rem}.bh-adm-tb th,.bh-adm-tb td{padding:.7rem 1rem;text-align:left;white-space:nowrap;border-bottom:1px solid rgba(167,139,250,.14)}.bh-adm-tb th{color:var(--adm-mute);font-weight:600;font-size:.85rem}.bh-adm-tb td small{color:var(--adm-mute)}.bh-adm-tb form{margin:0}
+/* Boxes: formulários com respiro e o erro num painel no meio da tela */
+.bh-adm-form{display:grid;gap:1rem;max-width:34rem}.bh-adm-form .bh-btn{justify-self:start}.bh-adm-form .bh-field{margin:0}
+.bh-adm-stat em{font-style:normal}
+.bh-adm-erro{position:fixed;inset:0;margin:auto;width:min(27rem,calc(100vw - 2rem));height:fit-content;padding:1.6rem;border-radius:16px;border:1px solid rgba(196,181,253,.4);background:#120c22;color:#fff;box-shadow:0 0 0 100vmax rgba(0,0,0,.72),0 30px 90px #000;z-index:90}.bh-adm-erro h2{margin:0;font-size:1.2rem}.bh-adm-erro p{margin:.7rem 0 1.3rem;line-height:1.5}

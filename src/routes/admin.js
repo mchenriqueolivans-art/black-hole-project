@@ -19,7 +19,8 @@ const licensing=require("../licensing");
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/premio/liberar","/admin/premio/reverter","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar","/admin/valendo/decidir","/admin/valendo/senha",
-  "/admin/situacoes/decidir","/admin/situacoes/punir","/admin/situacoes/tirar","/admin/situacoes/concluir","/admin/mediadores/por","/admin/mediadores/tirar"]);
+  "/admin/situacoes/decidir","/admin/situacoes/punir","/admin/situacoes/tirar","/admin/situacoes/concluir","/admin/mediadores/por","/admin/mediadores/tirar",
+  "/admin/boxes/entregar","/admin/boxes/desfazer","/admin/boxes/temporada"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -156,6 +157,23 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         return redirect(res,"/admin/mediadores?erro="+encodeURIComponent(error&&error.expose?String(error.message).slice(0,160):"Não deu certo. Tente de novo."));
       }
       return redirect(res,"/admin/mediadores?ok="+(por?"por":"tirar"));
+    }
+    // Boxes (dono, 2 Jan 2027): só o dono registra para onde foi o dinheiro e entrega as Box do fim da temporada.
+    if(u.pathname.startsWith("/admin/boxes/")){
+      if(!require("../diario").dono(sess.userId))return fail(res,403,"Só o dono mexe nas Boxes.",sess,backFor(u.pathname,0,form));
+      const bx=require("../boxes"),acao=u.pathname.slice("/admin/boxes/".length);
+      try{
+        if(acao==="entregar"){
+          const bruto=String(form.get("valor")||"").trim(),v=(bruto.includes(",")?bruto.replace(/\./g,""):bruto).replace(",",".");
+          if(!/^\d+(?:\.\d{1,2})?$/.test(v)){const e=new Error("Digite o valor em reais, como 25,00.");e.expose=true;throw e;}
+          bx.registrarEntrega(sess.userId,{valorCents:Math.round(Number(v)*100),para:form.get("para"),comprovante:form.get("comprovante")});
+        }else if(acao==="desfazer")bx.desfazerEntrega(sess.userId,form.get("id"));
+        else bx.entregar(sess.userId,form.get("para"),form.get("raridade"));
+      }catch(error){
+        if(!error||!error.expose)console.error("[boxes]",String(error&&error.message||error).slice(0,200));
+        return redirect(res,"/admin/boxes?erro="+encodeURIComponent(error&&error.expose?String(error.message).slice(0,160):"Não deu certo. Tente de novo."));
+      }
+      return redirect(res,"/admin/boxes?ok="+(acao==="entregar"?"entrega":acao==="desfazer"?"desfeita":"temporada"));
     }
     // Resolver situação (dono, 29 Dez 2026): partida negada, punições e Concluído.
     if(u.pathname.startsWith("/admin/situacoes/")){
@@ -534,6 +552,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin/afiliados"){send(res,200,require("../../web/components/admin").adminReferrals(sess));return true;}
     if(u.pathname==="/admin/denuncias"){send(res,200,require("../../web/components/admin").adminReports(sess));return true;}
     if(u.pathname==="/admin/mediadores"&&require("../diario").dono(sess.userId)){send(res,200,require("../../web/components/admin-mediadores").adminMediadores(sess,{ok:u.searchParams.get("ok")||"",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
+    if(u.pathname==="/admin/boxes"&&require("../diario").dono(sess.userId)){send(res,200,require("../../web/components/admin-boxes").adminBoxes(sess,{ok:u.searchParams.get("ok")||"",erro:String(u.searchParams.get("erro")||"").slice(0,200),jogador:u.searchParams.get("jogador")||""}));return true;}
     if(u.pathname==="/admin/situacoes"){send(res,200,require("../../web/components/admin-situacoes").adminSituacoes(sess,{ok:u.searchParams.get("ok")==="1",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     if(u.pathname==="/admin/valendo"){send(res,200,require("../../web/components/admin").adminValendo(sess,{ok:u.searchParams.get("ok")==="1",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     // Referência interna do design system (Fase 4).

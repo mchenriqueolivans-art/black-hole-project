@@ -222,7 +222,7 @@
 /* Cartão do jogador */
 .bh-hx-card{display:grid;grid-template-columns:auto minmax(0,1fr);min-height:clamp(11rem,18vw,14rem);align-items:center;gap:clamp(1rem,2.5vw,1.75rem);padding:clamp(1.1rem,2.2vw,1.5rem) clamp(1.25rem,3vw,2.25rem)}
 .bh-hx-tags{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.65rem}
-.bh-hx-ava{position:relative;flex:none;display:grid;place-items:center;width:124px;height:124px}
+.bh-hx-ava{--mi:-30.2%;position:relative;flex:none;display:grid;place-items:center;width:124px;height:124px}
 .bh-hx-ava>svg{position:absolute;inset:-14px;width:calc(100% + 28px);height:calc(100% + 28px);color:#a78bfa;opacity:.9;animation:bh-ph-spin 40s linear infinite}
 .bh-hx-ava img{position:relative;width:102px;height:102px;border-radius:50%;object-fit:cover;background:#0b0716;border:2px solid rgba(255,255,255,.2);box-shadow:0 0 0 4px rgba(124,58,237,.25),0 0 30px -4px rgba(139,92,246,.9)}
 .bh-hx-who{min-width:0}
@@ -593,10 +593,6 @@
 .bh-look-ava[data-moldura="gelo"]::before{background:conic-gradient(from 0deg,#e0f2fe,#38bdf8 20%,#fff 30%,#67e8f9 45%,#0ea5e9 60%,#fff 72%,#bae6fd 85%,#e0f2fe);filter:drop-shadow(0 0 8px rgba(56,189,248,.9));animation-duration:6s}
 .bh-look-ava[data-moldura="gelo"] img{border-color:#e0f2fe;animation:bh-look-gelo 2.6s ease-in-out infinite}
 @keyframes bh-look-gelo{0%,100%{box-shadow:0 0 0 3px #38bdf8,0 0 16px 4px rgba(56,189,248,.5)}50%{box-shadow:0 0 0 3px #e0f2fe,0 0 30px 9px rgba(125,211,252,.9)}}
-.bh-look-ava[data-moldura="buraco"]::before{inset:-10%;background:conic-gradient(from 0deg,transparent,#d8ccff 10%,#7c3aed 22%,transparent 40%,transparent 55%,#a78bfa 65%,#fff 72%,#4c1d95 85%,transparent);
-  -webkit-mask:radial-gradient(circle,transparent 56%,#000 60%,#000 72%,transparent 80%);mask:radial-gradient(circle,transparent 56%,#000 60%,#000 72%,transparent 80%)}
-.bh-look-ava[data-moldura="buraco"] img{border-color:#d8ccff;animation:bh-look-buraco 3s ease-in-out infinite}
-@keyframes bh-look-buraco{0%,100%{box-shadow:0 0 0 3px #000,0 0 18px 5px rgba(167,139,250,.7)}50%{box-shadow:0 0 0 3px #000,0 0 36px 12px rgba(124,58,237,1)}}
 
 /* Efeito do nome: todos animados (os gradientes correm pelo nome) */
 .bh-look-nome{display:inline}
@@ -609,7 +605,7 @@
 @keyframes bh-look-anim{to{background-position:200% 0}}
 .bh-look-nome[data-efeito="brilho"]{color:#ede9fe;animation:bh-look-brilho 2s ease-in-out infinite}
 @keyframes bh-look-brilho{0%,100%{text-shadow:0 0 6px rgba(216,204,255,.5)}50%{text-shadow:0 0 16px rgba(167,139,250,1),0 0 30px rgba(124,58,237,.8)}}
-/* ===== Itens exclusivos dos Airdrops da loja (dono, 2026-12-08) ===== */
+/* ===== Itens que só saem nas Box (dono, 2 Jan 2027) ===== */
 /* fundos */
 .bh-look-fundo[data-fundo="aurora"]{background:linear-gradient(180deg,#03020a,#0b0a24 60%,#0d1b2a)}
 .bh-look-fundo[data-fundo="aurora"] i{top:-20%;height:90%;width:70%;border-radius:50%;filter:blur(18px);opacity:.75;animation:bh-look-aur 7s ease-in-out infinite alternate}
@@ -635,8 +631,8 @@
   filter:blur(.5px) drop-shadow(0 0 8px #fbbf24);animation:bh-look-disco 2.4s linear infinite}
 .bh-look-fundo[data-fundo="singularidade"] i:nth-child(3){display:none}
 @keyframes bh-look-disco{to{filter:blur(.5px) drop-shadow(0 0 8px #fbbf24) hue-rotate(40deg)}}
-.bh-look-fundo[data-fundo="ouro"]{background:radial-gradient(circle at 30% 10%,rgba(251,191,36,.35),transparent 55%),#0a0604}
-.bh-look-fundo[data-fundo="ouro"] i{top:-10%;width:6px;height:6px;border-radius:1px;background:#fde68a;box-shadow:0 0 8px #f59e0b,30px 40px 0 #fbbf24,-40px 90px 0 #fde68a,60px 140px 0 #f59e0b,-20px 190px 0 #fde047;animation:bh-look-moeda 3.4s linear infinite}
+.bh-look-fundo[data-fundo="ouro"]{background:radial-gradient(circle at 30% 10%,rgba(203,196,230,.32),transparent 55%),#07060c}
+.bh-look-fundo[data-fundo="ouro"] i{top:-10%;width:6px;height:6px;border-radius:1px;background:#f5f3ff;box-shadow:0 0 8px #c4b5fd,30px 40px 0 #cfcbe0,-40px 90px 0 #fff,60px 140px 0 #a8a3c4,-20px 190px 0 #e9e6f7;animation:bh-look-moeda 3.4s linear infinite}
 .bh-look-fundo[data-fundo="ouro"] i:nth-child(1){left:20%}
 .bh-look-fundo[data-fundo="ouro"] i:nth-child(2){left:55%;animation-delay:-1.1s}
 .bh-look-fundo[data-fundo="ouro"] i:nth-child(3){left:82%;animation-delay:-2.2s}
@@ -649,18 +645,35 @@
 .bh-look-ava[data-moldura="anel"]::before{inset:-16%;background:conic-gradient(from 0deg,transparent,#c4b5fd 15%,#fff 20%,transparent 35%,transparent 60%,#67e8f9 75%,transparent 90%);
   -webkit-mask:radial-gradient(circle,transparent 62%,#000 64%,#000 68%,transparent 70%);mask:radial-gradient(circle,transparent 62%,#000 64%,#000 68%,transparent 70%);animation-duration:2.4s}
 .bh-look-ava[data-moldura="anel"] img{border-color:#c4b5fd;box-shadow:0 0 0 3px #4c1d95,0 0 22px 6px rgba(103,232,249,.45)}
-.bh-look-ava[data-moldura="diamante"]::before{background:conic-gradient(from 0deg,#e0f2fe,#fff,#a5f3fc,#f0abfc,#fff,#bae6fd,#e9d5ff,#e0f2fe);filter:drop-shadow(0 0 10px rgba(224,242,254,.9));animation-duration:5s}
-.bh-look-ava[data-moldura="diamante"] img{border-color:#fff;animation:bh-look-dia 2.2s ease-in-out infinite}
-@keyframes bh-look-dia{0%,100%{box-shadow:0 0 0 3px #e0f2fe,0 0 14px 4px rgba(255,255,255,.4)}50%{box-shadow:0 0 0 3px #f0abfc,0 0 34px 10px rgba(240,171,252,.85)}}
-.bh-look-ava[data-moldura="supernova"]::before{inset:-14%;background:repeating-conic-gradient(from 0deg,#fde68a 0 4deg,transparent 4deg 18deg,#f472b6 18deg 21deg,transparent 21deg 30deg);
-  -webkit-mask:radial-gradient(circle,transparent 56%,#000 60%,#000 72%,transparent 84%);mask:radial-gradient(circle,transparent 56%,#000 60%,#000 72%,transparent 84%);filter:drop-shadow(0 0 8px #f59e0b);animation-duration:7s}
-.bh-look-ava[data-moldura="supernova"] img{border-color:#fde68a;animation:bh-look-sn 1.6s ease-in-out infinite}
-@keyframes bh-look-sn{0%,100%{box-shadow:0 0 0 3px #f59e0b,0 0 20px 6px rgba(245,158,11,.6)}50%{box-shadow:0 0 0 3px #f472b6,0 0 44px 16px rgba(244,114,182,.85)}}
-.bh-look-ava[data-moldura="coroa"]::before{inset:-12%;background:conic-gradient(from 0deg,#fde047,#f59e0b,#fff7ae,#b45309,#fde047,#fff,#f59e0b,#fde047);filter:drop-shadow(0 0 12px rgba(250,204,21,.95));animation-duration:4s}
-.bh-look-ava[data-moldura="coroa"]::after{content:"";position:absolute;left:50%;top:-30%;width:58%;aspect-ratio:2/1;translate:-50% 0;pointer-events:none;
-  background:linear-gradient(180deg,#fff7ae,#f59e0b 60%,#b45309);clip-path:polygon(0 100%,0 30%,22% 62%,50% 0,78% 62%,100% 30%,100% 100%);filter:drop-shadow(0 0 8px #facc15);animation:bh-look-coroa 2.4s ease-in-out infinite}
-@keyframes bh-look-coroa{50%{transform:translateY(-6%)}}
-.bh-look-ava[data-moldura="coroa"] img{border-color:#fde047;box-shadow:0 0 0 3px #b45309,0 0 28px 8px rgba(250,204,21,.7)}
+/* Molduras 3D (dono, 2 Jan 2027): feitas no Blender (ferramentas-locais/molduras), transparentes e em laço. Lista e vitrine usam
+   a imagem parada (-p); a animada só carrega onde a pessoa está olhando: perfil aberto, prévia da Aparência e prêmio que saiu.
+   --mi = quanto a arte passa da caixa da foto (a foto é o círculo de raio 1 num quadro de 3,9). */
+.bh-look-ava[data-moldura]:is([data-moldura="buraco"],[data-moldura="diamante"],[data-moldura="supernova"],[data-moldura="coroa"],[data-moldura="dragao"],[data-moldura="cristal"],[data-moldura="estilhaco"],[data-moldura="horizonte"])::before{inset:var(--mi,-47.5%);z-index:1;border-radius:0;background:center/100% 100% no-repeat;-webkit-mask:none;mask:none;filter:none;animation:none}
+.bh-look-ava:is([data-moldura="buraco"],[data-moldura="diamante"],[data-moldura="supernova"],[data-moldura="coroa"],[data-moldura="dragao"],[data-moldura="cristal"],[data-moldura="estilhaco"],[data-moldura="horizonte"]) img{border-color:#0b0716;box-shadow:none;animation:none}
+.bh-look-ava[data-moldura][data-moldura="buraco"]::before{background-image:url(/images/molduras/buraco-p.webp)}
+.bh-look-ava[data-moldura][data-moldura="diamante"]::before{background-image:url(/images/molduras/diamante-p.webp)}
+.bh-look-ava[data-moldura][data-moldura="supernova"]::before{background-image:url(/images/molduras/supernova-p.webp)}
+.bh-look-ava[data-moldura][data-moldura="coroa"]::before{background-image:url(/images/molduras/coroa-p.webp)}
+.bh-look-ava[data-moldura][data-moldura="dragao"]::before{background-image:url(/images/molduras/dragao-p.webp)}
+.bh-look-ava[data-moldura][data-moldura="cristal"]::before{background-image:url(/images/molduras/cristal-p.webp)}
+.bh-look-ava[data-moldura][data-moldura="estilhaco"]::before{background-image:url(/images/molduras/estilhaco-p.webp)}
+.bh-look-ava[data-moldura][data-moldura="horizonte"]::before{background-image:url(/images/molduras/horizonte-p.webp)}
+@media (prefers-reduced-motion:no-preference){
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="buraco"]::before{background-image:url(/images/molduras/buraco.webp)}
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="diamante"]::before{background-image:url(/images/molduras/diamante.webp)}
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="supernova"]::before{background-image:url(/images/molduras/supernova.webp)}
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="coroa"]::before{background-image:url(/images/molduras/coroa.webp)}
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="dragao"]::before{background-image:url(/images/molduras/dragao.webp)}
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="cristal"]::before{background-image:url(/images/molduras/cristal.webp)}
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="estilhaco"]::before{background-image:url(/images/molduras/estilhaco.webp)}
+  :is(.bh-pf-topo,.bh-ap-prev,.bh-cs-win-tile) .bh-look-ava[data-moldura][data-moldura="horizonte"]::before{background-image:url(/images/molduras/horizonte.webp)}
+}
+/* Título embaixo do nome: só sai na Box Lendária e na Singularidade */
+@font-face{font-family:"BH Audiowide";src:url("/fonts/overlay/audiowide.woff2") format("woff2");font-display:swap}
+.bh-look-titulo{display:inline-block;font:400 1rem/1.25 "BH Audiowide","BH Sora",sans-serif;-webkit-background-clip:text;background-clip:text;color:transparent;background-size:220% 100%;animation:bh-look-anim 5s linear infinite}
+.bh-look-titulo[data-titulo="vazio"]{background-image:linear-gradient(100deg,#8b87a3,#fff 22%,#a8a3c4 40%,#5b5672 60%,#e9e6f7 80%,#8b87a3)}
+.bh-look-titulo[data-titulo="antimateria"]{background-image:linear-gradient(100deg,#7c3aed,#f5f0ff 20%,#c084fc 38%,#6d28d9 58%,#ede4ff 78%,#7c3aed);animation-duration:3.2s;filter:drop-shadow(0 0 9px rgba(139,92,246,.85))}
+.bh-look-titulo:empty{display:none}.bh .bh-hx-titulo{margin:.3rem 0 0;line-height:1.2}.bh-hx-titulo .bh-look-titulo{font-size:1.15rem}
 /* nomes */
 .bh-look-nome[data-efeito="arcoiris"],.bh-look-nome[data-efeito="galaxia"],.bh-look-nome[data-efeito="ouro"]{-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:bh-look-anim 3s linear infinite}
 .bh-look-nome[data-efeito="arcoiris"]{background-image:linear-gradient(90deg,#f43f5e,#f59e0b,#facc15,#22c55e,#22d3ee,#6366f1,#d946ef,#f43f5e);animation-duration:2.2s}
@@ -670,8 +683,8 @@
 .bh-look-nome[data-efeito="ouro"]{background-image:linear-gradient(100deg,#b45309,#fde68a 30%,#fff 38%,#f59e0b 46%,#b45309 70%,#fde68a);animation-duration:2.6s;filter:drop-shadow(0 0 6px rgba(245,158,11,.6))}
 .bh-look-nome[data-efeito="neon"]{color:#fff;animation:bh-look-neonome 1.8s ease-in-out infinite}
 @keyframes bh-look-neonome{0%,100%{text-shadow:0 0 4px #22d3ee,0 0 10px #22d3ee,0 0 22px #0891b2}45%{text-shadow:0 0 4px #f0abfc,0 0 14px #d946ef,0 0 30px #a21caf}50%{opacity:.75}52%{opacity:1}}
-.bh-ap-lock--caixa{background:linear-gradient(180deg,#fde68a,#f59e0b)!important;color:#1a1203!important}
-@media (prefers-reduced-motion:reduce){.bh-look-fundo i,.bh-look-fundo i::after,.bh-look-ava img,.bh-look-ava::before,.bh-look-nome{animation-duration:12s!important}}
+.bh-ap-lock--caixa{background:linear-gradient(180deg,#f5f3ff,#a78bfa)!important;color:#1e0a45!important}
+@media (prefers-reduced-motion:reduce){.bh-look-fundo i,.bh-look-fundo i::after,.bh-look-ava img,.bh-look-ava::before,.bh-look-nome,.bh-look-titulo{animation-duration:12s!important}}
 
 /* Página Aparência (layout 8: abas + prévia + vitrine com 3 vagas) */
 .bh-ap-wrap{padding-block:clamp(1.5rem,4vw,2.5rem) 4rem}
@@ -718,7 +731,7 @@
 .bh-ap-op--nome:has(input:checked){border-color:#a78bfa;box-shadow:0 0 0 2px #a78bfa;background:#160f2b}
 .bh-ap-op input:checked~.bh-ap-op-t{color:#fff}
 .bh-ap-op--moldura{align-items:center;text-align:center}
-.bh-ap-ring{position:relative;display:grid;place-items:center;width:84px;height:84px;border-radius:50%}
+.bh-ap-ring{--mi:-24%;position:relative;display:grid;place-items:center;width:84px;height:84px;border-radius:50%}
 .bh-ap-ring img{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#0b0716;border:2px solid rgba(255,255,255,.2);box-shadow:0 0 0 3px rgba(124,58,237,.25)}
 .bh-ap-op--nome{padding:.85rem;border-radius:12px;background:#0d0b14;border:1px solid #2b2b2b}
 .bh-ap-nick{font-size:1.1rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:6px}

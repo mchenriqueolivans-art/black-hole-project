@@ -253,3 +253,8 @@ html.bh-lite .bh-wallet{background:linear-gradient(160deg,#1e1236,#0c0818 45%,#0
 
 /* o olho do topo é clicável sozinho (dono, 2 Jan 2027): área de toque maior, sem mexer no desenho */
 .bh-wallet-top .bh-wallet-pill-eye[data-wallet-olho]{width:32px;height:33px;margin:0 -10px 0 -7px;-webkit-mask-size:15px;mask-size:15px;cursor:pointer}.bh-wallet-top .bh-wallet-pill-eye[data-wallet-olho]:hover{color:#fff}
+/* Box ao lado da carteira (dono, 2 Jan 2027), com o número das que dá para abrir */
+.bh-nav .bh-box-top,.bh-box-top{position:relative;display:inline-grid;place-items:center;flex:none;width:35px;height:35px;padding:0;border:1px solid #2b2b2b;border-radius:50%;color:#d8ccff;transition:border-color .15s,box-shadow .15s,color .15s}.bh-box-top:hover,.bh-box-top[aria-current]{color:#fff;border-color:rgba(196,181,253,.9);box-shadow:0 0 22px -3px rgba(167,139,250,.95)}.bh-box-top:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-box-top i{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#8b5cf6;color:#fff;font:800 11px/18px "BH Sora",sans-serif;text-align:center}
+/* telas de ~900 a 1150 px: com o ícone da Box no topo, o nome não quebra em duas linhas */
+@media (max-width:1150px){.bh-account>summary span{white-space:nowrap}}

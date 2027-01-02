@@ -246,25 +246,25 @@ test("Aparência: fundo, moldura, efeito do nome e até 3 medalhas aparecem no p
   const html=await page.text();
   assert.match(html,/data-ap\b/);
   assert.match(html,/name="fundo" value="orbita"/);
-  // Órbita, Gelo e Animado são prêmios do passe (dono, 2026-12-11): XP alto só neste teste.
+  // Synthwave, Buraco negro e Animado são prêmios do passe (dono, 2 Jan 2027): XP alto só neste teste.
   require("../src/missions").painel(meId);
   store.run("INSERT INTO mission_claims(discord_id,mission_id,periodo,xp) VALUES(?,?,?,?)",meId,"teste_xp","sempre",20000);
-  const res=await post("/minha-conta/aparencia",me,[["fundo","orbita"],["moldura","gelo"],["efeito","animado"],["medalha","setup"]]);
+  const res=await post("/minha-conta/aparencia",me,[["fundo","synthwave"],["moldura","buraco"],["efeito","animado"],["medalha","setup"]]);
   store.run("DELETE FROM mission_claims WHERE discord_id=? AND mission_id='teste_xp'",meId);
   assert.ok([302,303].includes(res.status));
   assert.match(res.headers.get("location"),/aparencia\?salvo=1/);
   const h=hub.hub(meId);
-  assert.deepEqual(h.look,{fundo:"orbita",moldura:"gelo",efeito:"animado"});
+  assert.deepEqual(h.look,{fundo:"synthwave",moldura:"buraco",efeito:"animado",titulo:"nenhum"});
   // medalha que a pessoa não tem não entra na vitrine
   assert.ok(!h.showcase.includes("setup")||hub.achievementsFor(meId).find(a=>a.id==="setup").unlocked);
   const perfil=await (await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}})).text();
-  assert.match(perfil,/class="bh-look-fundo"[^>]*data-fundo="orbita"/);
-  assert.match(perfil,/data-moldura="gelo"/);
+  assert.match(perfil,/class="bh-look-fundo"[^>]*data-fundo="synthwave"/);
+  assert.match(perfil,/data-moldura="buraco"/);
   assert.match(perfil,/data-efeito="animado"/);
   assert.match(perfil,/href="\/minha-conta\/aparencia"/);
   // valor inventado volta ao padrão; mais de 3 medalhas é recusado
   hub.saveLook(meId,{fundo:"<script>",moldura:"x",efeito:"y"});
-  assert.deepEqual(hub.hub(meId).look,{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"});
+  assert.deepEqual(hub.hub(meId).look,{fundo:"padrao",moldura:"nenhuma",efeito:"padrao",titulo:"nenhum"});
   assert.throws(()=>hub.saveLook(meId,{medalhas:["a","b","c","d"]}),/no máximo 3/);
   const demais=await post("/minha-conta/aparencia",me,[["fundo","padrao"],["medalha","a"],["medalha","b"],["medalha","c"],["medalha","d"]]);
   assert.match(demais.headers.get("location"),/erro=medalhas/);

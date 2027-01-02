@@ -154,10 +154,14 @@ function revokeSpentDeposit(dep){
   // Ainda negativo: plano Pro da guilda pago depois desse depósito volta e perde os dias.
   if(referrals.balance(dep.discord_id).available<0)
     for(const r of require("./guild-teams").reverseProForChargeback(dep,()=>referrals.balance(dep.discord_id).available>=0))revoked.push("plano-"+r);
-  // Ainda negativo: o Passe Elite comprado depois desse depósito também volta (o Elite some).
-  if(referrals.balance(dep.discord_id).available<0){
-    const e=store.row(`SELECT id FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1`,String(dep.discord_id),dep.approved_at||null);
-    if(e){store.run("UPDATE passe_elite SET reverted_at=CURRENT_TIMESTAMP WHERE id=?",e.id);revoked.push("elite-"+e.id);}
+  // Ainda negativo: as Box pagas com o saldo depois desse depósito voltam, e o que saiu delas sai da conta (2 Jan 2027).
+  if(referrals.balance(dep.discord_id).available<0)
+    for(const b of require("./boxes").estornarCompras(dep,()=>referrals.balance(dep.discord_id).available>=0))revoked.push("box-"+b);
+  // Ainda negativo: o Passe Elite comprado depois desse depósito também volta (um mês por vez; o Elite some).
+  while(referrals.balance(dep.discord_id).available<0){
+    const e=require("./missions").estornarElite(dep.discord_id,dep.approved_at||null);
+    if(!e)break;
+    revoked.push("elite-"+e);
   }
   const left=referrals.balance(dep.discord_id).available;
   if(revoked.length||left<0)

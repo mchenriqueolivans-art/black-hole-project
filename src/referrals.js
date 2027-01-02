@@ -150,6 +150,8 @@ function balance(discordId){
   // Gastos: pedidos da loja pagos com a carteira + Passe Elite da temporada (dono, 2026-12-11).
   const spent=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_spends WHERE discord_id=? AND reverted_at IS NULL",discordId).v)
     +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL",discordId).v)
+    // Box abertas com o saldo (src/boxes.js, 2 Jan 2027).
+    +Number(store.row("SELECT COALESCE(SUM(valor_cents),0) v FROM box_compras WHERE discord_id=? AND reverted_at IS NULL",discordId).v)
     // Inscri\u00e7\u00f5es de campeonato pagas pela carteira (dono, 12 Dez 2026); devolvidas n\u00e3o contam.
     +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM squad_payments WHERE discord_id=? AND status='approved' AND vale_id IS NULL",discordId).v)
     // Plano Pro da guilda (dono, 15 Dez 2026).

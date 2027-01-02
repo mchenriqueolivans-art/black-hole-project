@@ -66,6 +66,7 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic,donateBtn,care
     <div class="bh-hx-ava bh-look-ava" data-moldura="${h(look.moldura)}">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="128" height="128" referrerpolicy="no-referrer"></div>
     <div class="bh-hx-who">
       <h1 class="bh-hx-name" data-tam="${tam}"><span class="bh-look-nome" data-efeito="${h(look.efeito)}">${h(account.display_name)}</span>${identity.verifiedBadge(account)}</h1>
+      ${look.titulo&&look.titulo!=="nenhum"?`<p class="bh-hx-titulo"><span class="bh-look-titulo" data-titulo="${h(look.titulo)}">${h((require("../../src/player-hub").LOOK.titulo.find(([k])=>k===look.titulo)||[])[1]||"")}</span></p>`:""}
       <p class="bh-hx-meta">${hub.handle?`<a href="/@${h(hub.handle)}">@${h(hub.handle)}</a>`:""}${hub.handle&&since?" · ":""}${since?`desde ${h(since)}`:""}</p>
       <div class="bh-hx-tags">${guildRow}${elo?`<span class="bh-pf-tag"><img src="${assetUrl(elo.icone)}" alt="" width="28" height="28">${h(elo.name)}</span>`:""}${nivel?`<span class="bh-pf-tag">Nível ${Number(nivel)}</span>`:""}<span class="bh-hx-roles bh-fp-roles" data-fp-roles>${roleBadges(account)}</span></div>
     </div>

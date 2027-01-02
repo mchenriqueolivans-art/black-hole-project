@@ -58,12 +58,14 @@ function missionsPage(session,{flash="",error=""}={}){
   // cupom, vale e HIDRA viram número.
   const avatar=community.avatarUrl(account);
   const nome=Array.from(String(account.display_name||"Nick").split(/\s+/)[0]||"Nick").slice(0,8),nick=h(nome.join(""));
+  const {assetUrl}=require("../../src/static-assets");
   const ficha=(tipo,valor,nota)=>`<span class="bh-mv-tk is-${tipo}"><b>${h(valor)}</b><small>${nota}</small></span>`;
   const previa=d=>{
     const look=d.look||{};
     if(look.moldura)return `<span class="bh-mv-pv-ava bh-look-ava" data-moldura="${h(look.moldura)}"><img src="${h(avatar)}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer"></span>`;
     if(look.efeito)return `<span class="bh-look-nome bh-mv-pv-nome" data-c="${Math.max(4,nome.length)}" data-efeito="${h(look.efeito)}">${nick}</span>`;
     if(look.fundo)return `<span class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}"><i></i><i></i><i></i></span>`;
+    if(d.box)return `<img class="bh-mv-pv-box" src="${assetUrl(`images/caixa-${d.box}-p.webp`)}" alt="" width="84" height="60" loading="lazy">`;
     if(d.cupom)return ficha("cupom",d.cupom,"off");
     if(d.hermes)return ficha("hidra",`${parseInt(d.hermes,10)}d`,"hidra");
     return ficha("vale",d.vale||"1","vale");
@@ -82,22 +84,24 @@ function missionsPage(session,{flash="",error=""}={}){
       <b class="bh-mv-nvn is-${estadoDe(d)}" data-mv-nv="${d.n}"><span class="bh-visually-hidden">Nível </span>${d.n}</b>
       ${eliteDe.has(d.n)?premio(eliteDe.get(d.n),true):""}</li>`).join("");
   const referrals=require("../../src/referrals");
-  const saldo=E.tem?0:referrals.balance(session.userId).available;
-  const comprar=E.tem?`<span class="bh-mv-elite-on">Passe Elite ativo</span>`
-    :`<details class="bh-mv-elite-buy"><summary><span>Liberar&nbsp;</span>Elite · ${h(referrals.money(E.preco))}</summary>
-      <div class="bh-mv-elite-pop"><b>Passe Elite da temporada 1</b>
-        <p>Libera a trilha dourada inteira: ${E.trilha.length} prêmios extras conforme o seu nível. Vale até o fim da temporada.</p>
+  const vende=!E.tem||E.renova,saldo=vende?referrals.balance(session.userId).available:0;
+  const ate=E.tem?new Date(E.ate).toLocaleDateString("pt-BR",{day:"numeric",month:"short",timeZone:"America/Sao_Paulo"}).replace(/\./g,"").replace(/ de (.)/,(_,l)=>" "+l.toUpperCase()):"";
+  const comprar=(E.tem?`<span class="bh-mv-elite-on">Elite até ${h(ate)}</span>`:"")
+    +(!vende?"":`<details class="bh-mv-elite-buy"><summary>${E.tem?"Renovar":`<span>Assinar&nbsp;</span>Elite, ${h(referrals.money(E.preco))}`}</summary>
+      <div class="bh-mv-elite-pop"><b>${E.tem?"Mais 30 dias de Passe Elite":"Passe Elite por 30 dias"}</b>
+        <ul><li>10 Sem Taxa para a Partida Valendo</li><li>Selo de verificado no perfil</li><li>2 Box básicas por dia</li><li>1 Box a cada partida na fila</li><li>Abrir Box com o saldo</li><li>${E.trilha.length} prêmios da trilha Elite</li></ul>
+        <p>Não renova sozinho. O que você ganhar continua seu.</p>
         <p class="bh-mv-elite-saldo">Saldo da carteira: <b>${h(referrals.money(saldo))}</b></p>
         ${saldo>=E.preco?`<form method="post" action="/minha-conta/missoes">${csrf(session)}<input type="hidden" name="missao" value="elite"><button class="bh-mv-elite-ok" type="submit">Pagar ${h(referrals.money(E.preco))} com a carteira</button></form>`
-          :`<a class="bh-mv-elite-ok" href="/afiliados#painel">Depositar na carteira</a><small>Faltam ${h(referrals.money(E.preco-saldo))} no saldo.</small>`}
-      </div></details>`;
+          :`<button type="button" class="bh-mv-elite-ok" data-wallet-open data-wallet-tab="dep" aria-haspopup="dialog">Depositar na carteira</button><small>Faltam ${h(referrals.money(E.preco-saldo))} no saldo.</small>`}
+      </div></details>`);
   const aviso=error?`<p class="bh-set-flash is-error" role="alert">${h(error)}</p>`:flash?`<p class="bh-set-flash" role="status">${h(flash)}</p>`:"";
   const frase=prox?`Faltam <b>${n(p.falta)} XP</b>`:"Nível máximo";
 
   const body=`<div class="bh-set bh-mv" data-mv data-elite="${E.tem?1:0}" data-xp="${p.xp}" data-niveis="${h(JSON.stringify(niveis))}">
   <div class="bh-mv-letras" aria-hidden="true"><b>Passe</b><b>N. 1</b></div>
   <div class="bh-wrap bh-mv-wrap">
-    <a class="bh-set-back bh-mv-back" href="/minha-conta">← Voltar ao meu perfil</a>
+    <a class="bh-set-back bh-mv-back" href="/minha-conta">Voltar ao meu perfil</a>
     ${aviso}
     <section class="bh-mv-passe" data-mv-hero aria-labelledby="mv-passe-t">
       <div class="bh-mv-cab">
@@ -119,7 +123,7 @@ function missionsPage(session,{flash="",error=""}={}){
 
     <div class="bh-mv-abas" role="tablist" aria-label="Missões" data-mv-abas hidden>${abas}</div>
     <div class="bh-mv-grupos">${grupos}</div>
-    <p class="bh-mv-nota">Cada campeonato jogado vale +${n(p.xpCampeonato)} XP. Fundo, moldura e nome você usa em <a href="/minha-conta/aparencia">Aparência</a>. 3 missões diárias no mesmo dia dão uma <a href="/minha-conta/boxes">Box</a>.</p>
+    <p class="bh-mv-nota">Cada campeonato jogado vale +${n(p.xpCampeonato)} XP. Fundo, moldura e nome você usa em <a href="/minha-conta/aparencia">Aparência</a>. As Box que você ganhar aqui abrem em <a href="/minha-conta/boxes">Boxes</a>.</p>
   </div>
 </div>`;
   return c.page({title:"Missões",body,styles:["account.css","identity.css","player-hub.css","missoes.css"],scripts:["ui/missoes.js"]});

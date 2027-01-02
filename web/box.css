@@ -1,11 +1,60 @@
 /* Meu perfil › Boxes (dono, 2 Jan 2027). Reaproveita a vitrine e a fita da loja (shop.css); aqui a caixa, as cores da
    BLACK HOLE (prata, roxo e branco; amarelo é do El Rush), o progresso e os prêmios guardados. */
-.bh-box{font-family:"BH Sora",system-ui,sans-serif;background:radial-gradient(60rem 34rem at 50% 8rem,rgba(76,29,149,.32),transparent 70%),#000;padding:2rem 0 5rem}
-.bh-box-wrap{display:grid;gap:1.25rem}
-.bh-box .bh-set-back{justify-self:start}
-.bh .bh-box h1{margin:0;font:400 clamp(2.4rem,5vw,3.8rem)/1 "BH Audiowide","BH Sora",sans-serif;color:#fff}
+.bh-box{font-family:"BH Sora",system-ui,sans-serif;background:#000;padding:0 0 5rem;overflow:clip}
+.bh-box-wrap{position:relative;z-index:2;display:grid;gap:1.6rem}
+.bh .bh-box h1{margin:0;font:400 1.5rem/1 "BH Audiowide","BH Sora",sans-serif;color:#fff}
 .bh .bh-box h2{margin:0;font:400 1.15rem/1.2 "BH Audiowide","BH Sora",sans-serif;color:#fff}
-.bh .bh-box-topo p{margin:.7rem 0 0;max-width:62ch;color:#c9bfe6;line-height:1.55}
+/* palco: a foto de fundo tem a câmera da caixa, então a caixa encaixa no pedestal em qualquer largura (medidas em cqw).
+   --mx e --my vêm do mouse (ui/box.js), de -1 a 1: o cenário anda para um lado e a caixa para o outro, e dá profundidade */
+.bh-box-palco{position:relative;container-type:inline-size;width:100%;max-width:1720px;margin:0 auto;--mx:0;--my:0}
+.bh-box-fundo{position:absolute;left:0;top:0;width:100%;aspect-ratio:16/9;overflow:hidden;will-change:transform;transform:translate(calc(var(--mx)*-.35cqw),calc(var(--my)*-.2cqw));
+  -webkit-mask:linear-gradient(#000 72%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 90%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(#000 72%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 90%,transparent);mask-composite:intersect}
+.bh-box-fundo::before{content:"";position:absolute;inset:0;background:url(/images/box-palco.webp) center/100% 100% no-repeat}
+/* a luz do cenário acompanha a Box escolhida (prata, azul, roxo, rosa, branco) */
+.bh-box-fundo::after{content:"";position:absolute;inset:0;background:var(--luz,transparent);mix-blend-mode:color;opacity:.6}
+.bh-box-palco[data-luz="comum"]{--luz:#8b95a8}.bh-box-palco[data-luz="rara"]{--luz:#4a66dc}.bh-box-palco[data-luz="lendaria"]{--luz:#e0308f}.bh-box-palco[data-luz="singularidade"]{--luz:#a9a2c9}
+/* reflexo que corre pelas placas de vidro de tempo em tempo */
+.bh-box-vidro{position:absolute;z-index:1;left:0;top:0;width:55cqw;height:39cqw;overflow:hidden;pointer-events:none}
+.bh-box-vidro::before{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:16%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),rgba(255,255,255,.05),transparent);transform:translateX(-160%) skewX(-14deg);animation:bh-box-vidro 9s 1.2s cubic-bezier(.4,0,.3,1) infinite}
+@keyframes bh-box-vidro{0%{transform:translateX(-160%) skewX(-14deg)}34%,100%{transform:translateX(760%) skewX(-14deg)}}
+/* lado do texto mais escuro, para nenhuma borda de vidro passar atrás das letras */
+.bh-box-palco::before{content:"";position:absolute;z-index:1;left:40cqw;right:0;top:0;height:56cqw;background:linear-gradient(90deg,transparent,rgba(5,3,14,.8) 26%,rgba(5,3,14,.72));-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent);pointer-events:none}
+.bh-box-poeira{position:absolute;z-index:2;left:0;top:0;width:56cqw;height:46cqw;pointer-events:none}
+.bh-box .bh-it-art{background:radial-gradient(75% 65% at 50% 100%,color-mix(in srgb,var(--rc) 34%,transparent),transparent),linear-gradient(180deg,#1a1230,#0b0717)}
+.bh-box .bh-kit .bh-it-av{width:36%}.bh-box .bh-kits.is-so .bh-it-av{width:46%}
+.bh-box-topo{position:absolute;z-index:3;inset:1.5cqw 3.5cqw auto;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.bh .bh-box-saldo{display:flex;align-items:center;gap:.9rem;margin:0;color:#c9bfe6;font-size:.95rem}.bh-box-saldo b{color:#fff;font-size:1.1rem}
+.bh-box-saldo button,.bh-box-sec{min-height:2.75rem;padding:0 1.2rem;border-radius:.7rem;border:1px solid rgba(196,181,253,.55);background:rgba(226,214,255,.1);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.bh-box-saldo button:hover,.bh-box-sec:hover{background:rgba(124,58,237,.5)}
+.bh-box-h{position:relative;z-index:2;min-height:50cqw;display:grid;align-items:center;padding:max(5.6rem,5cqw) 3.5cqw 1.5rem 51cqw}
+.bh-box-h[hidden]{display:none}
+.bh-box-pe{position:absolute;left:10.2cqw;top:18.7cqw;width:35cqw;animation:bh-box-pousa .6s cubic-bezier(.2,.9,.3,1) both}
+@keyframes bh-box-pousa{from{opacity:0;transform:translateY(-3cqw) scale(1.05)}}
+.bh-box-flutua{position:relative;transform:translate(calc(var(--mx)*.45cqw),calc(var(--my)*.25cqw))}.bh-box-flutua>*{animation:bh-box-boia 6s ease-in-out infinite alternate}
+@keyframes bh-box-boia{from{translate:0 .12cqw}to{translate:0 -.62cqw}}
+/* sombra no pedestal e a luz da caixa batendo na pedra */
+.bh-box-sombra{position:absolute;left:12%;top:72%;width:76%;height:30%;background:radial-gradient(50% 50%,rgba(0,0,0,.92) 30%,transparent),radial-gradient(50% 50%,var(--c),transparent 78%);background-size:88% 74%,100% 100%;background-position:center;background-repeat:no-repeat;filter:blur(.5cqw);animation:bh-box-sombra 6s ease-in-out infinite alternate}
+@keyframes bh-box-sombra{to{opacity:.72;transform:scale(.95)}}
+.bh-box-luz{position:absolute;inset:0;width:100%;height:100%;animation:bh-box-boia 6s ease-in-out infinite alternate,bh-box-respira 3.4s ease-in-out infinite alternate!important}
+@keyframes bh-box-respira{from{opacity:.12}to{opacity:.78}}
+/* reflexo que passa só em cima da caixa (recortado por ela) */
+.bh-box-lustro{position:absolute;inset:0;overflow:hidden;-webkit-mask:center/100% 100% no-repeat;mask:center/100% 100% no-repeat}
+.bh-box-lustro::before{content:"";position:absolute;inset:-10% 0;width:30%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);transform:translateX(-140%) skewX(-18deg);animation:bh-box-lustro 6.5s .5s ease-in-out infinite}
+@keyframes bh-box-lustro{0%{transform:translateX(-140%) skewX(-18deg)}26%,100%{transform:translateX(420%) skewX(-18deg)}}
+.bh-box-pe .bh-box-lustro:is(.bh-bx--comum *){-webkit-mask-image:url(/images/caixa-comum.webp);mask-image:url(/images/caixa-comum.webp)}.bh-box-pe .bh-box-lustro:is(.bh-bx--rara *){-webkit-mask-image:url(/images/caixa-rara.webp);mask-image:url(/images/caixa-rara.webp)}.bh-box-pe .bh-box-lustro:is(.bh-bx--epica *){-webkit-mask-image:url(/images/caixa-epica.webp);mask-image:url(/images/caixa-epica.webp)}.bh-box-pe .bh-box-lustro:is(.bh-bx--lendaria *){-webkit-mask-image:url(/images/caixa-lendaria.webp);mask-image:url(/images/caixa-lendaria.webp)}.bh-box-pe .bh-box-lustro:is(.bh-bx--singularidade *){-webkit-mask-image:url(/images/caixa-singularidade.webp);mask-image:url(/images/caixa-singularidade.webp)}
+.bh-box-info{display:grid;gap:.85rem;min-width:0}
+.bh .bh-box-info h2{font-size:clamp(2rem,3.9cqw,3.9rem);line-height:1;color:var(--hi);text-shadow:0 2px 24px #000}
+.bh-box-lista{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.7rem .6rem}
+.bh .bh-box h3.bh-box-mais{margin:.1rem 0 -.25rem;font:600 .95rem/1.2 "BH Sora",system-ui,sans-serif;color:#c9bfe6}
+.bh-box-lista.is-menor{grid-template-columns:repeat(7,minmax(0,1fr));gap:.45rem}.bh-box .is-menor .bh-it>b{display:none}.bh-box .is-menor .bh-it small{font-size:.7rem;line-height:1.15}.is-menor .bh-it-art{--mini:1;border-radius:.6rem}
+.bh-box-lista.is-muitos{grid-template-columns:repeat(10,minmax(0,1fr));gap:.4rem}.bh-box .is-menor .bh-it small{white-space:normal;overflow:visible}.bh-box .is-muitos .bh-it small{font-size:.68rem}.bh-box .is-muitos .bh-it-nome{font-size:.68rem!important}
+.bh-kits.is-lado{grid-template-columns:repeat(3,minmax(0,1fr))}.bh-kits.is-lado .bh-kit{grid-template-columns:1fr;align-content:start;gap:.7rem}.bh-kits.is-lado ul{font-size:.8rem}.bh .bh-kits.is-lado h3{font-size:1rem}
+.bh-box .is-menor .bh-it-nome{font-size:.85rem}.bh-box .is-menor .bh-it-hm em{display:none}.bh-box .is-menor .bh-it-hm img{width:52%;height:auto}
+.bh-kits{display:grid;gap:.6rem}.bh-kit{display:grid;grid-template-columns:10.5rem minmax(0,1fr);gap:1.1rem;align-items:center;padding:.55rem;border-radius:1rem;border:1px solid rgba(233,225,255,.16);background:linear-gradient(135deg,rgba(226,214,255,.13),rgba(150,120,255,.05) 55%,rgba(255,255,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 24px 50px -30px #000}
+.bh-kit .bh-it-art{aspect-ratio:13/9;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rc) 45%,transparent)}
+.bh .bh-kit h3{margin:0 0 .35rem;font:400 1.1rem/1.2 "BH Audiowide","BH Sora",sans-serif;color:#fff}
+.bh-kit ul{display:grid;gap:.15rem;margin:0;padding:0;list-style:none;color:#bdb2dc;font-size:.88rem}.bh-kit li b{color:#fff;font-weight:600}
+.bh-kits.is-so .bh-kit{grid-template-columns:15rem minmax(0,1fr)}.bh-kits.is-so .bh-it-art{aspect-ratio:1}.bh .bh-kits.is-so h3{font-size:1.6rem}.bh-kits.is-so ul{font-size:1rem;gap:.35rem}
 /* cores de cada Box */
 .bh-box .bh-bx--comum{--c:#64748b;--hi:#e2e8f0;--dk:#1e293b}
 .bh-box .bh-bx--rara{--c:#4f46e5;--hi:#c7d2fe;--dk:#1e1b4b}
@@ -18,24 +67,26 @@
 /* desenhos que a loja não tinha */
 .bh-box .bh-it-vale{background:linear-gradient(135deg,#ede9fe,#a78bfa 55%,#7c3aed);color:#1e0a45;box-shadow:0 6px 18px -6px #7c3aed}
 .bh-box .bh-it-vale.is-cupom{background:linear-gradient(135deg,#f8fafc,#94a3b8);color:#0f172a;box-shadow:none}
+.bh-box .bh-it-vale.is-sem{background:linear-gradient(135deg,#fff,#c4b5fd 60%,#8b5cf6)}
+.bh-it-selo{display:grid;width:38%;color:#fff;filter:drop-shadow(0 0 14px rgba(167,139,250,.8))}.bh-it-selo svg{width:100%;height:auto}
+.bh-box .bh-it-art .bh-look-titulo{font-size:1rem}.bh-box .bh-it-art .bh-it-av{width:34%}
 .bh-box .bh-it-vale small{font-size:.58rem;font-weight:700;letter-spacing:0;color:inherit}
 .bh-it-xp{display:flex;align-items:baseline;gap:.2rem;color:#fff}.bh-box .bh-it-xp b{margin:0;font-size:1.5rem}.bh-box .bh-it-xp small{color:#c4b5fd;font-weight:700}
 .bh-box .bh-it-r-x .bh-it-hm em{background:#fff;color:#1e0a45}
 .bh-box .bh-it-hm em{font-size:.66rem}
-/* painel da Box */
-.bh .bh-box .bh-adh h2{font-size:clamp(1.9rem,3.2vw,2.9rem);line-height:1.05;color:var(--hi)}
-.bh-box .bh-adh-items{grid-template-columns:repeat(6,minmax(0,1fr))}
-.bh .bh-box-como{margin:0;color:#ded6f2}
-.bh-box-prog{display:flex;align-items:center;gap:.9rem;font-size:.9rem;color:#fff}
-.bh-box-barra{flex:0 1 16rem;height:.5rem;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
-.bh-box-barra i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--c),var(--hi));transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.bh-box-acao{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin-top:.4rem;min-height:3.2rem}
-.bh-box .bh-adh-go{margin:0;min-height:3.2rem;padding-inline:1.8rem;font-family:"BH Audiowide","BH Sora",sans-serif;font-weight:400;font-size:1rem}
-.bh .bh-box-tem,.bh .bh-box-falta{margin:0;color:#c9bfe6}
+/* botões do palco */
+.bh .bh-box-como{margin:0;color:#ded6f2;text-shadow:0 1px 12px #000}
+.bh-box-acao{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:.7rem 1rem;min-height:3.4rem}.bh-box-acao form{margin:0}
+.bh-box-go{min-height:3.4rem;padding:0 2rem;border:0;border-radius:.8rem;background:linear-gradient(100deg,#fff,var(--hi));color:#12081f;font:400 1.08rem/1 "BH Audiowide","BH Sora",sans-serif;cursor:pointer;box-shadow:0 14px 40px -12px var(--c);transition:transform .16s,filter .16s}
+.bh-box-go:hover{filter:brightness(1.08);transform:translateY(-2px)}.bh-box-go:active{transform:scale(.98)}
+.bh .bh-box-nota{margin:0;color:#c9bfe6;font-size:.9rem;line-height:1.45;max-width:46ch}.bh .bh-box-nota.is-linha{flex-basis:100%;max-width:none}.bh .bh-box-nota.is-so{font-size:.98rem}.bh .bh-box-nota a{color:#fff;font-weight:700}
+.bh-box-compra{display:flex;align-items:center;gap:1rem;padding:.7rem;border-radius:.9rem;border:1px solid rgba(233,225,255,.18);background:linear-gradient(135deg,rgba(226,214,255,.14),rgba(150,120,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.bh-box-pagar{display:flex;flex-wrap:wrap;gap:1rem;align-items:stretch}.bh-box-pagar>*{flex:1 1 16rem}.bh-box-compra .bh-it{flex:none;width:6.2rem}.bh-box-compra .bh-it>b{display:none}.bh-box-compra>div:last-child{display:grid;gap:.5rem;justify-items:start}.bh .bh-box-compra p{margin:0;color:#ded6f2}.bh-box-compra form{margin:0}.bh-box-compra small{color:#b8aed6}
 .bh-box-ir{display:inline-flex;align-items:center;min-height:2.9rem;padding:0 1.3rem;border-radius:.8rem;border:1px solid rgba(196,181,253,.45);background:rgba(124,58,237,.2);color:#fff;font-weight:700;text-decoration:none}
 .bh-box-ir[hidden]{display:none}.bh-box-ir:hover{background:rgba(124,58,237,.42)}
-.bh-box-ir:focus-visible,.bh-box-org button:focus-visible,.bh-box-erro button:focus-visible,.bh-box .bh-cs-open:focus-visible,.bh-box .bh-cs-close:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.bh-box .bh-adts{margin-top:.2rem}.bh-box .bh-adts li{position:relative}
+.bh-box-ir:focus-visible,.bh-box-erro button:focus-visible,.bh-box .bh-cs-open:focus-visible,.bh-box .bh-cs-close:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bh-box-go:focus-visible,.bh-box-sec:focus-visible,.bh-box-saldo button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bh-box .bh-adts{margin-top:.4rem}.bh-box .bh-adts li{position:relative}
 .bh-box .bh-adt{position:relative;opacity:.78}.bh-box .bh-adt:hover,.bh-box .bh-adt[aria-pressed="true"]{opacity:1}
 .bh-box-n{position:absolute;top:.6rem;right:.6rem;min-width:1.7rem;padding:.15rem .4rem;border-radius:99px;background:#fff;color:#1e0a45;font-weight:800;font-size:.9rem;text-align:center}
 /* guardados */
@@ -48,43 +99,60 @@
 .bh .bh-box-vazio,.bh .bh-box-regra{margin:.8rem 0 0;color:#a99fca;font-size:.9rem;line-height:1.55}
 .bh-box-ganho{display:flex;align-items:center;gap:1.1rem;padding:1rem;border-radius:1rem;border:1px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 28%,transparent),transparent)}
 .bh-box-ganho .bh-it{width:8rem}.bh .bh-box-ganho p{margin:0;color:#ded6f2}.bh-box-ganho p b{display:block;color:#fff;font-size:1.1rem}
-/* organização */
-.bh-box-org{margin-top:1.4rem;padding:1.3rem;border-radius:1rem;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.035)}
-.bh .bh-box-org p{margin:.5rem 0 1rem;color:#c9bfe6}
-.bh-box-org form{display:flex;flex-wrap:wrap;gap:.9rem;align-items:end}.bh-box-org label{display:grid;gap:.35rem;font-size:.85rem;color:#ded6f2}
-.bh-box-org input:not([type=hidden]),.bh-box-org select{min-height:2.9rem;padding:0 .8rem;border-radius:.6rem;border:1px solid rgba(255,255,255,.22);background:#0e0a1c;color:#fff;font:inherit}
-.bh-box-org button,.bh-box-erro button{min-height:2.9rem;padding:0 1.4rem;border:0;border-radius:.7rem;background:#7c3aed;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+/* como ganhar */
+.bh-box-ganhar{margin-top:1.2rem}.bh-box-ganhar dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem 2rem;margin:1rem 0 1.3rem}
+.bh-box-ganhar dt{color:#fff;font-weight:700;font-size:1.02rem;line-height:1.35}.bh-box-ganhar dd{margin:.35rem 0 0;color:#b8aed6;line-height:1.5;font-size:.93rem}
+.bh-box-ganhar em{display:inline-block;margin-left:.3rem;padding:.05rem .5rem;border-radius:.4rem;background:#ede9fe;color:#1e0a45;font-style:normal;font-size:.72rem;font-weight:800;vertical-align:.12em}
+.bh .bh-box-regra.is-fim{margin:.6rem 0 0}
 /* abertura */
 .bh-box-cs .bh-cs-win-tile{width:17rem}
 .bh .bh-box-onde{margin:.8rem 0 0;max-width:44ch;text-align:center;color:#ded6f2;line-height:1.5}
 .bh-box-cs .bh-cs-win-tile .bh-it-vale small{font-size:.95rem}.bh-box-cs .bh-cs-win-tile .bh-it-vale b{font-size:2.3rem}.bh-box-cs .bh-cs-win-tile .bh-it-xp b{font-size:3.2rem}
 .bh-box-cs .bh-cs-win-tile .bh-it-hm em{font-size:1rem}
-.bh-box-cs .bh-cs-foot{min-height:5.2rem;z-index:4}.bh-box-cs .bh-cs-foot [hidden]{display:none}
+.bh-box-cs .bh-cs-foot{min-height:5.2rem;z-index:4}.bh-box-cs .bh-cs-head{position:relative;z-index:4;text-shadow:0 1px 10px #000,0 0 24px #000}.bh-box-cs .bh-cs-foot [hidden]{display:none}
 .bh-box-cs .bh-cs-close{text-transform:none;letter-spacing:0;font-weight:700;padding:.8rem 1rem}
 .bh-box-cs .bh-cs-open{min-height:2.9rem;font-weight:700}
 .bh-box-erro{position:fixed;inset:0;margin:auto;height:fit-content;width:min(27rem,calc(100vw - 2rem));padding:1.6rem;border-radius:1.1rem;border:1px solid rgba(196,181,253,.4);background:#120c22;color:#fff;box-shadow:0 30px 90px #000;z-index:60}
 .bh-box-erro::backdrop{background:rgba(0,0,0,.72)}.bh .bh-box-erro p{margin:.7rem 0 1.3rem;color:#ded6f2;line-height:1.5}
-@media (max-width:900px){.bh-box .bh-adh-items{grid-template-columns:repeat(3,minmax(0,1fr))}.bh-box-baixo{grid-template-columns:1fr;gap:1.6rem}.bh-box .bh-adh-art{max-width:13rem}}
-@media (max-width:560px){.bh-box .bh-adh{padding:1rem}.bh-box .bh-adts{grid-template-columns:repeat(5,7.2rem);overflow-x:auto;padding:.3rem .2rem .7rem}.bh-box .bh-adh-go{width:100%}.bh-box-acao form{width:100%}}
+@media (max-width:1180px){.bh-box-h{padding-left:48cqw}.bh-box-lista{gap:.5rem}.bh-kit{grid-template-columns:8rem minmax(0,1fr)}.bh-kits.is-so .bh-kit{grid-template-columns:12rem minmax(0,1fr)}.bh-box-ganhar dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){
+  .bh-box-fundo{width:200cqw;left:-12cqw;-webkit-mask:linear-gradient(#000 78%,transparent);mask:linear-gradient(#000 78%,transparent)}
+  .bh-box-palco::before{left:0;height:7rem;background:linear-gradient(rgba(3,2,9,.85),transparent);-webkit-mask:none;mask:none}.bh-box-pagar{order:1}.bh-box-info>:is(.bh-box-lista,.bh-kits,.bh-box-mais){order:2}.bh .bh-box-saldo span{white-space:nowrap}
+  .bh-box-h{padding:88cqw 1rem 1rem;min-height:0}.bh-box-pe{left:8.4cqw;top:37.4cqw;width:70cqw}.bh-box-poeira{width:100cqw;height:92cqw}.bh-box-topo{inset:1rem 1rem auto}
+  .bh-box-baixo{grid-template-columns:1fr;gap:1.6rem}
+}
+@media (max-width:560px){.bh-kits.is-lado{grid-template-columns:1fr}.bh-kits.is-lado .bh-kit{grid-template-columns:7rem minmax(0,1fr)}.bh-box-lista{grid-template-columns:repeat(3,minmax(0,1fr))}.bh-box-lista.is-menor{grid-template-columns:repeat(4,minmax(0,1fr))}.bh-box-lista.is-muitos{grid-template-columns:repeat(5,minmax(0,1fr))}.bh-box .bh-adts{grid-template-columns:repeat(5,7.2rem);overflow-x:auto;padding:.3rem .2rem .7rem}.bh-box-acao form,.bh-box-go{width:100%}.bh-box-ganhar dl{grid-template-columns:1fr}
+  .bh-kit,.bh-kits.is-so .bh-kit{grid-template-columns:7rem minmax(0,1fr);gap:.8rem}}
 .bh-box .bh-it b{white-space:normal;overflow:visible;font-size:.72rem;line-height:1.2}
-/* a caixa (modelo próprio): fechada na vitrine, fita de 14 quadros na abertura */
-.bh-box-cxf{display:block;width:100%;height:auto;filter:drop-shadow(0 18px 26px rgba(0,0,0,.6))}
-.bh-box .bh-adh-art{max-width:30rem;position:relative}
-.bh-box .bh-adh-art::before{content:"";position:absolute;inset:8% 0 0;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 60%,transparent),transparent);filter:blur(10px)}
-.bh-box .bh-adh-art .bh-box-cxf{position:relative}
-.bh-box .bh-adt .bh-box-cxf{width:min(11rem,96%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}.bh-box .bh-adt:hover .bh-box-cxf{transform:translateY(-4px) scale(1.04)}
+/* a caixa: no palco, na miniatura e na abertura (fechada e aberta no mesmo quadro, uma toma o lugar da outra no clarão) */
+.bh-box-cxf{display:block;width:100%;height:auto}
+.bh-box-cxp{width:min(11rem,96%);height:auto;transition:transform .35s cubic-bezier(.2,.8,.2,1)}.bh-box .bh-adt:hover .bh-box-cxp,.bh-box .bh-adt[aria-pressed="true"] .bh-box-cxp{transform:translateY(-5px) scale(1.07)}
 .bh-box-cs .bh-cs-stage{align-items:center;padding:0;overflow:visible}
-.bh-box-cx{position:relative;width:min(40rem,96vw,62vh);aspect-ratio:1;margin-block:-8vh -5vh;animation:bh-cx-chega .55s cubic-bezier(.2,.9,.3,1.1) both}
-.bh-box-cxa{position:absolute;inset:0;background:0 0/1400% 100% no-repeat;filter:drop-shadow(0 26px 30px rgba(0,0,0,.65)) drop-shadow(0 0 26px color-mix(in srgb,var(--c) 55%,transparent))}
-.bh-box-cs .bh-bx--comum .bh-box-cxa{background-image:url(/images/caixa-comum-abre.webp)}.bh-box-cs .bh-bx--rara .bh-box-cxa{background-image:url(/images/caixa-rara-abre.webp)}
-.bh-box-cs .bh-bx--epica .bh-box-cxa{background-image:url(/images/caixa-epica-abre.webp)}.bh-box-cs .bh-bx--lendaria .bh-box-cxa{background-image:url(/images/caixa-lendaria-abre.webp)}
-.bh-box-cs .bh-bx--singularidade .bh-box-cxa{background-image:url(/images/caixa-singularidade-abre.webp)}
+.bh-box-cx{position:relative;width:min(44rem,96vw,70vh);aspect-ratio:1;margin-block:-13vh -5vh;animation:bh-cx-chega .55s cubic-bezier(.2,.9,.3,1.1) both}
+.bh-box-cxa,.bh-box-cxb,.bh-box-fresta{position:absolute;inset:0;background:50% 100%/100% auto no-repeat}
+.bh-box-cxa,.bh-box-cxb{filter:drop-shadow(0 26px 30px rgba(0,0,0,.65)) drop-shadow(0 0 30px color-mix(in srgb,var(--c) 60%,transparent))}
+.bh-box-cxb{opacity:0;transform-origin:50% 90%}
+/* a luz escapando pelas frestas enquanto ela treme */
+.bh-box-fresta{opacity:0;mix-blend-mode:screen;transition:opacity .55s ease-in;filter:brightness(1.5) saturate(1.2)}.bh-box-cs .is-treme .bh-box-fresta{opacity:1}
+.bh-box-clarao{position:absolute;left:-10%;right:-10%;top:10%;bottom:-20%;background:radial-gradient(42% 36% at 50% 58%,#fff 18%,color-mix(in srgb,var(--hi) 80%,transparent) 42%,transparent 72%);opacity:0;pointer-events:none}
+.bh-box-cs .is-aberta .bh-box-cxa,.bh-box-cs .is-aberta .bh-box-fresta{opacity:0;transition:none}
+.bh-box-cs .is-aberta .bh-box-cxb{opacity:1;animation:bh-cx-abre .7s cubic-bezier(.2,1.5,.4,1)}.bh-box-cs .is-aberta .bh-box-clarao{animation:bh-cx-clarao .75s ease-out}
+@keyframes bh-cx-abre{from{transform:scale(1.06,.72)}}
+@keyframes bh-cx-clarao{0%{opacity:1;transform:scale(.7)}25%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(1.5)}}
+.bh-box-filme{position:absolute;left:50%;top:46%;width:132%;height:auto;transform:translate(-50%,-50%);opacity:0;-webkit-mask:radial-gradient(closest-side,#000 58%,transparent);mask:radial-gradient(closest-side,#000 58%,transparent)}
+.bh-box-cs .tem-filme .bh-box-filme{opacity:1;transition:opacity .3s}.bh-box-cs .tem-filme :is(.bh-box-cxa,.bh-box-cxb,.bh-box-fresta,.bh-box-feixe,.bh-box-clarao){visibility:hidden}
+.bh-box-jorro{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.bh-box-cs .bh-bx--comum .bh-box-cxa{background-image:url(/images/caixa-comum.webp)}.bh-box-cs .bh-bx--comum .bh-box-cxb{background-image:url(/images/caixa-comum-abre.webp)}.bh-box-cs .bh-bx--comum .bh-box-fresta{background-image:url(/images/caixa-comum-luz.webp)}
+.bh-box-cs .bh-bx--rara .bh-box-cxa{background-image:url(/images/caixa-rara.webp)}.bh-box-cs .bh-bx--rara .bh-box-cxb{background-image:url(/images/caixa-rara-abre.webp)}.bh-box-cs .bh-bx--rara .bh-box-fresta{background-image:url(/images/caixa-rara-luz.webp)}
+.bh-box-cs .bh-bx--epica .bh-box-cxa{background-image:url(/images/caixa-epica.webp)}.bh-box-cs .bh-bx--epica .bh-box-cxb{background-image:url(/images/caixa-epica-abre.webp)}.bh-box-cs .bh-bx--epica .bh-box-fresta{background-image:url(/images/caixa-epica-luz.webp)}
+.bh-box-cs .bh-bx--lendaria .bh-box-cxa{background-image:url(/images/caixa-lendaria.webp)}.bh-box-cs .bh-bx--lendaria .bh-box-cxb{background-image:url(/images/caixa-lendaria-abre.webp)}.bh-box-cs .bh-bx--lendaria .bh-box-fresta{background-image:url(/images/caixa-lendaria-luz.webp)}
+.bh-box-cs .bh-bx--singularidade .bh-box-cxa{background-image:url(/images/caixa-singularidade.webp)}.bh-box-cs .bh-bx--singularidade .bh-box-cxb{background-image:url(/images/caixa-singularidade-abre.webp)}.bh-box-cs .bh-bx--singularidade .bh-box-fresta{background-image:url(/images/caixa-singularidade-luz.webp)}
 /* luz que sai da caixa aberta */
 .bh-box-feixe{position:absolute;left:50%;bottom:44%;width:120%;height:95%;transform:translateX(-50%) scaleY(.2);transform-origin:50% 100%;opacity:0;pointer-events:none;
   background:conic-gradient(from -42deg at 50% 100%,transparent,color-mix(in srgb,var(--hi) 42%,transparent) 20deg,transparent 30deg,color-mix(in srgb,var(--hi) 60%,transparent) 44deg,transparent 56deg,color-mix(in srgb,var(--hi) 38%,transparent) 68deg,transparent 84deg,transparent);
   -webkit-mask:linear-gradient(0deg,#000,transparent 92%);mask:linear-gradient(0deg,#000,transparent 92%);filter:blur(5px);transition:opacity .7s .2s,transform .9s .2s cubic-bezier(.2,.8,.2,1)}
 .bh-box-cs .is-aberta .bh-box-feixe{opacity:.85;transform:translateX(-50%)}
-.bh-box-cs .is-treme .bh-box-cxa{animation:bh-cx-treme .11s linear infinite}
+.bh-box-cs .is-treme .bh-box-cxa,.bh-box-cs .is-treme .bh-box-fresta{animation:bh-cx-treme .11s linear infinite}
 .bh-box-cs .is-open .bh-box-cx{animation:bh-cx-estoura .7s cubic-bezier(.5,0,.8,.5) forwards}
 .bh-box-cs [data-state="won"] .bh-box-cx,.bh-box-cs [data-state="won"].bh-cs-scene .bh-box-cx{display:none}
 .bh-box-cs .bh-cs-scene[data-state="caixa"] .bh-cs-body,.bh-box-cs .bh-cs-scene[data-state="spin"] .bh-cs-body{min-height:12.5rem;z-index:2}
@@ -96,3 +164,18 @@
 @keyframes bh-cx-treme{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-4px,1px) rotate(-.5deg)}75%{transform:translate(4px,-1px) rotate(.5deg)}}
 @keyframes bh-cx-estoura{60%{transform:scale(1.25);filter:brightness(1.7)}to{transform:scale(1.9);filter:brightness(6) blur(6px);opacity:0}}
 @keyframes bh-cx-fita{from{opacity:0;transform:translateY(24px)}}
+/* conjunto que saiu: a peça grande e o que veio junto */
+.bh-box-junto{display:grid;grid-template-columns:repeat(3,8.4rem);justify-content:center;gap:.7rem;margin-top:.9rem}.bh-box-junto[hidden]{display:none}
+.bh-box-cs .is-kit .bh-cs-win-tile{width:13rem}.bh-box-junto .bh-it{text-align:center}
+.bh-box-cs .bh-cs-win-tile .bh-look-titulo{font-size:2rem}.bh-box-cs .bh-cs-win-tile .bh-it-art{overflow:visible;background-color:#0c0718}
+@media (max-width:560px){.bh-box-junto{grid-template-columns:repeat(2,7.4rem)}}
+/* confirmar o pagamento */
+.bh-box-erro button{min-height:3rem;padding:0 1.6rem;border:0;border-radius:.7rem;background:#7c3aed;color:#fff;font:700 1rem/1 "BH Sora",sans-serif;cursor:pointer}.bh-box-erro button:hover{background:#8b5cf6}.bh-box-conf-b button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bh-box-conf [data-bx-conftile]{width:11rem;margin:1.1rem auto 0}.bh-box-conf .bh-it{text-align:center}.bh-box-conf .bh-it b{font-size:.95rem}.bh-box-conf .bh-it small{font-size:.85rem}
+.bh .bh-box-conf p{text-align:center}.bh-box-conf p b{color:#fff}.bh-box-conf-b{display:grid;grid-template-columns:1.4fr 1fr;gap:.7rem}
+.bh-box-conf-b .is-nao{background:rgba(255,255,255,.1)}.bh-box-conf-b .is-nao:hover{background:rgba(255,255,255,.18)}
+/* Windows com os efeitos desligados (comum em PC de jogo): fica a luz, a poeira e a flutuação devagar; sai o que treme, pisca ou acompanha o mouse */
+@media (prefers-reduced-motion:reduce){.bh-box-pe,.bh-box-cs .is-aberta .bh-box-cxb,.bh-box-cs .is-treme :is(.bh-box-cxa,.bh-box-fresta){animation:none!important}.bh-box-cs .is-aberta .bh-box-clarao{animation:bh-cx-clarao-leve .9s ease-out}}
+@keyframes bh-cx-clarao-leve{0%{opacity:.55}100%{opacity:0}}
+/* Tela baixa (launcher pequeno, notebook): a caixa desce e encolhe para não encostar no título */
+@media (max-height:700px) and (min-width:700px){.bh-box-cs .bh-cs-head p{display:none}.bh-box-filme{top:56%;width:108%}.bh-box-cs .bh-cs-win-tile{width:14rem}.bh-box-cs .is-kit .bh-cs-win-tile{width:11rem}}

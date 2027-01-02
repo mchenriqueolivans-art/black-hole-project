@@ -224,15 +224,14 @@ function shareModal(account){
  * guild: {id,name,tag} ou null. Os parâmetros stats e mainProfile são aceitos e
  * ignorados (compatibilidade com quem ainda os passa; nível e jogo saíram do cartão).
  */
-// Selo de verificado: roseta com um "certo". Concedido só pelo ADM (profile.verified).
+// Selo de verificado: roseta com um "certo". Quem tem: src/selo.js (organização, Passe Elite, líder de guilda Pro, Box).
 const SEAL=(()=>{const p=[];for(let i=0;i<24;i++){const r=i%2?9.1:11,a=Math.PI*i/12-Math.PI/2;p.push((12+r*Math.cos(a)).toFixed(2)+","+(12+r*Math.sin(a)).toFixed(2));}return p.join(" ");})();
+const sealSvg=(t=24)=>`<svg viewBox="0 0 24 24" width="${t}" height="${t}" aria-hidden="true" focusable="false"><polygon class="bh-id-verified-seal" points="${SEAL}"/><path class="bh-id-verified-check" d="M7.6 12.3l3 3 5.8-6.2"/></svg>`;
 function verifiedBadge(account){
-  const p=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
-  // Líder de guilda com o Pro pago em dia também tem o selo (dono, 15 Dez 2026).
-  const pro=p.verified!==true&&Boolean(account&&account.discord_id)&&require("../../src/guild-teams").proLeader(account.discord_id);
-  if(p.verified!==true&&!pro)return "";
-  const tip=pro?"Verificado · líder de guilda Pro":"Perfil verificado";
-  return `<span class="bh-id-verified" role="img" aria-label="${tip}" title="${tip}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><polygon class="bh-id-verified-seal" points="${SEAL}"/><path class="bh-id-verified-check" d="M7.6 12.3l3 3 5.8-6.2"/></svg></span>`;
+  const selo=require("../../src/selo"),motivo=selo.verificado(account);
+  if(!motivo)return "";
+  const tip=selo.DICA[motivo];
+  return `<span class="bh-id-verified" role="img" aria-label="${tip}" title="${tip}">${sealSvg()}</span>`;
 }
 // Setup do jogador: tipos de equipamento, na ordem em que aparecem, com ícone de traço.
 const SETUP_ITEMS=[
@@ -295,4 +294,4 @@ function identityCard({account,avatar="",guild=null,showSocial=true,showCareer=f
   </div>`;
 }
 
-module.exports={pickMainProfile,mainProfileView,singularityEmblem,extrasOf,memberSince,socialsModal,identityCard,verifiedBadge,shareModal,setupOf,setupBlock,highlightView,highlightsGrid};
+module.exports={pickMainProfile,mainProfileView,singularityEmblem,extrasOf,memberSince,socialsModal,identityCard,verifiedBadge,sealSvg,shareModal,setupOf,setupBlock,highlightView,highlightsGrid};

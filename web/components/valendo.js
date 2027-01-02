@@ -217,8 +217,8 @@ function combinarDialog(session,gameId,{n,v,sq}){
   return combinarJanela(cab,session,{membros:sq.membros,igual:sq.recebeIgual,combinado:sq.combinado,total,premio,v,action:"/valendo/combinar",campos:`<input type="hidden" name="jogo" value="${h(gameId)}">`,nota:"Cada jogador vê a parte dele no cartão e confirma no Pronto."});
 }
 /** + ao lado do valor (dono, 2 Jan 2027): a pessoa põe um item nesta partida. vale = o que cobre a parte; maior = o maior que ela tem. */
-function itensDialog(session,gameId,{N,v,sq,vale,maior}){
-  const on=Boolean(vale&&vale.usando),url=x=>`/jogo/${h(gameId)}/valendo?modo=1&amp;valor=${v/100}${x?"&amp;vale=1":""}`;
+function itensDialog(session,gameId,{N,v,sq,vale,maior,taxa}){
+  const on=Boolean(vale&&vale.usando),onT=Boolean(taxa&&taxa.usando),url=(x,y=onT)=>`/jogo/${h(gameId)}/valendo?modo=1&amp;valor=${v/100}${x?"&amp;vale=1":""}${y?"&amp;semtaxa=1":""}`;
   let txt,acao="";
   if(sq&&sq.combinado)txt="Não entra com valor combinado. Volte para cada um pagar a sua parte.";
   else if(vale){
@@ -228,16 +228,35 @@ function itensDialog(session,gameId,{N,v,sq,vale,maior}){
     else txt="Monte o squad primeiro. Depois adicione o vale aqui.";
   }else if(maior){txt=`O seu maior vale é de ${h(reais(maior))} e não cobre ${h(reais(v))}.`;}
   else{txt="Você ainda não tem. Ele sai das Boxes, que você ganha jogando.";acao=`<a href="/minha-conta/boxes">Ver Boxes</a>`;}
+  // Sem Taxa (src/sem-taxa.js): vem com o Passe Elite e só é gasto se a pessoa ganhar.
+  const ST=require("../../src/sem-taxa"),teto=h(reais(ST.TETO_PARTE));
+  let txtT,acaoT="";
+  if(!taxa||!taxa.livres){txtT=`Ganhou, leva o prêmio sem a taxa do site. O Passe Elite dá ${ST.POR_MES} por mês.`;acaoT='<a href="/minha-conta/missoes">Ver o passe</a>';}
+  else if(sq&&sq.combinado)txtT="Não entra com valor combinado. Volte para cada um pagar a sua parte.";
+  else if(!taxa.cobre)txtT=`Você tem ${taxa.livres}. Vale em partidas de até ${teto} por jogador.`;
+  else{
+    txtT=onT?"Adicionado. Só é gasto se você ganhar.":`Você tem ${taxa.livres}. Ganhou, leva o prêmio sem a taxa. Perdeu, continua com ele.`;
+    if(sq)acaoT=`<form method="post" action="/valendo/sem-taxa">${csrf(session)}<input type="hidden" name="jogo" value="${h(gameId)}"><input type="hidden" name="sim" value="${onT?0:1}"><button type="submit"${onT?' class="is-tira"':""}>${onT?"Tirar":"Adicionar"}</button></form>`;
+    else if(N===1)acaoT=`<a${onT?' class="is-tira"':""} href="${url(on,!onT)}">${onT?"Tirar":"Adicionar"}</a>`;
+    else txtT="Monte o squad primeiro. Depois adicione o Sem Taxa aqui.";
+  }
   const item=(ico,nome,t,a,cls="")=>`<li class="bh-lob-it${cls}"><span class="bh-lob-it-ico" aria-hidden="true">${ico}</span><div><b>${nome}</b><p>${t}</p></div>${a}</li>`;
   return `<dialog class="bh-lob-dlg" id="pv-itens" aria-labelledby="pv-itens-t">
     <form method="dialog" class="bh-lob-dlg-x"><button aria-label="Fechar">×</button></form>
     <h2 id="pv-itens-t">Adicionar item</h2>
     <p class="bh-lob-dlg-sub">Vale só para você, nesta partida.</p>
     <ul class="bh-lob-its">${item('<svg viewBox="0 0 24 24"><path d="M3 7h18v3.2a1.8 1.8 0 0 0 0 3.6V17H3v-3.2a1.8 1.8 0 0 0 0-3.6Z"/><path d="M14.5 7.5v9" stroke-dasharray="2 2"/></svg>',vale?`Vale-inscrição de ${h(reais(vale.valor))}`:"Vale-inscrição",txt,acao,on?" is-on":"")}
-      ${item('<svg viewBox="0 0 24 24"><path d="M18.5 5.5l-13 13"/><circle cx="7.5" cy="7.5" r="2.6"/><circle cx="16.5" cy="16.5" r="2.6"/></svg>',"Sem Taxa","Vem com a mensalidade Ultra, que ainda não abriu.",'<em>Em breve</em>'," is-off")}</ul></dialog>`;
+      ${item('<svg viewBox="0 0 24 24"><path d="M18.5 5.5l-13 13"/><circle cx="7.5" cy="7.5" r="2.6"/><circle cx="16.5" cy="16.5" r="2.6"/></svg>',"Sem Taxa",txtT,acaoT,onT?" is-on":"")}</ul></dialog>`;
 }
 
-function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="",abrir="",comVale=false}={}){
+/** Box que a pessoa ganhou nesta partida (Passe Elite); sem passe, nada aparece. */
+function boxDaPartida(me,v){
+  let b=null;try{b=require("../../src/boxes").daPartidaDe(me,v.id);}catch{}
+  if(!b)return "";
+  return `<a class="bh-pe-box" href="/minha-conta/boxes" data-r="${h(b.raridade)}"><img src="${assetUrl(`images/caixa-${b.raridade}-p.webp`)}" alt="" width="112" height="80"><span><b>Box ${h(b.nome)}</b><small>${b.abertaEm?"Você já abriu":"Você ganhou nesta partida"}</small></span><em>${b.abertaEm?"Ver":"Abrir"}</em></a>`;
+}
+
+function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="",abrir="",comVale=false,semTaxa=false}={}){
   JOGO=String(gameId||"el-rush");
   const game=findGame(gameId);
   const me=session.userId;
@@ -313,8 +332,11 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
     // Vale-inscrição: no squad, a escolha fica guardada; sozinho, vai junto com o Jogar (?vale=1).
     const meuVale=sq?sq.vale:(x=>x?{valor:Number(x.valor_cents),usando:comVale&&N===1}:null)(pv.valePara(me,v)),noVale=Boolean(meuVale&&meuVale.usando);comItem=noVale;
     const maior=Math.max(0,...require("../../src/vales").livres(me).map(x=>Number(x.valor_cents)));
-    dialogs+=itensDialog(session,gameId,{N,v,sq,vale:meuVale,maior});
-    const valBox=`<div class="bh-lob-val">${caixa({label:trato?"Valor combinado":"Valor",value:reais(v),itens:vItens,cls:" is-right",tut:"valor"})}<button type="button" class="bh-lob-mais${noVale?" is-on":""}" data-pv-open="pv-itens" aria-haspopup="dialog" aria-label="${noVale?"Vale adicionado. Ver itens":"Adicionar item"}" title="${noVale?"Vale adicionado":"Adicionar item"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${noVale?"M5.5 12.5l4.2 4.2 8.8-9.2":"M12 5v14M5 12h14"}"/></svg></button></div>`;
+    const ST=require("../../src/sem-taxa"),livresT=sq?0:ST.livres(me);
+    const minhaTaxa=sq?sq.semTaxa:{livres:livresT,cobre:ST.cobre(v),usando:semTaxa&&N===1&&livresT>0&&ST.cobre(v)},noTaxa=Boolean(minhaTaxa&&minhaTaxa.usando);
+    const itens=[noVale?"Vale":"",noTaxa?"Sem Taxa":""].filter(Boolean).join(" e ");
+    dialogs+=itensDialog(session,gameId,{N,v,sq,vale:meuVale,maior,taxa:minhaTaxa});
+    const valBox=`<div class="bh-lob-val">${caixa({label:trato?"Valor combinado":"Valor",value:reais(v),itens:vItens,cls:" is-right",tut:"valor"})}<button type="button" class="bh-lob-mais${itens?" is-on":""}" data-pv-open="pv-itens" aria-haspopup="dialog" aria-label="${itens?`${itens} na partida. Ver itens`:"Adicionar item"}" title="${itens?`${itens} na partida`:"Adicionar item"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${itens?"M5.5 12.5l4.2 4.2 8.8-9.2":"M12 5v14M5 12h14"}"/></svg></button></div>`;
     // JOGAR (modelo 2) / procurando (modelo 7)
     const faltam=sq?sq.faltam:N-1;
     let play;
@@ -341,7 +363,7 @@ function hubPage(session,gameId,{saldo=0,ok="",erro="",modo="",valor="",filtro="
       play=sq.capitao?`<form method="post" action="/valendo/procurar">${csrf(session)}${hid()}<input type="hidden" name="id" value="${sq.id}"><button class="bh-lob-play" type="submit"><span>Jogar</span><small>${trato?pagoEu?`Você paga ${h(reais(pagoEu))}`:"Você não paga nada":noVale?"O seu vale paga a sua parte":`${h(reais(v))} por jogador`} · procurar partida</small></button></form>`
         :`<div class="bh-lob-play is-wait"><span>Jogar</span><small>Esperando o capitão apertar</small></div>`;
     }else{
-      play=`<form method="post" action="/valendo/squad">${csrf(session)}${hid()}<input type="hidden" name="por_time" value="1"><input type="hidden" name="valor" value="${v/100}">${noVale?'<input type="hidden" name="vale" value="1">':""}<button class="bh-lob-play" type="submit"><span>Jogar</span><small>${noVale?"O seu vale paga":h(reais(v))} · procurar partida</small></button></form>`;
+      play=`<form method="post" action="/valendo/squad">${csrf(session)}${hid()}<input type="hidden" name="por_time" value="1"><input type="hidden" name="valor" value="${v/100}">${noVale?'<input type="hidden" name="vale" value="1">':""}${noTaxa?'<input type="hidden" name="sem_taxa" value="1">':""}<button class="bh-lob-play" type="submit"><span>Jogar</span><small>${noVale?"O seu vale paga":h(reais(v))} · procurar partida</small></button></form>`;
     }
     bar=sqBox+play+valBox;
   }
@@ -619,7 +641,7 @@ function partidaPage(session,v,{saldo=0,ok="",erro="",abrir=""}={}){
     }else if(fim){
       const W=v.lados[v.vencedor-1]||{jogadores:[]},ganhei=W.lado===eu.lado,nomeW=v.porTime>1?nomeTime(W.lado):(W.jogadores[0]||{}).name||"Vencedor";
       voto=`<section class="bh-pe-voto is-fim" data-pv-k="voto"><div class="bh-pe-fim${ganhei?" is-ganhei":""}"><small>${ganhei?"Você venceu!":"Fim de partida"}</small><b>${h(ganhei&&v.porTime===1?"Vitória":nomeW+" venceu")}</b>
-        <span>${h(reais(v.porTime>1?(W.jogadores.find(j=>j.id===me)||{recebe:v.pote}).recebe:v.pote))}${v.porTime>1?(ganhei?" para você":" para o time todo"):""}, já na carteira</span></div>${painel}</section>`;
+        <span>${h(reais(v.porTime>1?(W.jogadores.find(j=>j.id===me)||{recebe:v.pote}).recebe:v.pote))}${v.porTime>1?(ganhei?" para você":" para o time todo"):""}, já na carteira</span></div>${boxDaPartida(me,v)}${painel}</section>`;
     }else voto=`<section class="bh-pe-voto is-fim" data-pv-k="voto">${acao}${painel}</section>`;
     const body=`<section class="bh-sala bh-pe" data-pv-estado="${h(v.status)}:${v.id}"${v.revancheDe?` data-pv-revanche="${v.revancheDe}"`:""}${auto?" data-pv-auto":""}>
       <header class="bh-sala-top"><small>Partida encontrada</small><h1>${h(v.nome)}</h1><span class="bh-sala-mode">${h(v.modoNome)}</span><span class="bh-sala-st is-cod" title="Código da partida">${h(v.codigo)}</span>${sonsBtns()}${xis}</header>

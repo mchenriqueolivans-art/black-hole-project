@@ -2057,6 +2057,94 @@ const MIGRATIONS=Object.freeze([
       CREATE TRIGGER squad_payments_vale_fim BEFORE UPDATE OF status ON squad_payments
         WHEN OLD.vale_id IS NOT NULL AND OLD.status='refunded' AND NEW.status<>'refunded'
         BEGIN SELECT RAISE(ABORT,'pagamento com vale ja devolvido'); END;`)
+  },
+  {
+    version:90,
+    name:"passe_mensal_e_box_da_carteira",
+    // Passe Elite por 30 dias, com 10 Sem Taxa; Box aberta com o saldo e o caixa separado delas (dono, 2 Jan 2027).
+    // 100% do que se paga em Box sai do lucro: fica em box_compras e a organização registra as entregas em box_entregas.
+    up:db=>db.exec(`ALTER TABLE passe_elite ADD COLUMN inicio_em INTEGER;
+      ALTER TABLE passe_elite ADD COLUMN fim_em INTEGER;
+      UPDATE passe_elite SET inicio_em=CAST(strftime('%s',created_at) AS INTEGER)*1000,fim_em=CAST(strftime('%s',created_at) AS INTEGER)*1000+30*86400000;
+      DROP INDEX passe_elite_unico;
+      CREATE UNIQUE INDEX passe_elite_periodo ON passe_elite(discord_id,inicio_em) WHERE reverted_at IS NULL;
+      CREATE INDEX passe_elite_ativo ON passe_elite(discord_id,fim_em);
+
+      -- Visual ganho no passe: fica com a pessoa mesmo sem renovar. campo '_' é a marca de conta já conferida.
+      CREATE TABLE passe_itens (
+        discord_id TEXT NOT NULL,
+        campo TEXT NOT NULL,
+        item TEXT NOT NULL,
+        criado_em INTEGER NOT NULL,
+        PRIMARY KEY(discord_id,campo,item)
+      );
+
+      -- Sem Taxa: um por linha, gasto só quando a pessoa ganha a partida.
+      CREATE TABLE sem_taxa (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        passe_id INTEGER NOT NULL REFERENCES passe_elite(id),
+        n INTEGER NOT NULL CHECK(n BETWEEN 1 AND 50),
+        expira_em INTEGER NOT NULL,
+        usado_ref INTEGER UNIQUE,
+        usado_em INTEGER,
+        valor_cents INTEGER NOT NULL DEFAULT 0,
+        cancelado_em INTEGER,
+        UNIQUE(passe_id,n)
+      );
+      CREATE INDEX sem_taxa_conta ON sem_taxa(discord_id,usado_ref);
+      CREATE TRIGGER sem_taxa_uma_vez BEFORE UPDATE OF usado_ref,discord_id,valor_cents ON sem_taxa WHEN OLD.usado_ref IS NOT NULL
+        BEGIN SELECT RAISE(ABORT,'sem taxa ja usado'); END;
+      ALTER TABLE pv_fila_membros ADD COLUMN usar_sem_taxa INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE pv_jogadores ADD COLUMN sem_taxa INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE pv_partidas ADD COLUMN sem_taxa_cents INTEGER NOT NULL DEFAULT 0;
+
+      -- Box comprada com o saldo. A chave vem da tela: o mesmo clique repetido não compra duas vezes.
+      CREATE TABLE box_compras (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        raridade TEXT NOT NULL CHECK(raridade IN ('comum','rara','epica','lendaria')),
+        valor_cents INTEGER NOT NULL CHECK(valor_cents>0),
+        chave TEXT NOT NULL,
+        box_id INTEGER UNIQUE REFERENCES boxes(id),
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT,
+        UNIQUE(discord_id,chave)
+      );
+      CREATE INDEX box_compras_conta ON box_compras(discord_id,reverted_at);
+      CREATE TRIGGER box_compras_fixa BEFORE UPDATE OF discord_id,raridade,valor_cents,chave ON box_compras
+        BEGIN SELECT RAISE(ABORT,'compra de box nao muda'); END;
+      CREATE TABLE box_entregas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        valor_cents INTEGER NOT NULL CHECK(valor_cents>0),
+        para TEXT NOT NULL,
+        comprovante TEXT,
+        admin_id TEXT NOT NULL,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        desfeita_em TEXT
+      );
+
+      -- Lendária e Singularidade entregam um conjunto: a mesma Box pode dar mais de um item, cada item uma vez por conta.
+      CREATE TABLE itens_conta_90 (
+        discord_id TEXT NOT NULL,
+        campo TEXT NOT NULL,
+        item TEXT NOT NULL,
+        box_id INTEGER NOT NULL REFERENCES boxes(id),
+        criado_em INTEGER NOT NULL,
+        PRIMARY KEY(discord_id,campo,item)
+      );
+      INSERT INTO itens_conta_90 SELECT discord_id,campo,item,box_id,criado_em FROM itens_conta;
+      DROP TABLE itens_conta;
+      ALTER TABLE itens_conta_90 RENAME TO itens_conta;
+      CREATE INDEX itens_conta_box ON itens_conta(box_id);
+
+      -- Box aberta continua fechada a mudanças; só a marca de estorno da compra pode entrar depois.
+      ALTER TABLE boxes ADD COLUMN estornada_em INTEGER;
+      DROP TRIGGER boxes_abre_uma_vez;
+      CREATE TRIGGER boxes_abre_uma_vez BEFORE UPDATE OF discord_id,raridade,motivo,ganha_em,aberta_em,aberta_mes,premio_tipo,premio_valor,premio ON boxes
+        WHEN OLD.aberta_em IS NOT NULL BEGIN SELECT RAISE(ABORT,'box ja aberta'); END;
+      CREATE TRIGGER boxes_estorno_uma_vez BEFORE UPDATE OF estornada_em ON boxes WHEN OLD.estornada_em IS NOT NULL
+        BEGIN SELECT RAISE(ABORT,'box ja estornada'); END;`)
   }
 ]);
 

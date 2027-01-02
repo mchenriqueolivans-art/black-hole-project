@@ -19,7 +19,7 @@ const POOL=[
   {t:"Nome",n:"Arco-íris",r:"r",k:"ln",id:"arcoiris"},{t:"Moldura",n:"Anel orbital",r:"r",k:"lm",id:"anel"},{t:"Fundo",n:"Hiperespaço",r:"r",k:"lf",id:"hiperespaco"},{t:"Vale-inscrição",n:"R$ 5",r:"r",k:"vl",tag:"R$ 5"},{t:"HIDRA",n:"7 dias",r:"r",k:"hm",tag:"7 DIAS"},
   {t:"Nome",n:"Galáxia",r:"e",k:"ln",id:"galaxia"},{t:"Moldura",n:"Diamante",r:"e",k:"lm",id:"diamante"},{t:"Fundo",n:"Supernova",r:"e",k:"lf",id:"supernova"},{t:"Vale-inscrição",n:"R$ 10",r:"e",k:"vl",tag:"R$ 10"},{t:"HIDRA",n:"15 dias",r:"e",k:"hm",tag:"15 DIAS"},
   {t:"Moldura",n:"Supernova",r:"l",k:"lm",id:"supernova"},{t:"Fundo",n:"Singularidade",r:"l",k:"lf",id:"singularidade"},{t:"Nome",n:"Ouro",r:"l",k:"ln",id:"ouro"},{t:"HIDRA",n:"30 dias",r:"l",k:"hm",tag:"30 DIAS"},{t:"HIDRA",n:"3 meses",r:"l",k:"hm",tag:"3 MESES"},
-  {t:"Moldura",n:"Coroa lendária",r:"x",k:"lm",id:"coroa"},{t:"Fundo",n:"Chuva de ouro",r:"x",k:"lf",id:"ouro"},{t:"HIDRA",n:"MAX",r:"x",k:"hm",tag:"MAX"}
+  {t:"Moldura",n:"Coroa lendária",r:"x",k:"lm",id:"coroa"},{t:"Fundo",n:"Chuva de prata",r:"x",k:"lf",id:"ouro"},{t:"HIDRA",n:"MAX",r:"x",k:"hm",tag:"MAX"}
 ];
 /** Chance de cada raridade por caixa (%). Dentro da raridade, os itens dividem igual. */
 const BOXES=[

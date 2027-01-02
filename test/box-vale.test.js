@@ -162,7 +162,7 @@ test("HIDRA nas Box baixas: no máximo 7 dias por conta no mês; sem venda, não
   const a=user();let dias=0,val0=0;
   for(let i=0;i<30;i++)for(const r of ["comum","rara"]){const p=boxes.abrir(a,caixa(a,r)).premio;if(p.tipo==="hidra"){dias+=p.valor;assert.ok(p.valor<=7);}if(p.tipo==="vale")val0++;}
   assert.ok(dias>0&&dias<=7,"deu "+dias);assert.equal(val0,0,"fundo vazio");
-  let grandes=0;for(let k=0;k<12;k++){const u=user();for(let i=0;i<9;i++){const p=boxes.abrir(u,caixa(u,"epica")).premio;if(p.tipo==="hidra")grandes++;}}
+  let grandes=0;for(let k=0;k<12;k++){const u=user();for(let i=0;i<9;i++){const p=boxes.abrir(u,caixa(u,"epica")).premio;if(p.tipo==="hidra"&&p.valor>boxes.TETO_HIDRA_CONTA)grandes++;}}
   assert.ok(grandes<=boxes.TETO_HIDRA_GRANDE,"15 e 30 dias no mês: "+grandes);
 });
 
@@ -214,14 +214,12 @@ test("fundo: 60% do Passe Elite banca os vales e nunca passa disso",()=>{
   assert.equal(soma,1000);assert.ok(vales.fundo().livre<200);
 });
 
-test("ganhar Box: 3 missões no dia, 7 dias seguidos, 20 no mês; conferir de novo não cria outra",()=>{
-  const a=user();store.run("UPDATE schema_migrations SET applied_at='2026-01-01 00:00:00' WHERE name='box_e_vale_inscricao'");
-  const dia=i=>new Date(Date.UTC(2026,2,1)+i*DIA).toISOString().slice(0,10);
-  const faz=(i,q)=>{for(let k=0;k<q;k++)store.run("INSERT INTO mission_claims(discord_id,mission_id,periodo,xp) VALUES(?,?,?,10)",a,"d"+k,dia(i));};
-  for(let i=0;i<20;i++)faz(i,3);faz(20,2);
-  boxes.conferir(a);assert.equal(boxes.conferir(a),0);
-  const q=r=>store.row("SELECT COUNT(*) n FROM boxes WHERE discord_id=? AND raridade=?",a,r).n;
-  assert.equal(q("comum"),20);assert.equal(q("rara"),2);assert.equal(q("epica"),1);assert.equal(q("lendaria"),0);
+test("Box dos níveis do passe: uma por nível, a trilha Elite só com o passe; conferir de novo não cria outra",()=>{
+  const a=user(5000),q=r=>store.row("SELECT COUNT(*) n FROM boxes WHERE discord_id=? AND raridade=?",a,r).n;
+  store.run("INSERT INTO mission_claims(discord_id,mission_id,periodo,xp) VALUES(?,'x','sempre',2800)",a);
+  assert.equal(boxes.conferir(a),8,"níveis 3, 5, 7, 10, 12, 15, 17 e 20");assert.equal(boxes.conferir(a),0);
+  assert.equal(q("comum"),8);assert.equal(q("rara"),0);
+  missions.comprarElite(a);assert.equal(boxes.conferir(a),7);assert.equal(q("epica"),1,"nível 20 do Elite");assert.equal(q("rara"),3);assert.equal(boxes.conferir(a),0);
 });
 
 test("Singularidade: uma por temporada, só pela organização, e dá o permanente",()=>{
@@ -231,6 +229,8 @@ test("Singularidade: uma por temporada, só pela organização, e dá o permanen
   assert.throws(()=>boxes.entregar("1",b,"singularidade"),/já foi entregue/);assert.throws(()=>boxes.entregar("1",a,"singularidade"));
   boxes.abrir(a,id);
   const H=require("../src/hermes-licenca");assert.ok(H.licenseOf(a).endsAt>=H.LIFETIME_END);
+  assert.equal(require("../src/selo").verificado({discord_id:a}),"box","selo para sempre");
+  assert.equal(missions.trava(a,"moldura","horizonte"),0);assert.equal(missions.trava(a,"titulo","antimateria"),0);assert.equal(missions.trava(b,"titulo","antimateria"),"caixa");
 });
 
 test("cupom da Box: só o dono usa, uma vez, e tela da Box carrega",()=>{
@@ -242,13 +242,17 @@ test("cupom da Box: só o dono usa, uma vez, e tela da Box carrega",()=>{
   const painel=boxes.painel(a);assert.equal(painel.cupons.length,1);assert.equal(painel.abertas.length,2);
 });
 
-test("o + ao lado do valor põe e tira o vale, e o Sem Taxa aparece travado até a mensalidade Ultra existir",()=>{
+test("o + ao lado do valor põe e tira o vale e o Sem Taxa",()=>{
   const {hubPage}=require("../web/components/valendo"),id=user(2000),s={userId:id,csrf:"x"};
   const abre=o=>hubPage(s,"el-rush",{modo:"1",valor:"5",saldo:2000,...o});
   let t=abre({});
-  assert.match(t,/class="bh-lob-mais" data-pv-open="pv-itens"/);assert.match(t,/Ver Boxes/);assert.match(t,/Sem Taxa[\s\S]*Em breve/);
+  assert.match(t,/class="bh-lob-mais" data-pv-open="pv-itens"/);assert.match(t,/Ver Boxes/);assert.match(t,/Sem Taxa[\s\S]*Ver o passe/);
   darVale(id,200);assert.match(abre({}),/não cobre/);assert.doesNotMatch(abre({comVale:true}),/name="vale" value="1"/,"vale menor nunca vai com o Jogar");
   darVale(id,500);t=abre({});assert.match(t,/vale=1">Adicionar/);assert.doesNotMatch(t,/name="vale" value="1"/);
   t=abre({comVale:true});assert.match(t,/bh-lob-mais is-on/);assert.match(t,/name="vale" value="1"/);assert.match(t,/>Tirar</);
   assert.match(abre({modo:"2",comVale:true}),/Monte o squad primeiro/);
+  const e=user(5000),se={userId:e,csrf:"x"},ve=o=>hubPage(se,"el-rush",{modo:"1",valor:"5",saldo:2000,...o});missions.comprarElite(e);
+  t=ve({});assert.match(t,/Você tem 10/);assert.match(t,/semtaxa=1">Adicionar/);assert.doesNotMatch(t,/name="sem_taxa" value="1"/);
+  t=ve({semTaxa:true});assert.match(t,/name="sem_taxa" value="1"/);assert.match(t,/bh-lob-mais is-on/);
+  assert.doesNotMatch(ve({semTaxa:true,valor:"20"}),/name="sem_taxa" value="1"/,"acima de R$ 10 não entra");
 });

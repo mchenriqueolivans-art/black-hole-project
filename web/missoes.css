@@ -22,7 +22,7 @@
 .bh-mv-todasbtn:focus-visible,.bh-mv-btn:focus-visible,.bh-mv-elite-buy>summary:focus-visible,.bh-mv-elite-ok:focus-visible{outline:none;background:#fff;color:#0c0818;box-shadow:inset 0 0 0 4px #8b5cf6}
 .bh-mv-elite-on{padding-right:10px;color:#facc15;font:italic 900 1.44rem/1 var(--bar);text-transform:uppercase}
 .bh-mv-elite-pop{position:absolute;right:0;top:calc(100% + 10px);z-index:20;width:21rem;display:grid;gap:.6rem;padding:1.1rem;border:2px solid #facc15;background:#0d0918;box-shadow:0 24px 60px rgba(0,0,0,.7);font-size:.95rem;color:#d6d0e8}
-.bh-mv-elite-pop b{color:#fff}.bh-mv-elite-pop p{margin:0;line-height:1.4}.bh .bh-mv-elite-ok{width:100%;padding-inline:12px;font-size:1.25rem;background:var(--o);color:#1c1002}.bh-mv-elite-pop small{color:#a99bcb}
+.bh-mv-elite-pop b{color:#fff}.bh-mv-elite-pop ul{display:grid;gap:.3rem;margin:0;padding:0 0 0 1.1rem}.bh-mv-elite-pop li::marker{color:#facc15}.bh-mv-elite-pop p{margin:0;line-height:1.4}.bh .bh-mv-elite-ok{width:100%;padding-inline:12px;font-size:1.25rem;background:var(--o);color:#1c1002}.bh-mv-elite-pop small{color:#a99bcb}
 /* barra do nível */
 .bh-mv-xpl{flex:1;min-width:0;display:flex;align-items:center;gap:12px}.bh-mv-xpl>b{color:#c4b5fd;font:italic 900 1.58rem/1 var(--bar);text-transform:uppercase;white-space:nowrap}.bh-mv-xpl>span:last-child{color:#a99bcb;font-size:1.06rem;white-space:nowrap}.bh-mv-xpl>span:last-child b{color:#facc15}
 .bh-mv-linha{flex:1;min-width:40px;height:10px;border-radius:5px;overflow:hidden;background:#1f1540}.bh-mv-linha i{display:block;width:0;height:100%;background:var(--v);transition:width .6s cubic-bezier(.2,.8,.2,1)}
@@ -41,7 +41,9 @@
 .bh-mv-p--elite .bh-mv-ic{--bo:#6b5213}.is-ganho .bh-mv-ic{--bo:#8b5cf6}.bh-mv-p--elite.is-ganho .bh-mv-ic{--bo:#facc15}.bh-mv-nvn.is-proximo+.bh-mv-p .bh-mv-ic,.bh-mv-p.is-proximo .bh-mv-ic{--bo:#fff}
 .bh-mv-p:hover .bh-mv-ic,.bh-mv-p.is-aberto .bh-mv-ic{filter:brightness(1.35)}.bh-mv-p:focus-visible .bh-mv-ic{--bo:#c4b5fd;filter:brightness(1.35)}
 .bh-mv-z{position:absolute;inset:2px;overflow:hidden;isolation:isolate;display:flex;align-items:center;justify-content:center;background:radial-gradient(90% 90% at 50% 0,#22144a,#0d0819 75%);clip-path:inherit}.is-bloq .bh-mv-z>*{filter:brightness(.62) saturate(.75)}
-.bh-mv-pv-ava{position:relative;display:grid;place-items:center;width:52px;height:52px;flex:none;zoom:var(--zm)}.bh-mv-pv-ava img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#0b0716;border:2px solid rgba(255,255,255,.2)}
+.bh-mv-pv-ava{--mi:-28.5%;position:relative;display:grid;place-items:center;width:52px;height:52px;flex:none;zoom:var(--zm)}.bh-mv-pv-ava img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#0b0716;border:2px solid rgba(255,255,255,.2)}
+/* Box: a caixa 3D de verdade, um pouco maior que o quadro */
+.bh-mv-pv-box{width:108%;max-width:none;height:auto;flex:none;transform:translateY(3%);filter:drop-shadow(0 6px 8px rgba(0,0,0,.6));transition:transform .25s}.bh-mv-p:hover .bh-mv-pv-box,.bh-mv-p.is-aberto .bh-mv-pv-box{transform:translateY(0) scale(1.1)}
 .bh-mv-z .bh-look-fundo{z-index:-1;zoom:var(--zf)}
 .bh-mv-pv-nome{--c:4;font-size:calc(var(--s)*1.14/var(--c));font-weight:900;font-stretch:115%;line-height:1.3}.bh-mv-pv-nome[data-c="5"]{--c:5}.bh-mv-pv-nome[data-c="6"]{--c:6}.bh-mv-pv-nome[data-c="7"]{--c:7}.bh-mv-pv-nome[data-c="8"]{--c:8}
 .bh-mv-tk{display:grid;justify-items:center;line-height:1}.bh-mv-tk b{font:italic 900 calc(var(--s)*.38)/1 var(--bar)}.bh-mv-tk small{margin-top:1px;font:800 calc(var(--s)*.135)/1 var(--bh-font);letter-spacing:.04em;text-transform:uppercase;opacity:.85}.bh-mv-tk.is-cupom{color:#fde047}.bh-mv-tk.is-vale{color:#67e8f9}.bh-mv-tk.is-hidra{color:#7dd3fc}

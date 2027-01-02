@@ -297,7 +297,7 @@ function perfil(discordId,{periodo="mes"}={},now=Date.now()){
     ultima,semAtividade:diasDesde(ultima,now),cpf:referrals.maskCpf(referrals.boundCpf(id)),senhaSaque:require("./senha-saque").estado(id),
     convidadoPor:pai?{id:String(pai.discord_id),name:pai.display_name||pai.username}:null,codigo:u.invite_code||"",
     saldo,depositos:dep,saques:saq,saqueAberto:saques.find(s=>s.status==="requested")||null,listaDepositos:depositos,listaSaques:saques,
-    receita,custo,contribuiu,custos,lucro,posicao,ganhou,perdeu,resultado:ganhou-perdeu,emJogo,
+    box:require("./boxes").gastoDe(id),receita,custo,contribuiu,custos,lucro,posicao,ganhou,perdeu,resultado:ganhou-perdeu,emJogo,
     winRate:{geral:taxa(vPv+tit,pvs.length+done.length),v:vPv+tit,n:pvs.length+done.length},valendo:{n:pvs.length,v:vPv,pct:taxa(vPv,pvs.length)},camp:{n:done.length,v:tit,pct:taxa(tit,done.length),podios:done.filter(c=>c.placement&&c.placement<=3).length},
     modos:[...modo.values()].sort((a,b)=>b.n-a.n),recentes,partidas:[...pvs,...camps].sort((a,b)=>String(b.em||"").localeCompare(String(a.em||""))).slice(0,60),adversarios:adv.slice(0,5),
     convites,ligadas:lig,

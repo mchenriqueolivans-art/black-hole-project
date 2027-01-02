@@ -76,6 +76,7 @@ function adminJogador(session,d,{tema="preto",ok="",err=""}={}){
   const kpis=`<div class="bh-fin-kpis bh-jg-kpis">
     ${kpi("Lucro do site com ele",sinal(d.lucro),d.lucro<0?"red":"luc",d.posicao?`${d.posicao}º que mais dá lucro`:"sem lucro ainda","O que ele deixou no site, menos os prêmios oficiais que levou, o bônus de elo e a taxa do Mercado Pago. Os convites ficam à parte.")}
     ${kpi("Já contribuiu",h(money(d.contribuiu)),"ink","loja, passe, copas e taxas","Tudo que ele pagou e ficou com o site. Da Partida Valendo entra só a taxa.")}
+    ${kpi("Gastou em Box",h(money(d.box.cents)),"dif",d.box.n?vezes(d.box.n,"Box comprada","Boxes compradas"):"nenhuma comprada","Box abertas com o saldo da carteira. Esse dinheiro não fica com o site e não entra no lucro.")}
     ${kpi("Depositou",h(money(dep.cents)),"dep",dep.count?`${vezes(dep.count,"vez","vezes")} · último ${dia(dep.ultimo)}`:"nunca","Depósitos confirmados na carteira.")}
     ${kpi("Sacou",h(money(saq.cents)),"saq",saq.count?`${vezes(saq.count,"vez","vezes")} · último ${dia(saq.ultimo)}`:"nunca","Saques pagos, valor pedido (com a taxa).")}
     ${kpi("Saldo agora",`<span${d.saldo.available<0?' class="is-neg"':""}>${h(money(d.saldo.available))}</span>`,"dif",d.saqueAberto?`saque de ${h(money(d.saqueAberto.cents))} esperando`:"nenhum saque aberto","O que está na carteira dele neste momento.")}

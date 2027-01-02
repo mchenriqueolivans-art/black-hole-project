@@ -55,10 +55,10 @@ module.exports=({SITE,TAXA,DIAS_PRESO,BANCO,TICKET})=>[
     `**Diárias:** entrar no site 20 XP · jogar 1 campeonato 80 · 10 abates 120 · ficar no top 3 150 · jogar com o HIDRA ligado 80\n**Semanais** (viram na segunda): jogar 5 campeonatos 300 · vencer 1 500 · 50 abates 350 · 3 pela guilda 300 · fazer diárias em 5 dias 400\n**Únicas:** escolher o @, entrar em guilda, completar perfil, setup, personalizar e primeiro campeonato\nTerminou? Clique em **Resgatar** em ${SITE}/minha-conta/missoes.`,
     `Diárias, semanais e únicas em ${SITE}/minha-conta/missoes. Não esquece de clicar em Resgatar.`,{link:SITE+"/minha-conta/missoes",oferta:"as missões que dão mais XP"}),
   t("missoes.elite","conta","Passe Elite","elite premium dourado","passe comprar quanto custa preco vale","quanto custa o passe elite|o que vem no passe elite|vale a pena o passe elite|como compro o passe elite|o passe é pago",
-    "O passe normal é **grátis**. O **Passe Elite** custa **R$ 24,90** por temporada, pago com o saldo da carteira, e abre a trilha dourada: cupons de até 30%, dias de HIDRA, vales de inscrição, itens de perfil e o cargo **Elite** no nível 40.",
-    "R$ 24,90 por temporada, com saldo da carteira.",{link:SITE+"/minha-conta/missoes",oferta:"o que vem no Passe Elite"}),
+    "O passe normal é **grátis**. O **Passe Elite** custa **R$ 29,90** por 30 dias, pago com o saldo da carteira, e não renova sozinho. Vem com **10 Sem Taxa** para a Partida Valendo, selo de **verificado**, 2 Box básicas por dia, 1 Box a cada partida na fila, poder abrir Box com o saldo e a trilha dourada, com o cargo **Elite** no nível 40.",
+    "R$ 29,90 por 30 dias, com saldo da carteira.",{link:SITE+"/minha-conta/missoes",oferta:"o que vem no Passe Elite"}),
   t("missoes.niveis","conta","Prêmios por nível do passe","niveis premios recompensa recompensas veterano mestre lenda","passe nivel cada quantos","quais os prêmios do passe|o que ganho em cada nível|quantos níveis tem o passe|como pego o cargo veterano|como viro lenda",
-    "A temporada tem 20 prêmios, do nível 1 ao **50** (13.000 XP no total): molduras, fundos, efeitos de nome, cupons de 5%, 15% e 20%, dias de HIDRA e vales de inscrição. Os cargos no Discord são **Veterano** (nível 15), **Mestre** (40) e **Lenda** (50).",
+    "A temporada tem 20 prêmios, do nível 1 ao **50** (13.000 XP no total): **Box** na maioria dos níveis, 2 molduras, 1 fundo e 2 efeitos de nome. Os cargos no Discord são **Veterano** (nível 15), **Mestre** (40) e **Lenda** (50).",
     "20 prêmios até o nível 50; cargos Veterano (15), Mestre (40) e Lenda (50).",{link:SITE+"/minha-conta/missoes",segue:["missoes.elite"]}),
 
   // ===== Partida valendo =====
@@ -226,6 +226,9 @@ module.exports=({SITE,TAXA,DIAS_PRESO,BANCO,TICKET})=>[
   t("loja.airdrops","loja","Airdrops (caixas)","airdrop airdrops caixa caixas skin lendario","loja abrir como funciona chance","o que são os airdrops|como abro caixa|como funciona a caixa da loja|quanto custa o airdrop",
     "Os **Airdrops** da loja ainda são uma **demonstração**: dá para ver as caixas e as chances de cada item, mas nada é cobrado nem entregue por enquanto. Quando valer de verdade, a gente avisa no Discord.",
     "Por enquanto é só demonstração, sem cobrança.",{link:SITE+"/loja"}),
+  t("box.oque","conta","Boxes","box boxes lendaria singularidade epica rara","abrir ganhar ganho gratis como minha","como ganho box|onde abro minha box|o que vem na box|como funciona a box|tem box gratis",
+    `Você abre em ${SITE}/minha-conta/boxes. Todo mundo tem **1 Box básica grátis por dia** e ganha mais subindo o passe. Com o **Passe Elite** são 2 por dia, 1 a cada partida na fila e dá para abrir com o saldo, vendo o prêmio antes de pagar. Saem molduras, fundos, efeitos de nome, cupons, vales de inscrição e dias de HIDRA.`,
+    "1 básica grátis por dia; mais no passe e no Passe Elite.",{link:SITE+"/minha-conta/boxes",segue:["missoes.elite"]}),
   t("loja.breve","loja","Roupas, skins e acessórios","roupa roupas camisa camiseta skins acessorios moedas","loja vende quando tem","vocês vendem camisa|tem skin pra comprar|quando chega roupa na loja|tem acessórios na loja",
     "Ainda não: roupas, acessórios, skins e moedas estão marcados como **Em breve** na loja. Hoje vendemos os planos do HIDRA.",
     "Em breve; hoje só os planos do HIDRA.",{link:SITE+"/loja"}),

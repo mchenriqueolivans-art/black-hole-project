@@ -532,17 +532,17 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path===MISSOES){
         const ok=Number(u.searchParams.get("xp")||0);
         const erros={feita:"Você já resgatou essa missão.",cedo:"Essa missão ainda não terminou.",
-          saldo:"Saldo insuficiente para o Passe Elite. Deposite pela carteira e tente de novo.",elite:"Você já tem o Passe Elite desta temporada."};
-        const flash=u.searchParams.get("elite")==="1"?"Passe Elite liberado! Os prêmios dourados já são seus conforme o nível.":ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"";
+          saldo:"Saldo insuficiente para o Passe Elite. Deposite pela carteira e tente de novo.",elite:"Você já tem o Passe Elite. Dá para renovar nos últimos 7 dias."};
+        const flash=u.searchParams.get("elite")==="1"?"Passe Elite ativo por 30 dias! Seus 10 Sem Taxa, o selo de verificado e as Box já estão liberados.":ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"";
         send(res,200,require("../web/components/missions-page").missionsPage(session,{flash,error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
       }
       if(path===BOXES){
         send(res,200,require("../web/components/boxes-page").boxesPage(session,{error:String(u.searchParams.get("erro")||"").slice(0,200),
-          aberta:Number(u.searchParams.get("aberta")||0),entregue:u.searchParams.get("entregue")==="1"}));return true;
+          aberta:Number(u.searchParams.get("aberta")||0)}));return true;
       }
       if(path===APARENCIA){
         const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões.",
-          elite:"Esse item é do Passe Elite da temporada: libere em Missões.",caixa:"Esse item só sai nos Airdrops da loja."};
+          elite:"Esse item é do Passe Elite: libere em Missões.",caixa:"Esse item só sai nas Box."};
         const erro=erros[String(u.searchParams.get("erro")||"")]||"";
         send(res,200,require("../web/components/appearance").appearancePage(session,{saved:u.searchParams.get("salvo")==="1",error:erro}));return true;
       }
@@ -714,11 +714,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const json=/application\/json/i.test(String(req.headers.accept||""));
         const caixas=require("./boxes");
         try{
-          if(form.get("acao")==="entregar"){
-            if(!session.isAdmin){errorPage(res,403,"Só a organização entrega essa Box.");return true;}
-            caixas.entregar(session.userId,form.get("para"),form.get("raridade"));redirect(res,BOXES+"?entregue=1");return true;
-          }
-          const aberta=caixas.abrir(session.userId,form.get("box"));
+          const acao=form.get("acao");
+          const aberta=acao==="gratis"?caixas.abrirGratis(session.userId)
+            :acao==="comprar"?caixas.comprar(session.userId,form.get("raridade"),{pedido:form.get("pedido"),visto:form.get("visto")})
+            :caixas.abrir(session.userId,form.get("box"));
           if(json)send(res,200,JSON.stringify(require("../web/components/boxes-page").resposta(aberta,session.userId)),"application/json; charset=utf-8");
           else redirect(res,BOXES+"?aberta="+aberta.id);
         }catch(error){
@@ -755,10 +754,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path===APARENCIA){
         try{
-          require("./player-hub").saveLook(session.userId,{fundo:form.get("fundo"),moldura:form.get("moldura"),efeito:form.get("efeito"),medalhas:form.getAll("medalha")});
+          require("./player-hub").saveLook(session.userId,{fundo:form.get("fundo"),moldura:form.get("moldura"),efeito:form.get("efeito"),titulo:form.get("titulo")||undefined,medalhas:form.getAll("medalha")});
           redirect(res,APARENCIA+"?salvo=1");
         }catch(error){
-          if(error&&error.expose){const m=String(error.message);redirect(res,APARENCIA+"?erro="+(/Elite/.test(m)?"elite":/Airdrop/.test(m)?"caixa":/nível/.test(m)?"nivel":"medalhas"));return true;}
+          if(error&&error.expose){const m=String(error.message);redirect(res,APARENCIA+"?erro="+(/Elite/.test(m)?"elite":/nas Box/.test(m)?"caixa":/nível/.test(m)?"nivel":"medalhas"));return true;}
           throw error;
         }
         return true;

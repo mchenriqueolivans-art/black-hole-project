@@ -40,20 +40,24 @@ const MAX_LINKS=6;
  */
 const LOOK=Object.freeze({
   fundo:Object.freeze([["padrao","Padrão"],["meteoros","Meteoros"],["cristais","Cristais"],["chuva","Chuva digital"],["orbita","Órbita"],["synthwave","Synthwave"],
-    ["aurora","Aurora cósmica"],["hiperespaco","Hiperespaço"],["supernova","Supernova"],["singularidade","Singularidade"],["ouro","Chuva de ouro"]]),
+    ["aurora","Aurora cósmica"],["hiperespaco","Hiperespaço"],["supernova","Supernova"],["singularidade","Singularidade"],["ouro","Chuva de prata"]]),
   moldura:Object.freeze([["nenhuma","Padrão"],["neon","Neon roxo"],["fogo","Fogo"],["gelo","Gelo"],["buraco","Buraco negro"],
-    ["glitch","Glitch"],["anel","Anel orbital"],["diamante","Diamante"],["supernova","Supernova"],["coroa","Coroa lendária"]]),
+    ["glitch","Glitch"],["anel","Anel orbital"],["diamante","Diamante"],["supernova","Supernova"],["coroa","Coroa lendária"],
+    ["dragao","Dragão do vazio"],["cristal","Cristal negro"],["estilhaco","Coroa quebrada"],["horizonte","Horizonte de eventos"]]),
   efeito:Object.freeze([["padrao","Padrão"],["roxo","Gradiente roxo"],["fogo","Gradiente fogo"],["gelo","Gradiente gelo"],["brilho","Brilho"],["animado","Animado"],
     ["neon","Neon pulsante"],["arcoiris","Arco-íris"],["galaxia","Galáxia"],["ouro","Ouro"]]),
+  // Título embaixo do nome (dono, 2 Jan 2027): só sai na Lendária e na Singularidade. Não é o elo do rank.
+  titulo:Object.freeze([["nenhum","Nenhum"],["vazio","Vazio"],["antimateria","Antimatéria"]]),
 });
 /*
- * Itens que SÓ saem nos Airdrops da loja (dono, 2026-12-08). Aparecem em Aparência com cadeado "Airdrop".
- * Desde 2 Jan 2027 saem também nas Box que a pessoa ganha jogando (src/boxes.js): temItemDeCaixa() olha itens_conta.
+ * Itens que SÓ saem nas Box (dono, 2 Jan 2027: o que sai na Box não sai no passe). Aparecem em Aparência com cadeado
+ * "Box"; temItemDeCaixa() olha itens_conta, onde src/boxes.js grava o que a conta ganhou.
  */
 const SO_CAIXA=Object.freeze({
-  fundo:Object.freeze(["aurora","hiperespaco","supernova","singularidade","ouro"]),
-  moldura:Object.freeze(["glitch","anel","diamante","supernova","coroa"]),
-  efeito:Object.freeze(["neon","arcoiris","galaxia","ouro"]),
+  fundo:Object.freeze(["cristais","meteoros","chuva","orbita","aurora","hiperespaco","ouro"]),
+  moldura:Object.freeze(["gelo","fogo","glitch","anel","coroa","dragao","cristal","estilhaco","horizonte"]),
+  efeito:Object.freeze(["roxo","gelo","fogo","neon","arcoiris"]),
+  titulo:Object.freeze(["vazio","antimateria"]),
 });
 const soCaixa=(campo,id)=>(SO_CAIXA[campo]||[]).includes(id);
 /** Item que a conta ganhou numa Box (src/boxes.js). */
@@ -61,7 +65,7 @@ const temItemDeCaixa=(discordId,campo,id)=>Boolean(store.row("SELECT 1 x FROM it
 const lookOf=v=>{
   const o=v&&typeof v==="object"?v:{};
   const pega=(k,def)=>LOOK[k].some(([id])=>id===o[k])?o[k]:def;
-  return {fundo:pega("fundo","padrao"),moldura:pega("moldura","nenhuma"),efeito:pega("efeito","padrao")};
+  return {fundo:pega("fundo","padrao"),moldura:pega("moldura","nenhuma"),efeito:pega("efeito","padrao"),titulo:pega("titulo","nenhum")};
 };
 
 /*
@@ -245,17 +249,17 @@ function saveHub(discordId,values={}){
 function saveLook(discordId,values={}){
   if(!community.account(discordId))throw fail("Conta não encontrada.");
   const next=plain(hub(discordId));
-  next.look=lookOf({fundo:values.fundo,moldura:values.moldura,efeito:values.efeito});
+  const antes=lookOf(hub(discordId).look);
+  next.look=lookOf({fundo:values.fundo,moldura:values.moldura,efeito:values.efeito,titulo:values.titulo===undefined?antes.titulo:values.titulo});
   // Itens do passe da temporada só depois do nível (src/missions.js). Carregado aqui para não dar ciclo.
   const missoes=require("./missions");
   const nivel=missoes.nivelAtual(discordId),temElite=missoes.elite(discordId);
-  const antes=lookOf(hub(discordId).look);
-  for(const campo of ["fundo","moldura","efeito"]){
+  for(const campo of ["fundo","moldura","efeito","titulo"]){
     // Quem já usava o item antes de ele virar prêmio do passe continua com ele (dono, 2026-12-11).
     if(next.look[campo]===antes[campo])continue;
     const pede=missoes.trava(discordId,campo,next.look[campo],{nivel,temElite});
     if(pede==="elite")throw fail("Esse item é do Passe Elite da temporada.");
-    if(pede==="caixa")throw fail("Esse item só sai nos Airdrops da loja.");
+    if(pede==="caixa")throw fail("Esse item só sai nas Box.");
     if(pede)throw fail(`Esse item libera no nível ${pede} do passe da temporada.`);
   }
   if(values.medalhas!==undefined){
@@ -266,6 +270,14 @@ function saveLook(discordId,values={}){
   }
   write(discordId,next,undefined);
   return hub(discordId);
+}
+
+/** Visuais que saíram da conta (Box estornada): quem estava usando volta para o padrão. */
+function tirarVisuais(discordId,itens){
+  if(!row(discordId))return;
+  const next=plain(hub(discordId)),look={...lookOf(next.look)};let mudou=false;
+  for(const i of itens)if(look[i.campo]===i.item){look[i.campo]=undefined;mudou=true;}
+  if(mudou){next.look=lookOf(look);write(discordId,next,undefined);}
 }
 
 function byHandle(raw){
@@ -385,5 +397,5 @@ function careerOf(discordId){
 }
 function _resetRarity(){rarityCache={at:0,pct:{},total:0};}
 
-module.exports={paginaPadrao,salvarJogoPadrao,FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,LOOK,SO_CAIXA,soCaixa,temItemDeCaixa,saveLook,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
+module.exports={paginaPadrao,salvarJogoPadrao,FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,LOOK,SO_CAIXA,soCaixa,temItemDeCaixa,tirarVisuais,saveLook,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
   achievementsFor,showcaseFor,careerOf,rarity,_resetRarity};

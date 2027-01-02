@@ -57,7 +57,7 @@ test("com sessão: só nome, foto e CSRF, no-store, sem consumir a dica de boas-
   assert.match(res.headers.get("content-type"),/application\/json/);
   assert.equal(res.headers.get("set-cookie"),null);
   const body=await res.json();
-  assert.deepEqual(Object.keys(body).sort(),["ativo","criou","csrf","sala","user"]);
+  assert.deepEqual(Object.keys(body).sort(),["ativo","boxes","criou","csrf","sala","user"]);
   assert.equal(body.sala,null); // sem campeonato ativo, o launcher não mostra o troféu da sala
   assert.equal(body.criou,false); // sem campeonato criado, o PAINEL HIDRA CONTROLE fica bloqueado no launcher
   assert.deepEqual(Object.keys(body.user).sort(),["avatar_url","display_name"]);

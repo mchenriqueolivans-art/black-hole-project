@@ -10,8 +10,42 @@
   root.addEventListener("click",function(e){
     var pk=e.target.closest("[data-ad-pick]");if(!pk)return;var id=pk.getAttribute("data-ad-pick");
     [].forEach.call(root.querySelectorAll("[data-ad-pick]"),function(x){x.setAttribute("aria-pressed",x===pk?"true":"false");});
-    [].forEach.call(root.querySelectorAll("[data-ad-hero]"),function(x){x.hidden=x.getAttribute("data-ad-hero")!==id;});
+    [].forEach.call(root.querySelectorAll("[data-ad-hero]"),function(x){x.hidden=x.getAttribute("data-ad-hero")!==id;});palco.setAttribute("data-luz",id);po.pinta();
   });
+  /* poeira de luz: pontinhos da cor da Box subindo. cor = de quem ler --hi; n = quantos; jorro = sai da boca da caixa e acaba */
+  var calmo=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function poeira(cv,cor,n,jorro){
+    var g=cv.getContext("2d"),ps=[],raf=0,ult=0,vivo=false,L=0,A=0,tinta="#fff";
+    function nova(p,ja){var z=Math.random();p.z=.35+z*.9;p.f=Math.random()*6.3;
+      if(jorro){var a=-Math.PI/2+(Math.random()-.5)*1.5,v=(.35+Math.random()*.9)*A*.9;p.x=L/2+(Math.random()-.5)*Math.min(L,A)*.3;p.y=A*.5;p.vx=Math.cos(a)*v;p.vy=Math.sin(a)*v;p.t=p.T=.9+Math.random()*1.5;}
+      else{p.x=Math.random()*L;p.y=ja?Math.random()*A:A+8;p.vx=(Math.random()-.5)*8;p.vy=-(5+z*16);p.t=p.T=1e9;}return p;}
+    function quadro(t){
+      raf=requestAnimationFrame(quadro);if(t-ult<30)return;var d=Math.min(.06,(t-ult)/1000);ult=t;g.clearRect(0,0,L,A);g.fillStyle=tinta;var resta=0;
+      for(var i=0;i<ps.length;i++){var p=ps[i];if(p.t<=0)continue;resta++;
+        if(jorro){p.t-=d;p.vy+=A*.55*d;p.vx*=.985;}else if(p.y<-8)nova(p);
+        p.f+=d*1.6;p.x+=(p.vx+Math.sin(p.f)*6)*d;p.y+=p.vy*d;
+        var b=jorro?Math.max(0,p.t/p.T):(.35+.65*Math.abs(Math.sin(p.f*.7)))*Math.min(1,p.y/(A*.3))*Math.min(1,(A-p.y)/(A*.15)+.1),r=p.z*(jorro?2.2:1.35);
+        g.globalAlpha=Math.max(0,b)*.16;g.beginPath();g.arc(p.x,p.y,r*3.6,0,6.3);g.fill();g.globalAlpha=Math.max(0,b)*.9;g.beginPath();g.arc(p.x,p.y,r,0,6.3);g.fill();}
+      if(!resta)para();
+    }
+    function mede(){var q=cv.getBoundingClientRect(),k=Math.min(1.5,window.devicePixelRatio||1);L=q.width;A=q.height;cv.width=L*k;cv.height=A*k;g.setTransform(k,0,0,k,0,0);}
+    function para(){cancelAnimationFrame(raf);vivo=false;g.clearRect(0,0,L,A);}
+    function vai(){para();mede();if(!L)return;pinta();ps=[];for(var i=0,q=calmo?n*.6:n;i<q;i++)ps.push(nova({},true));vivo=true;ult=performance.now();raf=requestAnimationFrame(quadro);}
+    function pinta(){var c=cor();if(c)tinta=getComputedStyle(c).getPropertyValue("--hi").trim()||"#fff";}
+    return {vai:vai,para:para,pinta:pinta,vivo:function(){return vivo;}};
+  }
+  /* o palco vive só quando aparece na tela e nenhuma Box está abrindo */
+  var palco=root.querySelector(".bh-box-palco"),po=poeira(root.querySelector("[data-bx-poeira]"),function(){return root.querySelector("[data-ad-hero]:not([hidden])");},46),naTela=false,abrindo=false;
+  function vida(){var v=naTela&&!abrindo&&!document.hidden;if(v&&!po.vivo())po.vai();else if(!v&&po.vivo())po.para();}
+  if("IntersectionObserver" in window)new IntersectionObserver(function(e){naTela=e[e.length-1].isIntersecting;vida();},{threshold:.05}).observe(palco);
+  document.addEventListener("visibilitychange",vida);
+  var esp=0;window.addEventListener("resize",function(){clearTimeout(esp);esp=setTimeout(function(){po.para();vida();},200);});
+  if(!calmo&&matchMedia("(hover:hover)").matches){
+    var ax=0,ay=0,mx=0,my=0,mr=0;
+    var segue=function(){ax+=(mx-ax)*.08;ay+=(my-ay)*.08;palco.style.setProperty("--mx",ax.toFixed(3));palco.style.setProperty("--my",ay.toFixed(3));mr=Math.abs(mx-ax)+Math.abs(my-ay)>.004?requestAnimationFrame(segue):0;};
+    palco.addEventListener("pointermove",function(e){var q=palco.getBoundingClientRect();mx=(e.clientX-q.left)/q.width*2-1;my=(e.clientY-q.top)/q.height*2-1;if(!mr)mr=requestAnimationFrame(segue);});
+    palco.addEventListener("pointerleave",function(){mx=my=0;if(!mr)mr=requestAnimationFrame(segue);});
+  }
   var erro=root.querySelector("[data-bx-erro]"),modal=root.querySelector("[data-bx-modal]");
   if(!modal||typeof modal.showModal!=="function")return;
   if(erro.hasAttribute("data-abrir")){erro.close();erro.showModal();history.replaceState(null,"",location.pathname);}
@@ -20,10 +54,10 @@
   var $=function(s){return modal.querySelector(s);};
   var scene=$("[data-bx-scene]"),title=$("[data-bx-title]"),sub=$("[data-bx-sub]"),reel=$("[data-bx-reel]"),track=$("[data-bx-track]"),
     win=$("[data-bx-win]"),winTile=$("[data-bx-wintile]"),onde=$("[data-bx-onde]"),mais=$("[data-bx-mais]"),link=$("[data-bx-link]"),
-    pular=$("[data-bx-pular]"),fechar=$("[data-bx-close]"),parts=$("[data-bx-parts]"),sndBtn=$("[data-bx-sound]"),fx=$("[data-bx-fx]"),tampa=$("[data-bx-tampa]"),tpl=$("[data-bx-tiles]").content;
-  var calmo=matchMedia("(prefers-reduced-motion:reduce)").matches;
-  var RANK={c:0,r:1,e:2,l:3,x:4},timers=[],raf=0,anim=null,tamp=null,vez=0,premio=null,csrf="",ocupado=false,mudou=false;
-  var fila={};[].forEach.call(root.querySelectorAll("[data-box-abrir]"),function(f){csrf=f.querySelector("[name=csrf]").value;});
+    junto=$("[data-bx-junto]"),conf=root.querySelector("[data-bx-conf]"),pular=$("[data-bx-pular]"),fechar=$("[data-bx-close]"),parts=$("[data-bx-parts]"),sndBtn=$("[data-bx-sound]"),fx=$("[data-bx-fx]"),tampa=$("[data-bx-tampa]"),aberta=$("[data-bx-aberta]"),filme=$("[data-bx-filme]"),jorro=poeira($("[data-bx-jorro]"),function(){return scene;},90,true),tpl=$("[data-bx-tiles]").content;
+  var RANK={c:0,r:1,e:2,l:3,x:4},timers=[],raf=0,anim=null,vez=0,premio=null,csrf="",ocupado=false,mudou=false,gratis=0,pagando=null;
+  var fila={};[].forEach.call(root.querySelectorAll("[data-box-gratis]"),function(f){gratis=Number(f.getAttribute("data-pode"))||0;});
+  [].forEach.call(root.querySelectorAll("form [name=csrf]"),function(i){csrf=i.value;});
 
   /* som feito na hora (Web Audio), o mesmo da loja */
   var on=true;try{on=localStorage.getItem("bh-caixa-som")!=="0";}catch(e){}
@@ -65,7 +99,7 @@
   somTexto();
   sndBtn.addEventListener("click",function(){on=!on;try{localStorage.setItem("bh-caixa-som",on?"1":"0");}catch(e){}somTexto();if(ac&&!on)ac.suspend();else audio();});
 
-  function limpa(){timers.forEach(clearTimeout);timers=[];cancelAnimationFrame(raf);if(anim){anim.cancel();anim=null;}if(tamp){tamp.cancel();tamp=null;}vez++;}
+  function limpa(){timers.forEach(clearTimeout);timers=[];cancelAnimationFrame(raf);if(anim){anim.cancel();anim=null;}jorro.para();filme.pause();vez++;}
   function depois(ms,fn){timers.push(setTimeout(fn,ms));}
   function peca(k){var t=tpl.querySelector('[data-it="'+k+'"]');return t?t.cloneNode(true):document.createElement("div");}
   function estado(v){
@@ -90,31 +124,40 @@
     limpa();
     var n=RANK[premio.nivel]||0,t=peca(premio.chave);
     scene.setAttribute("data-rar",premio.nivel);winTile.textContent="";winTile.appendChild(t);
+    junto.textContent="";junto.hidden=!premio.itens.length;premio.itens.slice(1).forEach(function(k){junto.appendChild(peca(k));});scene.classList.toggle("is-kit",premio.itens.length>0);
     onde.textContent=premio.texto;link.hidden=!premio.botao;link.textContent=premio.botao||"";link.href=premio.href;
-    var resto=(fila[premio.raridade]||[]).length;mais.hidden=!resto;mais.textContent="Abrir outra";
-    scene.classList.remove("is-open","is-aberta","is-treme");estado("won");
+    var resto=(fila[premio.raridade]||[]).length+(premio.raridade==="comum"?gratis:0);mais.hidden=!resto;mais.textContent="Abrir outra";
+    scene.classList.remove("is-open","is-aberta","is-treme","tem-filme");estado("won");
     faiscas(n);S.boom(n);scene.classList.remove("is-fx");void scene.offsetWidth;scene.classList.add("is-fx");
     (resto?mais:fechar).focus();
   }
   function estoura(){cancelAnimationFrame(raf);scene.classList.add("is-open");S.suck();depois(700,ganhou);}
-  /* a tampa: 14 quadros numa fita só; destrava as duas travas, treme e abre */
+  /* destrava as duas travas, treme com a luz escapando pelas frestas e abre num clarão */
   function abreTampa(fim){
     estado("caixa");
     depois(350,S.trava);depois(620,S.trava);depois(800,function(){scene.classList.add("is-treme");});
     depois(1350,function(){
-      scene.classList.remove("is-treme");scene.classList.add("is-aberta");S.tampa();
-      tamp=tampa.animate([{backgroundPositionX:"0%"},{backgroundPositionX:"100%"}],{duration:820,easing:"steps(13,end)",fill:"forwards"});
+      scene.classList.remove("is-treme");scene.classList.add("is-aberta");S.tampa();jorro.vai();
     });
-    depois(2300,fim);
+    depois(2700,fim);
   }
-  /* espera a fita da tampa chegar; internet lenta não trava a abertura */
+  /* a Singularidade abre com filme; se ele não tocar em 3 s, vai a abertura comum */
+  function abreCaixa(fim){
+    if(premio.raridade!=="singularidade"){abreTampa(fim);return;}
+    var minha=vez,foi=false,comum=function(){if(foi||minha!==vez)return;foi=true;filme.pause();abreTampa(fim);};
+    estado("caixa");try{filme.currentTime=0;}catch(e){}
+    var p=filme.play();if(!p){comum();return;}
+    p.then(function(){if(foi||minha!==vez)return;foi=true;scene.classList.add("tem-filme");depois(1250,S.trava);depois(1650,S.tampa);depois(1900,function(){jorro.vai();});depois(3950,fim);},comum);
+    depois(3000,comum);
+  }
+  /* espera as fotos da caixa fechada e aberta chegarem; internet lenta não trava a abertura */
   function carrega(r,fim){
-    var im=new Image(),feito=false,minha=vez;function ok(){if(feito)return;feito=true;if(minha===vez)fim();}
-    im.onload=im.onerror=ok;im.src=getComputedStyle(tampa).backgroundImage.replace(/^url\(["']?|["']?\)$/g,"");setTimeout(ok,4000);
+    var faltam=2,feito=false,minha=vez;function ok(){if(feito)return;feito=true;if(minha===vez)fim();}
+    [tampa,aberta].forEach(function(el){var im=new Image();im.onload=im.onerror=function(){if(!--faltam)ok();};im.src=getComputedStyle(el).backgroundImage.replace(/^url\(["']?|["']?\)$/g,"");});setTimeout(ok,4000);
   }
   function gira(){
     var fita=D[premio.raridade].fita;
-    if(fita.length<2){depois(300,estoura);return;}          // prêmio único: nada para girar
+    if(fita.length<2||premio.paga){depois(300,estoura);return;}          // prêmio único ou já visto antes de pagar: nada para girar
     var N=46,STOP=40;track.textContent="";track.style.transform="translateX(0)";
     for(var k=0;k<N;k++)track.appendChild(peca(k===STOP?premio.chave:fita[k%fita.length]));
     estado("spin");reel.hidden=false;
@@ -129,27 +172,46 @@
       })();
     });});
   }
-  function abrir(raridade){
-    var ids=fila[raridade];if(ocupado||!ids||!ids.length)return;
-    ocupado=true;audio();
+  /* campos = o que vai no pedido. A Box paga manda o código do clique (pedido): repetir não cobra de novo. */
+  function pede(raridade,campos,certo){
+    if(ocupado)return;ocupado=true;audio();campos.csrf=csrf;
     fetch(location.pathname,{method:"POST",credentials:"same-origin",headers:{"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded"},
-      body:new URLSearchParams({csrf:csrf,box:ids[0]}).toString()}).then(function(r){
+      body:new URLSearchParams(campos).toString()}).then(function(r){
         return r.json().catch(function(){throw new Error("O site não respondeu direito. Recarregue a página e tente de novo.");}).then(function(j){if(!r.ok||!j.ok)throw new Error(j.error||"Não deu para abrir a Box agora.");return j;});
       }).then(function(j){
-        ids.shift();mudou=true;premio=j;limpa();
+        certo();mudou=true;premio=j;premio.itens=j.itens||[];premio.paga=campos.acao==="comprar";gratis=Number(j.gratis)||0;limpa();
         scene.className="bh-cs-scene bh-bx--"+raridade;scene.removeAttribute("data-rar");
         sub.textContent="Box "+D[raridade].nome;mais.hidden=true;link.hidden=true;fundo();
-        estado("caixa");if(!modal.open)modal.showModal();pular.focus();
-        carrega(raridade,function(){abreTampa(gira);});
+        estado("caixa");if(!modal.open)modal.showModal();abrindo=true;vida();pular.focus();
+        carrega(raridade,function(){abreCaixa(gira);});
       }).catch(function(e){falha(e instanceof TypeError?"Sem conexão com o site. Confira a internet e tente de novo.":e.message);}).then(function(){ocupado=false;});
   }
+  function abrir(raridade){                                 // as guardadas primeiro; depois a grátis do dia
+    var ids=fila[raridade]||[];
+    if(ids.length)pede(raridade,{box:ids[0]},function(){ids.shift();});
+    else if(raridade==="comum"&&gratis)pede(raridade,{acao:"gratis"},function(){});
+  }
+  /* com o saldo: mostra o prêmio e o valor, e só paga no botão do painel */
+  function confirma(f){
+    pagando=f;var v=f.querySelector("[name=visto]").value,t=f.closest(".bh-box-compra").querySelector("[data-it]").cloneNode(true),x=conf.querySelector("[data-bx-conftile]");
+    conf.querySelector("[data-bx-conft]").textContent="Abrir a Box "+f.getAttribute("data-nome")+"?";
+    x.textContent="";x.appendChild(t);conf.querySelector("[data-bx-confresto]").textContent=f.getAttribute("data-resto");
+    conf.querySelector("[data-bx-confsim]").textContent="Pagar "+f.getAttribute("data-preco");if(v)conf.showModal();
+  }
+  conf.querySelector("[data-bx-confnao]").addEventListener("click",function(){conf.close();});
+  conf.querySelector("[data-bx-confsim]").addEventListener("click",function(){
+    var f=pagando;conf.close();if(!f)return;var q=function(n){return f.querySelector("[name="+n+"]").value;};
+    pede(q("raridade"),{acao:"comprar",raridade:q("raridade"),pedido:q("pedido"),visto:q("visto")},function(){});
+  });
   root.addEventListener("submit",function(e){
-    var f=e.target.closest("[data-box-abrir]");if(!f)return;e.preventDefault();abrir(f.closest("[data-ad-hero]").getAttribute("data-ad-hero"));
+    var f=e.target;if(f.matches("[data-box-pagar]")){e.preventDefault();confirma(f);return;}
+    if(f.matches("[data-box-gratis]")){e.preventDefault();pede("comum",{acao:"gratis"},function(){});return;}
+    if(f.matches("[data-box-abrir]")){e.preventDefault();abrir(f.closest("[data-ad-hero]").getAttribute("data-ad-hero"));}
   });
   [].forEach.call(root.querySelectorAll("[data-box-abrir]"),function(f){fila[f.closest("[data-ad-hero]").getAttribute("data-ad-hero")]=f.getAttribute("data-ids").split(",");});
   mais.addEventListener("click",function(){abrir(premio.raridade);});
   pular.addEventListener("click",ganhou);
   fechar.addEventListener("click",function(){modal.close();});
   modal.addEventListener("cancel",function(e){if(!pular.hidden){e.preventDefault();ganhou();}});
-  modal.addEventListener("close",function(){limpa();if(mudou)location.href=location.pathname;});   // atualiza as listas com o prêmio novo
+  modal.addEventListener("close",function(){limpa();abrindo=false;vida();if(mudou)location.href=location.pathname;});   // atualiza as listas com o prêmio novo
 })();

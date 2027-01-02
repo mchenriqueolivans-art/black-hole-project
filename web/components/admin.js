@@ -124,7 +124,7 @@ function shell(session,active,{title,titleIcon="",head=true,lead="",eyebrow,crum
     if(cofre.base()&&pode)painel=[...painel,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}
     // Diário separado do resto (dono, 30 Dez 2026): o painel do mediador e, só para o dono, quem é mediador.
     painel=[...painel,["--","Diário"],["diario","Painel do mediador","/jogo/el-rush/mediador",ICONS.events]];
-    try{if(require("../../src/diario").dono(session&&session.userId))painel.push(["mediadores","Mediadores","/admin/mediadores",ICONS.referrals]);}catch{/* sem Diário */}}
+    try{if(require("../../src/diario").dono(session&&session.userId))painel.push(["mediadores","Mediadores","/admin/mediadores",ICONS.referrals],["--","Carteira"],["boxes","Boxes","/admin/boxes",'<path d="M5.5 4h13L21 9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9zM3 9h18M9.5 9v4.5h5V9"/>']);}catch{/* sem Diário */}}
   const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:painel).map(([key,label,url,paths])=>key==="--"?`<span class="bh-adm-nav-group">${h(label)}</span>`
     :`<a href="${url}"${key===active?' aria-current="page"':""}${hidraArea?` title="${h(label)}" aria-label="${h(label)}${badge[key]?" ("+Number(badge[key])+")":""}" data-tip="${h(label)}"`:""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";

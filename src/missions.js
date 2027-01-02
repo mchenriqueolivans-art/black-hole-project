@@ -4,9 +4,7 @@
  *
  * XP = campeonatos jogados × XP_CAMPEONATO (valor fixo, ganhando ou perdendo)
  *    + XP das missões que a pessoa resgatou.
- * O passe sobe de 5 em 5 níveis; cada degrau tem um prêmio. Os prêmios de visual (fundo, moldura,
- * efeito do nome) liberam a opção em Aparência; os outros (cupom, Hermes, cargo, vale) aparecem
- * como ganhos e serão entregues por Meus prêmios.
+ * Cada degrau do passe tem um prêmio: visual (libera em Aparência), cargo no Discord ou Box (src/boxes.js).
  *
  * Só conta o que o site consegue conferir sozinho: campeonatos, perfil, guilda, @, aparência.
  * Os resgates ficam na tabela mission_claims (criada aqui, como player_handle_history).
@@ -18,58 +16,52 @@ const hubData=require("./player-hub");
 const XP_CAMPEONATO=100;
 const ID=/^\d{16,22}$/;
 
-/** Degraus do passe: nível, XP total pedido e o prêmio. look = item de Aparência que libera. */
-const NIVEIS=Object.freeze([
-  // Trilha grátis da temporada 1 (dono, 2026-12-11: 20 prêmios, do nível 1 ao 50).
-  {n:1,xp:0,tipo:"Moldura",premio:"Moldura Neon roxo",look:{moldura:"neon"}},
-  {n:3,xp:200,tipo:"Fundo",premio:"Fundo Cristais",look:{fundo:"cristais"}},
-  {n:5,xp:400,tipo:"Nome",premio:"Nome em gradiente roxo",look:{efeito:"roxo"}},
-  {n:7,xp:700,tipo:"Cupom",premio:"5% de desconto na loja",cupom:"5%"},
-  {n:10,xp:1000,tipo:"Cupom",premio:"15% de desconto na loja",cupom:"15%"},
-  {n:12,xp:1350,tipo:"Moldura",premio:"Moldura Gelo",look:{moldura:"gelo"}},
-  {n:15,xp:1800,tipo:"Fundo",premio:"Fundo Meteoros + cargo Veterano no Discord",look:{fundo:"meteoros"},cargo:"Veterano"},
-  {n:17,xp:2200,tipo:"Nome",premio:"Nome em gradiente gelo",look:{efeito:"gelo"}},
-  {n:20,xp:2800,tipo:"HIDRA",premio:"7 dias de HIDRA Optimizer",hermes:"7 dias"},
-  {n:22,xp:3200,tipo:"Fundo",premio:"Fundo Chuva digital",look:{fundo:"chuva"}},
-  {n:25,xp:4000,tipo:"Fogo",premio:"Moldura Fogo + nome em gradiente fogo",look:{moldura:"fogo",efeito:"fogo"}},
-  {n:27,xp:4500,tipo:"Cupom",premio:"20% de desconto na loja",cupom:"20%"},
-  {n:30,xp:5500,tipo:"Vale",premio:"Vale-inscrição + moldura Buraco negro",look:{moldura:"buraco"}},
-  {n:33,xp:6300,tipo:"Fundo",premio:"Fundo Órbita",look:{fundo:"orbita"}},
-  {n:35,xp:7000,tipo:"Nome",premio:"Nome com Brilho",look:{efeito:"brilho"}},
-  {n:38,xp:8000,tipo:"HIDRA",premio:"15 dias de HIDRA Optimizer",hermes:"15 dias"},
-  {n:40,xp:8800,tipo:"Fundo",premio:"Fundo Synthwave + cargo Mestre no Discord",look:{fundo:"synthwave"},cargo:"Mestre"},
-  {n:43,xp:9800,tipo:"Vale",premio:"2 vales-inscrição",vale:"x2"},
-  {n:45,xp:10800,tipo:"Nome",premio:"Nome Animado",look:{efeito:"animado"}},
-  {n:50,xp:13000,tipo:"Lenda",premio:"Moldura Coroa lendária + cargo Lenda no Discord",look:{moldura:"coroa"},cargo:"Lenda"},
-]);
 /*
- * Passe Elite (dono, 2026-12-11): trilha dourada paralela, comprada com o saldo da carteira, uma vez por
- * temporada. Os prêmios saem no mesmo nível da trilha grátis (um em cada um dos 20 níveis), só para quem tem o Elite. Os visuais são
- * itens que fora daqui só saem nos Airdrops da loja.
+ * Passe da temporada (dono, 2 Jan 2027): o que sai na Box não sai aqui. A trilha grátis ficou com 5 visuais, os cargos do
+ * Discord e Box nos outros níveis; cupom, vale e dias de HIDRA saem só das Box (src/boxes.js).
+ * look = item de Aparência que libera; box = Box que a pessoa ganha ao chegar no nível (boxes.conferir entrega).
+ */
+const BOX=Object.freeze({comum:"Box básica",rara:"Box rara",epica:"Box épica"});
+const caixa=(n,xp,box,mais={})=>({n,...(xp==null?{}:{xp}),tipo:"Box",premio:BOX[box]+(mais.cargo?` + cargo ${mais.cargo} no Discord`:""),box,...mais});
+const NIVEIS=Object.freeze([
+  {n:1,xp:0,tipo:"Moldura",premio:"Moldura Neon roxo",look:{moldura:"neon"}},
+  caixa(3,200,"comum"),caixa(5,400,"comum"),caixa(7,700,"comum"),caixa(10,1000,"comum"),caixa(12,1350,"comum"),
+  caixa(15,1800,"comum",{cargo:"Veterano"}),
+  caixa(17,2200,"comum"),caixa(20,2800,"comum"),caixa(22,3200,"comum"),caixa(25,4000,"comum"),caixa(27,4500,"comum"),
+  {n:30,xp:5500,tipo:"Moldura",premio:"Moldura Buraco negro",look:{moldura:"buraco"}},
+  caixa(33,6300,"comum"),
+  {n:35,xp:7000,tipo:"Nome",premio:"Nome com Brilho",look:{efeito:"brilho"}},
+  caixa(38,8000,"comum"),
+  {n:40,xp:8800,tipo:"Fundo",premio:"Fundo Synthwave + cargo Mestre no Discord",look:{fundo:"synthwave"},cargo:"Mestre"},
+  caixa(43,9800,"comum"),
+  {n:45,xp:10800,tipo:"Nome",premio:"Nome Animado",look:{efeito:"animado"}},
+  caixa(50,13000,"rara",{cargo:"Lenda"}),
+]);
+/** Visuais que a trilha grátis dava até 2 Jan 2027: quem já tinha chegado no nível continua com eles (garantir()). */
+const ANTES=Object.freeze([[3,{fundo:"cristais"}],[5,{efeito:"roxo"}],[12,{moldura:"gelo"}],[15,{fundo:"meteoros"}],[17,{efeito:"gelo"}],
+  [22,{fundo:"chuva"}],[25,{moldura:"fogo",efeito:"fogo"}],[33,{fundo:"orbita"}],[50,{moldura:"coroa"}]]);
+/*
+ * Passe Elite (dono, 2 Jan 2027): mensal, pago com o saldo da carteira. Dá por 30 dias: 10 Sem Taxa (src/sem-taxa.js),
+ * selo de verificado (src/selo.js), 2 Box básicas por dia, Box em cada partida da fila e as outras Box com o saldo
+ * (src/boxes.js). Também abre a trilha de baixo do passe. O que a pessoa ganhou fica com ela mesmo sem renovar.
  */
 const TEMPORADA="t1";
-const ELITE_PRECO=2490;
+const ELITE_PRECO=2990;
+const ELITE_DIAS=30;
+const ELITE_RENOVA_DIAS=7;      // dá para renovar nos últimos 7 dias: o novo mês começa quando o atual acaba
 const ELITE=Object.freeze([
-  {n:1,tipo:"Fundo",premio:"Fundo Aurora cósmica",look:{fundo:"aurora"}},
-  {n:3,tipo:"Vale",premio:"Vale-inscrição de R$ 2",vale:"R$ 2"},
-  {n:5,tipo:"Nome",premio:"Nome Neon pulsante",look:{efeito:"neon"}},
-  {n:7,tipo:"HIDRA",premio:"3 dias de HIDRA Optimizer",hermes:"3 dias"},
-  {n:10,tipo:"Cupom",premio:"25% de desconto na loja",cupom:"25%"},
+  {n:1,tipo:"Nome",premio:"Nome Galáxia",look:{efeito:"galaxia"}},
+  caixa(3,null,"comum"),caixa(5,null,"rara"),caixa(7,null,"comum"),caixa(10,null,"rara"),
   {n:12,tipo:"Nome",premio:"Nome Ouro",look:{efeito:"ouro"}},
-  {n:15,tipo:"Moldura",premio:"Moldura Glitch",look:{moldura:"glitch"}},
-  {n:17,tipo:"Cupom",premio:"10% de desconto na loja",cupom:"10%"},
-  {n:20,tipo:"HIDRA",premio:"30 dias de HIDRA Optimizer",hermes:"30 dias"},
-  {n:22,tipo:"Vale",premio:"Vale-inscrição de R$ 5",vale:"R$ 5"},
-  {n:25,tipo:"Nome",premio:"Nome Arco-íris",look:{efeito:"arcoiris"}},
-  {n:27,tipo:"HIDRA",premio:"7 dias de HIDRA Optimizer",hermes:"7 dias"},
-  {n:30,tipo:"Moldura",premio:"Moldura Anel orbital + vale-inscrição",look:{moldura:"anel"}},
-  {n:33,tipo:"Fundo",premio:"Fundo Chuva de ouro",look:{fundo:"ouro"}},
-  {n:35,tipo:"Fundo",premio:"Fundo Hiperespaço",look:{fundo:"hiperespaco"}},
-  {n:38,tipo:"Cupom",premio:"30% de desconto na loja",cupom:"30%"},
-  {n:40,tipo:"Nome",premio:"Nome Galáxia + cargo Elite no Discord",look:{efeito:"galaxia"},cargo:"Elite"},
-  {n:43,tipo:"Fundo",premio:"Fundo Supernova",look:{fundo:"supernova"}},
-  {n:45,tipo:"Moldura",premio:"Moldura Diamante",look:{moldura:"diamante"}},
-  {n:50,tipo:"Lenda",premio:"Fundo Singularidade + moldura Supernova",look:{fundo:"singularidade",moldura:"supernova"}},
+  caixa(15,null,"rara"),caixa(17,null,"comum"),caixa(20,null,"epica"),caixa(22,null,"rara"),
+  {n:25,tipo:"Fundo",premio:"Fundo Supernova",look:{fundo:"supernova"}},
+  caixa(27,null,"rara"),
+  {n:30,tipo:"Moldura",premio:"Moldura Diamante",look:{moldura:"diamante"}},
+  caixa(33,null,"rara"),caixa(35,null,"epica"),caixa(38,null,"rara"),
+  caixa(40,null,"rara",{cargo:"Elite"}),
+  {n:43,tipo:"Moldura",premio:"Moldura Supernova",look:{moldura:"supernova"}},
+  caixa(45,null,"rara"),
+  {n:50,tipo:"Fundo",premio:"Fundo Singularidade",look:{fundo:"singularidade"}},
 ].map(d=>Object.freeze({...d,xp:NIVEIS.find(x=>x.n===d.n).xp})));
 
 // Dia e semana no horário de Brasília (a meia-noite do jogador, não a de Londres).
@@ -156,7 +148,7 @@ function painel(discordId){
   const camps=jogados(discordId);
   const medalhas=hubData.achievementsFor(discordId);
   const dia=hoje(),seg=inicioDaSemana();
-  const resgates=store.all("SELECT mission_id,periodo,xp FROM mission_claims WHERE discord_id=?",String(discordId));
+  const resgates=store.all("SELECT mission_id,periodo,xp,claimed_at FROM mission_claims WHERE discord_id=?",String(discordId));
   // Dias desta semana em que as 5 diárias foram resgatadas (conta pelos próprios resgates).
   const porDia={};
   for(const r of resgates)if(DIARIAS.includes(r.mission_id)&&r.periodo>=seg)(porDia[r.periodo]=porDia[r.periodo]||new Set()).add(r.mission_id);
@@ -179,12 +171,13 @@ function painel(discordId){
     return {id:m.id,tipo:m.tipo,nome:m.nome,desc:m.desc,xp:m.xp,feito,total,resgatada,pronta:!resgatada&&feito>=total};
   });
   const passe=NIVEIS.map(d=>({...d,ganho:xp>=d.xp,falta:Math.max(0,d.xp-xp),campeonatos:Math.ceil(Math.max(0,d.xp-xp)/XP_CAMPEONATO)}));
-  const temElite=elite(discordId);
+  garantir(discordId,{xp,camps,resgates});
+  const ate=eliteAte(discordId),temElite=ate>0;
   const trilhaElite=ELITE.map(d=>({...d,ganho:temElite&&xp>=d.xp,falta:Math.max(0,d.xp-xp)}));
   return {xp,xpCamps,xpMissoes,campeonatos:camps.length,nivel:atual.n,atual,proximo,
     falta:proximo?proximo.xp-xp:0,pct:proximo?Math.round((xp-atual.xp)/(proximo.xp-atual.xp)*100):100,
     missoes,prontas:missoes.filter(m=>m.pronta).length,passe,xpCampeonato:XP_CAMPEONATO,
-    elite:{tem:temElite,preco:ELITE_PRECO,temporada:TEMPORADA,trilha:trilhaElite}};
+    elite:{tem:temElite,ate,renova:temElite&&ate-Date.now()<=ELITE_RENOVA_DIAS*864e5,dias:ELITE_DIAS,preco:ELITE_PRECO,temporada:TEMPORADA,trilha:trilhaElite}};
 }
 
 /*
@@ -247,19 +240,43 @@ const nivelPedido=(campo,id)=>(TRANCADOS[campo]||{})[id]||0;
 /** Nível da pessoa (rápido o bastante para a página de Aparência). */
 function nivelAtual(discordId){const p=painel(discordId);return p?p.nivel:1;}
 
-/** A pessoa tem o Passe Elite desta temporada (pago e não estornado)? */
-function elite(discordId){
-  try{return Boolean(store.row("SELECT 1 FROM passe_elite WHERE discord_id=? AND temporada=? AND reverted_at IS NULL",String(discordId),TEMPORADA));}
-  catch{return false;}
+/** Até quando vai o Passe Elite da conta (ms), contando a renovação já paga. 0 = não tem agora. */
+function eliteAte(discordId,now=Date.now()){
+  const id=String(discordId);
+  if(!store.row("SELECT 1 x FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND inicio_em<=? AND fim_em>? LIMIT 1",id,now,now))return 0;
+  return Number(store.row("SELECT MAX(fim_em) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL",id).v);
+}
+/** A pessoa tem o Passe Elite agora (pago, não estornado e dentro dos 30 dias)? */
+const elite=(discordId,now=Date.now())=>eliteAte(discordId,now)>0;
+
+/** Visual que a conta já ganhou no passe e não perde mais. */
+const temNoPasse=(discordId,campo,item)=>Boolean(store.row("SELECT 1 x FROM passe_itens WHERE discord_id=? AND campo=? AND item=?",String(discordId),String(campo),String(item)));
+/**
+ * Grava o que a conta já conquistou: uma vez, os visuais da trilha antiga (pelo XP que tinha quando ela mudou); e, com o
+ * Elite ativo, os visuais do Elite dos níveis alcançados. Sem novidade, só lê.
+ */
+function garantir(discordId,{xp,camps,resgates},now=Date.now()){
+  const id=String(discordId),tem=new Set(store.all("SELECT campo||':'||item k FROM passe_itens WHERE discord_id=?",id).map(r=>r.k)),novos=[];
+  const poe=look=>{for(const [campo,item] of Object.entries(look||{}))if(!tem.has(campo+":"+item))novos.push([campo,item]);};
+  if(!tem.has("_:corte")){
+    const corte=String(store.row("SELECT applied_at v FROM schema_migrations WHERE version=90")?.v||"");
+    const antes=camps.filter(c=>String(c.starts_at||"").replace("T"," ")<corte).length*XP_CAMPEONATO
+      +resgates.filter(r=>String(r.claimed_at||"")<corte).reduce((t,r)=>t+Number(r.xp||0),0);
+    for(const [n,look] of ANTES)if(antes>=NIVEIS.find(d=>d.n===n).xp)poe(look);
+    novos.push(["_","corte"]);
+  }
+  if(elite(id,now))for(const d of ELITE)if(d.look&&xp>=d.xp)poe(d.look);
+  for(const [campo,item] of novos)store.run("INSERT OR IGNORE INTO passe_itens(discord_id,campo,item,criado_em) VALUES(?,?,?,?)",id,campo,item,now);
 }
 /**
  * O que falta para usar um item de Aparência: 0 = pode usar; número = nível do passe;
- * "elite" = só com o Passe Elite; "caixa" = só nos Airdrops da loja.
+ * "elite" = só com o Passe Elite; "caixa" = só sai nas Box.
  */
 function trava(discordId,campo,id,{nivel=null,temElite=null}={}){
   const hub=require("./player-hub");
   if(hub.temItemDeCaixa(discordId,campo,id))return 0;          // ganhou numa Box: pode usar em qualquer nível
-  const nv=nivel==null?nivelAtual(discordId):nivel;
+  const nv=nivel==null?nivelAtual(discordId):nivel;            // painel() grava antes o que a conta já conquistou
+  if(temNoPasse(discordId,campo,id))return 0;
   const gratis=nivelPedido(campo,id);
   if(gratis)return gratis>nv?gratis:0;
   const e=(TRANCADOS_ELITE[campo]||{})[id];
@@ -271,20 +288,34 @@ function trava(discordId,campo,id,{nivel=null,temElite=null}={}){
   return 0;
 }
 
-/** Compra o Passe Elite com o saldo da carteira. Uma vez por temporada; tudo numa transação. */
-function comprarElite(discordId){
-  const referrals=require("./referrals");
-  if(!ID.test(String(discordId||""))||!community.account(discordId))throw fail("Conta não encontrada.");
-  return store.tx(()=>{
-    if(elite(discordId))throw fail("Você já tem o Passe Elite desta temporada.");
-    if(referrals.balance(String(discordId)).available<ELITE_PRECO)
+/** Compra (ou renova) o Passe Elite com o saldo da carteira: 30 dias e 10 Sem Taxa; tudo numa transação. */
+function comprarElite(discordId,now=Date.now()){
+  const referrals=require("./referrals"),id=String(discordId||"");
+  if(!ID.test(id)||!community.account(id))throw fail("Conta não encontrada.");
+  const out=store.tx(()=>{
+    const ate=eliteAte(id,now);
+    // Clique duplo não compra dois meses: renovar só abre nos últimos dias do mês atual.
+    if(ate-now>ELITE_RENOVA_DIAS*864e5)throw fail("Você já tem o Passe Elite. Dá para renovar nos últimos 7 dias.");
+    if(referrals.balance(id).available<ELITE_PRECO)
       throw fail(`Saldo insuficiente: o Passe Elite custa ${referrals.money(ELITE_PRECO)}. Deposite pela carteira e tente de novo.`);
-    const id=Number(store.run("INSERT INTO passe_elite(discord_id,temporada,amount_cents) VALUES(?,?,?)",String(discordId),TEMPORADA,ELITE_PRECO).lastInsertRowid);
-    store.audit("passe.elite.compra",id,String(discordId),JSON.stringify({temporada:TEMPORADA,amount_cents:ELITE_PRECO}));
-    referrals.syncPlayer(String(discordId)); // gasto no site: confere o bônus de quem convidou (21 Dez 2026)
-    resumos.delete(String(discordId));
-    return {id,amount:ELITE_PRECO};
+    const inicio=ate||now,fim=inicio+ELITE_DIAS*864e5;
+    const passe=Number(store.run("INSERT INTO passe_elite(discord_id,temporada,amount_cents,inicio_em,fim_em) VALUES(?,?,?,?,?)",id,TEMPORADA,ELITE_PRECO,inicio,fim).lastInsertRowid);
+    require("./sem-taxa").dar(id,passe,fim);
+    store.audit("passe.elite.compra",passe,id,JSON.stringify({temporada:TEMPORADA,amount_cents:ELITE_PRECO,ate:fim}));
+    referrals.syncPlayer(id); // gasto no site: confere o bônus de quem convidou (21 Dez 2026)
+    return {id:passe,amount:ELITE_PRECO,ate:fim};
   });
+  resumos.delete(id);
+  return out;
+}
+/** Depósito estornado: o último mês pago depois dele volta, e os Sem Taxa que sobraram saem junto. Devolve o id ou 0. */
+function estornarElite(discordId,desde=null){
+  const id=String(discordId),e=store.row("SELECT id FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1",id,desde);
+  if(!e)return 0;
+  store.run("UPDATE passe_elite SET reverted_at=CURRENT_TIMESTAMP WHERE id=?",e.id);
+  store.run("UPDATE sem_taxa SET cancelado_em=? WHERE passe_id=? AND usado_ref IS NULL",Date.now(),e.id);
+  resumos.delete(id);
+  return Number(e.id);
 }
 
-module.exports={prepara:tabela,limpaResumo:id=>resumos.delete(String(id)),ELITE,ELITE_PRECO,TEMPORADA,TRANCADOS_ELITE,elite,trava,comprarElite,XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,resgatarTodas,nivelPedido,nivelAtual,semana,TRANCADOS};
+module.exports={prepara:tabela,limpaResumo:id=>resumos.delete(String(id)),ELITE,ELITE_PRECO,ELITE_DIAS,TEMPORADA,eliteAte,estornarElite,temNoPasse,TRANCADOS_ELITE,elite,trava,comprarElite,XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,resgatarTodas,nivelPedido,nivelAtual,semana,TRANCADOS};
