@@ -79,7 +79,7 @@ test("minha conta tem o formulário de perfil por jogo e posta no endpoint certo
 test("guildas e guilda mostram os dados e os formulários do líder",async()=>{
   const dir=await (await get("/guildas",sOrg)).text();
   // Reforma das guildas: diretório com criar e entrar por convite de verdade.
-  assert.match(dir,/Sua equipe\./);
+  assert.match(dir,/Todas as guildas|Guildas do /);
   assert.match(dir,/action="\/guildas\/criar"/);
   assert.match(dir,/action="\/guildas\/entrar"/);
   assert.doesNotMatch(dir,/Guildas do VOID/);
