@@ -241,3 +241,14 @@ test("cupom da Box: só o dono usa, uma vez, e tela da Box carrega",()=>{
   assert.match(af.quote(b,slug,c.codigo).error,/não encontrado/);
   const painel=boxes.painel(a);assert.equal(painel.cupons.length,1);assert.equal(painel.abertas.length,2);
 });
+
+test("o + ao lado do valor põe e tira o vale, e o Sem Taxa aparece travado até a mensalidade Ultra existir",()=>{
+  const {hubPage}=require("../web/components/valendo"),id=user(2000),s={userId:id,csrf:"x"};
+  const abre=o=>hubPage(s,"el-rush",{modo:"1",valor:"5",saldo:2000,...o});
+  let t=abre({});
+  assert.match(t,/class="bh-lob-mais" data-pv-open="pv-itens"/);assert.match(t,/Ver Boxes/);assert.match(t,/Sem Taxa[\s\S]*Em breve/);
+  darVale(id,200);assert.match(abre({}),/não cobre/);assert.doesNotMatch(abre({comVale:true}),/name="vale" value="1"/,"vale menor nunca vai com o Jogar");
+  darVale(id,500);t=abre({});assert.match(t,/vale=1">Adicionar/);assert.doesNotMatch(t,/name="vale" value="1"/);
+  t=abre({comVale:true});assert.match(t,/bh-lob-mais is-on/);assert.match(t,/name="vale" value="1"/);assert.match(t,/>Tirar</);
+  assert.match(abre({modo:"2",comVale:true}),/Monte o squad primeiro/);
+});

@@ -51,7 +51,7 @@ async function get(res,path,u,session,{send,errorPage}){
       res.writeHead(303,{Location:"/jogo/"+doJogo+"/valendo?erro="+encodeURIComponent(msg)});res.end();return true;}
     send(res,200,view.hubPage(session,hub[1],{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200),
       modo:String(u.searchParams.get("modo")||""),valor:String(u.searchParams.get("valor")||""),filtro:String(u.searchParams.get("f")||""),
-      abrir:["amigos","criar"].includes(u.searchParams.get("abrir"))?u.searchParams.get("abrir"):""}));
+      abrir:["amigos","criar"].includes(u.searchParams.get("abrir"))?u.searchParams.get("abrir"):"",comVale:u.searchParams.get("vale")==="1"}));
     return true;
   }
   const ch=CHAT_RE.exec(path);

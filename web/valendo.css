@@ -1139,3 +1139,34 @@ body[data-jogo="fortnite"] .bh-lob-bg>i{background-image:url(/images/heroi-fortn
 .bh-lob-box.is-vale{min-width:150px;background:rgba(59,7,100,.72);border-color:rgba(196,181,253,.5)}
 .bh-lob-box.is-vale small{color:#ddd6fe}.bh-lob-box.is-vale b{font-size:1.5rem}
 .bh-lob-box.is-vale:hover{border-color:#fff}.bh-lob-box.is-vale.is-on{background:#6d28d9;border-color:#fff}
+
+/* + ao lado do valor e a janela de itens (dono, 2 Jan 2027) */
+.bh-lob-val{position:relative;display:flex}
+.bh-lob-val>.bh-lob-box{flex:1}
+.bh-lob-val .bh-lob-box.is-dd>summary{padding-right:66px}
+.bh-lob-mais{position:absolute;right:16px;top:50%;width:38px;height:38px;margin-top:-19px;padding:0;display:grid;place-items:center;border:2px solid var(--y);border-radius:50%;background:#0c0a08;color:var(--y);cursor:pointer;transition:background .14s,color .14s}
+.bh-lob-mais::after{content:"";position:absolute;inset:-5px;border-radius:50%}
+.bh-lob-mais svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.bh-lob-mais:hover{background:var(--y);color:#0c0a08}
+.bh-lob-mais:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.bh-lob-mais.is-on{background:#6d28d9;border-color:#ddd6fe;color:#fff}
+.bh-lob-its{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.bh-lob-it{display:flex;align-items:center;gap:14px;padding:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14)}
+.bh-lob-it>div{flex:1;min-width:0}
+.bh-lob-it b{font-size:1.02rem;color:#fff}
+.bh .bh-lob-it p{margin:3px 0 0;font-size:.88rem;line-height:1.4;color:#d4d4d4;max-width:none}
+.bh-lob-it-ico{flex:none;width:46px;height:46px;display:grid;place-items:center;background:#3b0764;color:#ddd6fe}
+.bh-lob-it-ico svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.bh-lob-it button,.bh-lob-it a{flex:none;min-height:42px;padding:0 16px;display:inline-flex;align-items:center;border:0;background:#7c3aed;color:#fff;font:inherit;font-weight:800;font-size:.9rem;text-decoration:none;cursor:pointer}
+.bh-lob-it button:hover,.bh-lob-it a:hover{background:#6d28d9}
+.bh-lob-it .is-tira{background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.bh-lob-it button:focus-visible,.bh-lob-it a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.bh-lob-it em{flex:none;font-style:normal;font-weight:700;font-size:.85rem;color:#d4d4d4}
+.bh-lob-it.is-on{border-color:#a78bfa;background:rgba(109,40,217,.22)}
+.bh-lob-it.is-off .bh-lob-it-ico{background:#262626;color:#a3a3a3}
+@media(max-width:760px){
+  .bh-lob-val{flex:1;min-width:0}
+  .bh-lob-val .bh-lob-box.is-dd>summary{padding-right:50px}
+  .bh-lob-mais{right:8px;width:34px;height:34px;margin-top:-17px}
+  .bh-lob-it{flex-wrap:wrap}.bh-lob-it button,.bh-lob-it a{flex:1 0 100%;justify-content:center}
+}
