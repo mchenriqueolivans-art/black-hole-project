@@ -20,6 +20,8 @@ const IP_DAYS=30;
 /* Trava mais leve (dono, 2 Jan 2027: "e se ficar travando jogadores que realmente gostam de ir X1"): uma conta que
  * entrou UMA vez num navegador (menos de 1 dia de uso) e não voltou há mais de 15 dias não conta mais como o mesmo
  * aparelho na Partida Valendo. Uso de verdade (vários dias) e o mesmo PC no Hidra continuam travando. */
+// TEM que ser maior que a sessão do site (14 dias fixos, community.newSession): quem continua usando aquele navegador
+// precisa entrar de novo com o Discord, o login renova last_at e a marca volta a travar. Não baixar para 14 ou menos.
 const VISITA_DIAS=15;
 /** Pares que a staff disse que NÃO são a mesma pessoa: hidra_settings 'contas_liberadas' + env CONTAS_LIBERADAS="id:id,id:id". */
 const LIBERADAS_KEY="contas_liberadas";
