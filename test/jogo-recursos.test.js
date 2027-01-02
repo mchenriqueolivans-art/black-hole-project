@@ -122,3 +122,12 @@ test("fila de cada jogo: o squad do Free Fire só encontra quem busca no Free Fi
     assert.match(fs.readFileSync(path.join(__dirname,"../src/routes/diario.js"),"utf8"),/meu\.game_id!==jogo/);
   }finally{R.ligar("free-fire","valendo",false,"5555555555555555555");}
 });
+
+test("desligar a Partida Valendo de um jogo: squad já montado não procura nem acha partida",()=>{
+  R.ligar("free-fire","valendo",true,"5555555555555555555");
+  const a="7100000000000000011",b="7100000000000000012";
+  const s1=pv.montarSquad(a,{gameId:"free-fire",porTime:2,valor:"5"});
+  R.ligar("free-fire","valendo",false,"5555555555555555555");
+  assert.throws(()=>pv.procurar(a,s1.id),/ainda não existe/);
+  assert.throws(()=>pv.entrarSquad(b,s1.codigo),/ainda não existe/);
+});

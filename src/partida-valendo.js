@@ -323,7 +323,7 @@ function tirar(p,j){
 /** Entrar numa vaga livre (um time) e pagar a parte. */
 function entrar(userId,partidaId,lado,{depositoId=null}={}){
   return store.tx(()=>{
-    const p=salaAberta(partidaId);
+    const p=salaAberta(partidaId);checaJogo(p.game_id);
     const l=Number(lado);if(!(Number.isInteger(l)&&l>=1&&l<=p.times))fail("Escolha uma vaga livre.");
     livre(userId);
     barraExpulso(p.id,userId);
@@ -367,7 +367,7 @@ function podeIniciar(p,js=jogadores(p.id)){
 }
 function iniciar(userId,partidaId){
   return store.tx(()=>{
-    const p=salaAberta(partidaId);doDono(p,userId);
+    const p=salaAberta(partidaId);doDono(p,userId);checaJogo(p.game_id);
     if(!podeIniciar(p))fail(p.modo_jogo==="br"?"Faltam jogadores: o Battle Royale precisa de pelo menos 2 times com gente.":"Faltam jogadores: os dois times precisam estar completos.",409);
     // Confere de novo na hora de começar: a segunda conta pode ter entrado no aparelho depois de escolher a vaga.
     const par=mesmoAparelho([...timesDe(jogadores(p.id)).values()]);
@@ -729,6 +729,7 @@ function entrarSquad(userId,cod){
   const c=clean(cod,12).toUpperCase();
   return store.tx(()=>{
     const f=store.row("SELECT * FROM pv_fila WHERE codigo=?",c);
+    if(f)checaJogo(f.game_id);
     if(!f||f.status==="saiu"||f.status==="achou")fail("Código de squad não encontrado.",404);
     if(f.status!=="montando")fail("Esse squad já está procurando partida.",409);
     if(membros(f.id).some(m=>m.discord_id===String(userId)))fail("Esse é o código da sua própria equipe. Mande para um amigo.",409);
@@ -818,6 +819,7 @@ function procurar(userId,filaId){
   return store.tx(()=>{
     const f=fila(filaId);
     if(!f||f.capitao_id!==String(userId))fail("Só o capitão do squad procura partida.",403);
+    checaJogo(f.game_id);   // a Partida Valendo do jogo pode ter sido desligada no /admin/jogos depois do squad montado
     if(f.status==="procurando")return casar(f.id);
     if(f.status!=="montando")fail("Esse squad não está montando.",409);
     const ms=membros(f.id);
@@ -1011,7 +1013,7 @@ function pararBusca(userId){
 /** Procura outro squad igual (jogo, X1/duo/trio e valor) e, achando, cria a partida com 5 minutos para pagar. */
 function casar(filaId){
   const f=fila(filaId);
-  if(!f||f.status!=="procurando")return f;
+  if(!f||f.status!=="procurando"||!JOGOS.has(String(f.game_id)))return f;   // jogo desligado não acha partida
   const meus=new Set(membros(f.id).map(m=>m.discord_id));
   const outros=store.all(`SELECT * FROM pv_fila WHERE game_id=? AND por_time=? AND valor_cents=? AND status='procurando' AND id<>? ORDER BY procurando_em,id`,
     f.game_id,f.por_time,f.valor_cents,f.id);
