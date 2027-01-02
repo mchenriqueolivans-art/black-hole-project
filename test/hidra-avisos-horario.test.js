@@ -21,7 +21,9 @@ let server,base;
 test.before(async()=>{server=createHttp();if(!server.listening)await once(server,"listening");base="http://127.0.0.1:"+server.address().port;});
 test.after(()=>server.close());
 
-test("aviso: data curta (2 Dez), horário antigo em UTC vira Brasília, título não repete",async()=>{
+test("aviso: data curta (2 Dez), horário antigo em UTC vira Brasília, título não repete",async t=>{
+  // O ano só aparece quando não é o ano corrente (src/security.js): o relógio fica parado para o teste não vencer na virada.
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2026-12-02T18:00:00Z")});
   const org="5555555555555555403",id="2222222222222226001";
   community.syncDiscordProfile({id:org,username:"Org",global_name:"Org",avatar:null});
   const s=community.newSession(org,true);
@@ -37,4 +39,10 @@ test("aviso: data curta (2 Dez), horário antigo em UTC vira Brasília, título 
   assert.match(page,/<time>2 Dez · 13:16<\/time>/);
   const avisos=page.slice(page.indexOf("bh-hd-aviso-text"));
   assert.equal((avisos.match(/Fechou o Hidra AC durante a análise/g)||[]).length,1,"título aparece uma vez só");
+  // Visto no ano seguinte, a data leva o ano para não confundir a staff.
+  t.mock.timers.setTime(Date.parse("2027-01-02T12:00:00Z"));
+  const s2=community.newSession(org,true);
+  const depois=await (await fetch(base+"/admin/hidra/jogador/"+id+"?aba=avisos",{headers:{Cookie:"winnerscup_session="+s2.token}})).text();
+  assert.match(depois,/fechou pelo menu às 2 Dez 2026 · 13:16/);
+  assert.match(depois,/<time>2 Dez 2026 · 13:16<\/time>/);
 });

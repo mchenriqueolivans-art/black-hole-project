@@ -10,6 +10,8 @@ const community=require("../src/community");
 const wallet=require("../src/wallet");
 const referrals=require("../src/referrals");
 const doacoes=require("../src/doacoes");
+const {SENHA,comSenha}=require("./apoio-senha");
+const senha={senha:SENHA};
 
 let n=0;
 const user=()=>{const id="65000000000000"+(1000+(++n));community.syncDiscordProfile({id,username:"d"+n,global_name:"Doa "+n});return id;};
@@ -23,8 +25,12 @@ test("doar com saldo: sai de quem doa, entra em quem recebe e fica na carência 
   assert.throws(()=>doacoes.give(a,a,"5"),/você mesmo/);
   assert.throws(()=>doacoes.give(a,"65000000000009999","5"),/não encontrado/);
   assert.throws(()=>doacoes.give(a,b,"0,50"),/mínima/);
-  assert.throws(()=>doacoes.give(a,b,"40"),/Saldo insuficiente/);
-  doacoes.give(a,b,"10");
+  assert.throws(()=>doacoes.give(a,b,"10"),/cadastre seu CPF e sua senha/);
+  comSenha(a);
+  assert.throws(()=>doacoes.give(a,b,"10",{senha:"739164"}),/Senha errada/);
+  assert.equal(referrals.balance(a).available,3000,"sem a senha certa nada sai");
+  assert.throws(()=>doacoes.give(a,b,"40",senha),/Saldo insuficiente/);
+  doacoes.give(a,b,"10",senha);
   assert.equal(referrals.balance(a).available,2000);
   const rb=referrals.balance(b);
   assert.equal(rb.available,1000);
@@ -50,7 +56,8 @@ test("segurança: doação recebida na carência não é doada adiante; estorno 
   const a=user(),b=user(),c=user();
   const r=await doacoes.startPix(a,b,"20",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(r.id,2000));
-  assert.throws(()=>doacoes.give(b,c,"5"),/Saldo insuficiente/,"b não repassa o que ainda está na carência");
+  comSenha(b);
+  assert.throws(()=>doacoes.give(b,c,"5",senha),/Saldo insuficiente/,"b não repassa o que ainda está na carência");
   // b tem saldo próprio já liberado e um saque aberto; o estorno da doação não pode recusar esse saque.
   const own=await wallet.startDeposit(b,"50",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(own.id,5000));

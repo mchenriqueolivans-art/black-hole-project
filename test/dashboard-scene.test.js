@@ -56,7 +56,7 @@ function dashboard(html){
   // Tema VOID: o buraco negro novo (void-hole) fica fixo atrás da página, decorativo.
   assert.doesNotMatch(account,/data-void-hole/,"a conta não monta buraco negro (pedido do dono, 2026-11-20)");
   assert.doesNotMatch(account,/data-blackhole/,"a cena dourada antiga saiu da conta");
-  assert.match(account,/<div\b[^>]*\bclass="[^"]*\bbh-dash-scene\b[^"]*"[^>]*\baria-hidden="true"/,"a cena é decoração, fora da leitura");
+  assert.match(account,/<div\b[^>]*\bclass="[^"]*\bbh-pf-ceu\b[^"]*"[^>]*\baria-hidden="true"/,"o céu do perfil em abas (2 Jan 2027) é decoração, fora da leitura");
   // Conta nova (ficha do jogador): visão geral, ficha profissional e histórico.
   for(const id of ['visao-geral','ficha','historico']){
     assert.match(account,new RegExp('\\bid="'+id+'"'),"o destino "+id+" existe na conta");

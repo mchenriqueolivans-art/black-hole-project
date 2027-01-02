@@ -11,6 +11,9 @@ const store=require("../src/store");
 const community=require("../src/community");
 const referrals=require("../src/referrals");
 const requestContext=require("../src/request-context");
+const convite=require("../src/convite");
+const rank=require("../src/rank");
+const {SENHA,comSenha}=require("./apoio-senha");
 
 let n=0,tid=9000;
 function user(name="Jogador"){
@@ -18,14 +21,26 @@ function user(name="Jogador"){
   community.syncDiscordProfile({id,username:"aff"+n,global_name:name+" "+n});
   return id;
 }
-/** Simula campeonatos homologados jogados por uma conta. */
-function play(discordId,times){
-  for(let i=0;i<times;i++){
-    const t=++tid;
-    const a=Number(store.run("INSERT INTO tournament_archive(tournament_id,game_id,title,starts_at,finished_at,total_teams,champion_team) VALUES(?,?,?,?,?,?,?)",
-      t,"valorant","Copa "+t,"2026-11-01T20:00","2026-11-01T23:00",12,"X").lastInsertRowid);
-    store.run("INSERT INTO tournament_archive_players(archive_id,position,discord_id,game_name,team_name,team_position,kills,deaths,games) VALUES(?,?,?,?,?,?,?,?,?)",a,1,discordId,"p","T",2,3,1,1);
-  }
+/** Simula um campeonato homologado em que a conta venceu todas as quedas: 4 partidas = Prata, +3 vitórias = Esmeralda... */
+function vence(discordId,quedas){
+  const t=++tid;
+  const a=Number(store.run("INSERT INTO tournament_archive(tournament_id,game_id,title,starts_at,finished_at,total_teams,champion_team) VALUES(?,?,?,?,?,?,?)",
+    t,"valorant","Copa "+t,"2026-11-01T20:00","2026-11-01T23:00",12,"T").lastInsertRowid);
+  store.run("INSERT INTO tournament_archive_teams(archive_id,position,team_name,wins,rounds_played) VALUES(?,1,'T',?,?)",a,quedas,quedas);
+  store.run("INSERT INTO tournament_archive_players(archive_id,position,discord_id,game_name,team_name,team_position,kills,deaths,games) VALUES(?,?,?,?,?,?,?,?,?)",a,1,discordId,"p","T",1,3,1,quedas);
+}
+/** Compra na loja paga com a carteira (sem taxa de pagamento): vira lucro do site depois de 7 dias. Devolve o pedido. */
+function compra(discordId,cents,dias=8){
+  const produto=store.row("SELECT id FROM products WHERE slug='hermes-30-dias'").id;
+  return Number(store.run("INSERT INTO orders(product_id,discord_id,status,price_cents,payment_id,created_at,paid_at) VALUES(?,?,'paid',?,?,datetime('now',?),datetime('now',?))",
+    produto,discordId,cents,"carteira-teste-"+(++tid),"-"+dias+" days","-"+dias+" days").lastInsertRowid);
+}
+/** Tudo que já foi pago por causa de um convidado (para quem convidou e para ele). */
+const pagoPor=id=>Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE source_discord_id=?",id).v);
+function convidado(){
+  const inviter=user("Padrinho"),p=user("Convidado");
+  assert.equal(referrals.attachReferral(p,referrals.inviteCode(inviter)),true);
+  return {inviter,p};
 }
 const session=id=>({userId:id,csrf:"c".repeat(64),avatar:"",isAdmin:false,username:"Jogador"});
 /** Simula inscrições pagas (gasto em centavos) por uma conta: uma sala confirmada com a parte dela paga. */
@@ -61,55 +76,84 @@ test("convite liga a conta nova uma única vez e nunca a própria conta",()=>{
   assert.equal(store.row("SELECT referred_by r FROM user_accounts WHERE discord_id=?",fresh).r,inviter);
 });
 
-test("degraus do convite pelo gasto em inscrições: R$ 100, R$ 300 e R$ 5.000",()=>{
-  assert.deepEqual(referrals.LEVELS.map(l=>l.name),["Início","1º degrau","2º degrau","3º degrau"]);
-  assert.deepEqual(referrals.PLAYER_STEPS,[0,10000,30000,500000]);
-  const p=user();
-  const {playerLevel}=referrals;
-  assert.equal(playerLevel(p),0);spend(p,4000);assert.equal(playerLevel(p),0);
-  spend(p,6000);assert.equal(playerLevel(p),1);
-  spend(p,20000);assert.equal(playerLevel(p),2);
-  spend(p,470000);assert.equal(playerLevel(p),3);
-  assert.equal(require("../src/rank").de(p).name,"Sem classificação","dinheiro não dá rank");
+// Bônus por elo com trava de lucro (dono, 2 Jan 2027: "de uma forma que é impossível dar prejuízo para o site").
+test("convite: um bônus por elo de verdade, e dinheiro não compra elo",()=>{
+  assert.deepEqual(convite.ELOS.map(e=>[e.name,e.voce,e.ele]),
+    [["Prata",200,100],["Esmeralda",500,100],["Diamante",1000,200],["Vazio",2000,200],["Antimatéria",10000,500]]);
+  assert.equal(convite.PARTE_PCT,30);assert.equal(convite.ESPERA_DIAS,7);
+  const {inviter,p}=convidado();
+  spend(p,500000);deposit(p,500000);compra(p,500000);referrals.syncPlayer(p);
+  assert.equal(rank.de(p).name,"Sem classificação","dinheiro não dá rank");
+  assert.equal(referrals.balance(inviter).earned,0,"gastou muito, mas não chegou em elo nenhum: nada");
 });
 
-test("afiliado: R$ 4 no depósito de R$ 20 e R$ 10 / R$ 20 / R$ 100 em Ferro / Ouro / Diamante, uma vez só",()=>{
-  assert.deepEqual(referrals.AFFILIATE_REWARD,[400,1000,2000,10000]);
-  const inviter=user("Padrinho"),code=referrals.inviteCode(inviter);
-  const p=user("Convidado");referrals.attachReferral(p,code);
-  deposit(p,1500);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,0,"depósito abaixo de R$ 20: nada");
-  deposit(p,500);referrals.syncPlayer(p);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,400,"somou R$ 20: R$ 4");
-  spend(p,9999);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,400,"ainda Bronze");
-  spend(p,1);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,1400,"Ferro: + R$ 10");
-  assert.equal(referrals.balance(p).earned,referrals.PLAYER_REWARD[0],"o convidado também ganha");
-  spend(p,490000);referrals.syncPlayer(p);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,400+1000+2000+10000,"Ouro e Diamante");
+test("convite: elo sem lucro não paga; com lucro paga os dois, uma vez só, e nunca passa de 30% do lucro",()=>{
+  const {inviter,p}=convidado();
+  vence(p,3);referrals.syncPlayer(p);
+  assert.equal(rank.de(p).name,"Bronze");
+  vence(p,1);referrals.syncPlayer(p);
+  assert.equal(rank.de(p).name,"Prata");
+  assert.equal(referrals.balance(inviter).earned,0,"subir jogando de graça não paga nada");
+  compra(p,999);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,0,"30% de R$ 9,99 não cobre os R$ 3 do Prata");
+  compra(p,1);referrals.syncPlayer(p);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,200,"Prata: R$ 2 para quem convidou");
+  assert.equal(referrals.balance(p).earned,100,"o convidado também ganha");
+  compra(p,100000,1);vence(p,23);referrals.syncPlayer(p);
+  assert.equal(rank.de(p).name,"Antimatéria");
+  assert.equal(pagoPor(p),300,"compra de ontem ainda está na espera de 7 dias");
+  let lucro=1000;
+  for(const cents of [1999,1,2000,9000,35000]){ // passa por cima e por baixo de cada degrau
+    compra(p,cents);lucro+=cents;referrals.syncPlayer(p);referrals.syncPlayer(p);
+    assert.ok(pagoPor(p)<=Math.floor(lucro*.3),`pago ${pagoPor(p)} com lucro ${lucro}`);
+  }
+  assert.equal(referrals.balance(inviter).earned,200+500+1000+2000,"até o Vazio; R$ 490 de lucro ainda não cobrem o Antimatéria");
+  const {inviter:outro,p:q}=convidado();
+  vence(q,27);compra(q,49333);referrals.syncPlayer(q);
+  assert.equal(referrals.balance(outro).earned,3700,"falta 1 centavo de lucro para o Antimatéria");
+  compra(q,1);referrals.syncPlayer(q);referrals.syncPlayer(q);
+  assert.equal(referrals.balance(outro).earned,13700,"todos os elos: R$ 137");
+  assert.equal(referrals.balance(q).earned,1100,"e o convidado, R$ 11");
+});
+
+test("convite: compra devolvida tira o bônus que ela pagou",()=>{
+  const {inviter,p}=convidado();
+  vence(p,7);
+  compra(p,1000);const grande=compra(p,2000);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,700,"Prata e Esmeralda");
+  store.run("UPDATE orders SET status='refunded' WHERE id=?",grande);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,200,"sai o do elo mais alto; o Prata continua coberto");
+  assert.equal(referrals.balance(p).earned,100);
 });
 
 test("quem não entrou por convite não gera recompensa",()=>{
-  const solo=user();spend(solo,50000);deposit(solo,5000);
+  const solo=user();vence(solo,27);compra(solo,100000);spend(solo,50000);deposit(solo,5000);
   assert.equal(referrals.syncPlayer(solo),0);
   assert.equal(referrals.balance(solo).earned,0);
 });
 
 test("saque via Pix: mínimo, saldo, um pedido aberto por vez e decisão no painel",()=>{
-  const inviter=user(),code=referrals.inviteCode(inviter);
-  for(let i=0;i<2;i++){const x=user();referrals.attachReferral(x,code);spend(x,10000);referrals.syncPlayer(x);}
+  const {inviter,p}=convidado(),pixKey="529.982.247-25";
+  vence(p,12);compra(p,7000);referrals.syncPlayer(p);
   const bal=referrals.balance(inviter).available;
-  assert.ok(bal>=1000,"saldo suficiente para o teste");
-  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"5",pixKey:"529.982.247-25"}),/mínimo/);
-  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"99999",pixKey:"529.982.247-25"}),/maior que o seu saldo/);
-  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"x"}),/chave Pix/);
-  const id=referrals.requestWithdrawal(inviter,{amount:"10,00",pixKey:"529.982.247-25"});
+  assert.equal(bal,1700,"Prata, Esmeralda e Diamante");
+  const pede=(amount,extra={})=>referrals.requestWithdrawal(inviter,{amount,pixKey,senha:SENHA,...extra});
+  // Dono, 29 Dez 2026: sem CPF e senha de saque cadastrados, nada sai.
+  assert.throws(()=>pede("10"),/Primeiro cadastre seu CPF e sua senha de saque/);
+  comSenha(inviter,pixKey);
+  assert.throws(()=>pede("10",{senha:undefined}),/Digite sua senha de saque/);
+  assert.throws(()=>pede("10",{senha:"000000"}),/Senha errada/);
+  assert.throws(()=>pede("4,99"),/mínimo/,"mínimo de R$ 5");
+  assert.throws(()=>pede("99999"),/maior que o seu saldo/);
+  assert.throws(()=>pede("10",{pixKey:"123"}),/chave Pix/);
+  assert.throws(()=>pede("10",{pixKey:"111.444.777-35"}),/já está ligada ao CPF 529\.\*\*\*\.\*\*\*-25/,"só para o CPF da conta");
+  assert.equal(referrals.balance(inviter).available,bal,"pedido recusado não mexe no saldo");
+  const id=pede("10,00");
   assert.equal(referrals.balance(inviter).available,bal-1000);
-  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"529.982.247-25"}),/em andamento/);
+  assert.throws(()=>pede("5"),/em andamento/);
   referrals.decideWithdrawal(id,"rejected","admin");
   assert.equal(referrals.balance(inviter).available,bal,"recusado volta ao saldo");
-  const id2=referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"529.982.247-25"});
+  const id2=pede("10");
   referrals.decideWithdrawal(id2,"paid","admin");
   assert.equal(referrals.balance(inviter).paid,1000);
   assert.throws(()=>referrals.decideWithdrawal(id2,"paid","admin"),/já foi resolvido/);
@@ -118,22 +162,33 @@ test("saque via Pix: mínimo, saldo, um pedido aberto por vez e decisão no pain
 test("aba Afiliados: escada de ganhos, link, lista única de movimentações e saque",()=>{
   const {referralsPage}=require("../web/components/referrals");
   const inviter=user("Dono do link"),code=referrals.inviteCode(inviter);
-  const p=user("Amigo");referrals.attachReferral(p,code);spend(p,10000);deposit(p,2000);
+  const p=user("Amigo");referrals.attachReferral(p,code);vence(p,7);compra(p,1234);
   const html=requestContext.run({session:session(inviter),path:"/afiliados"},()=>referralsPage(session(inviter)));
   assert.match(html,/data-aff-eye aria-pressed="false" aria-label="Esconder saldo"/,"olhinho para esconder o saldo");
   assert.match(html,/class="bh-aff-mask" aria-hidden="true">R\$ ••••</,"máscara do saldo");
   assert.match(html,new RegExp(`/c/${code}"`),"link de convite");
-  assert.match(html,/Quanto você ganha por convidado/);assert.match(html,/\+ R\$\s?100,00/,"Diamante paga R$ 100");
+  assert.match(html,/Quanto você ganha por convidado/);
+  const escada=/<ul class="bh-af-elos"[^>]*>([\s\S]*?)<\/ul>/.exec(html)[1];
+  assert.deepEqual([...escada.matchAll(/<b>([^<]+)<\/b><em>\+ R\$\s?([\d.,]+)<\/em>/g)].map(m=>[m[1],m[2]]),
+    [["Prata","2"],["Esmeralda","5"],["Diamante","10"],["Vazio","20"],["Antimatéria","100"]],"os valores da tela são os que o site paga");
   assert.doesNotMatch(html,/Histórico de convidados/,"uma lista só");
   assert.match(html,/Amigo \d+ entrou com o seu link/);
-  assert.match(html,/Amigo \d+ chegou no 1º degrau/);assert.match(html,/Amigo \d+ depositou R\$\s?20,00/);
+  assert.match(html,/Amigo \d+ chegou no Prata/);
+  assert.doesNotMatch(html,/Amigo \d+ chegou no Esmeralda/,"o que ainda não foi pago não entra nas movimentações");
   assert.match(html,/data-aff-filter="convidado"/);assert.match(html,/data-aff-filter="saque"/);
-  assert.match(html,/class="bh-aff-inv"/,"aba Convite mostra os convidados (dono, 2026-12-06)");
-  assert.match(html,/bh-aff-dot bh-aff-dot--ferro is-on/,"bolinha do Ferro acesa para quem chegou");
-  assert.doesNotMatch(html.slice(html.indexOf("data-aff>"),html.indexOf('id="aff-qr"')),/Hidra/,"Hidra fora da página por enquanto");
-  assert.doesNotMatch(html,/R\$\s?(300,00|5\.000,00)|em inscrições/,"não mostra quanto falta gastar para cada elo");
+  const conv=/<li class="bh-af-conv">[\s\S]*?<\/li>/.exec(html)[0]; // aba Convite mostra os convidados (dono, 2026-12-06)
+  assert.match(conv,/1 de 5 bônus recebidos/);
+  assert.match(conv,/class="is-pago"[^>]*title="Prata"/,"elo pago aceso");
+  assert.match(conv,/class="is-espera"[^>]*title="Esmeralda"/,"chegou no elo, mas o lucro ainda não cobre");
+  assert.match(conv,/Liberando <b>\+ R\$\s?5<\/b>/);
+  assert.doesNotMatch(html,/12,34|em inscrições/,"não mostra quanto o convidado gastou nem quanto falta gastar");
   assert.match(html,/data-src="\/c\/[A-Z0-9]{6}\/qr\.svg"/,"QR do convite");
-  assert.match(html,/action="\/afiliados\/saque"/);
+  // O saque abre a janela da carteira (a mesma do menu), que pede a senha de saque; abaixo do mínimo o botão fica travado.
+  const sacar=x=>/<button [^>]*data-wallet-open data-wallet-tab="saq"[^>]*>Sacar via Pix</.exec(x)[0];
+  assert.match(sacar(html),/ disabled>/,"R$ 2 não chega no mínimo de R$ 5");
+  compra(p,2000);
+  const comSaldo=requestContext.run({session:session(inviter),path:"/afiliados"},()=>referralsPage(session(inviter)));
+  assert.doesNotMatch(sacar(comSaldo),/ disabled/,"R$ 7 já pode sacar");
   assert.match(html,/ui\/afiliados\.js/);
   assert.doesNotMatch(html,/ style="/,"sem style inline (CSP)");
 });

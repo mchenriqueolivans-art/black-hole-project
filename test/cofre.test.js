@@ -35,6 +35,9 @@ function post(url,who,fields,extra=""){
 }
 const where=r=>r.headers.get("location")||"";
 let unlockCookie="";
+// Botões de saque (dono, 27 Dez 2026): cada um leva os dados da janela que pede a senha.
+const botoesDoSaque=(html,id)=>[...html.matchAll(/data-cofre-saque="([^"]*)"/g)]
+  .map(m=>JSON.parse(m[1].replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"))).filter(x=>x.id===id);
 
 test.before(async()=>{
   server=createHttp();
@@ -81,19 +84,27 @@ test("primeiro acesso: cria a senha forte; ela fica só como hash",async()=>{
   assert.match(await (await get(B,sDono)).text(),/Abrir o cofre/);
 });
 
-test("abrir o cofre: senha certa dá acesso de 10 min preso à sessão",async()=>{
+test("abrir o cofre: senha certa dá acesso preso à sessão; fecha com 10 min sem uso e nunca passa de 2 h",async()=>{
   assert.match(where(await post(B+"/entrar",sDono,{senha:"errada-123456"})),/erro=senha/);
   const ok=await post(B+"/entrar",sDono,{senha:SENHA});
   assert.match(where(ok),/ok=aberto/);
   const sc=ok.headers.get("set-cookie");
   assert.match(sc,/bh_cofre=[a-f0-9]{64}/);
   assert.match(sc,new RegExp("Path="+B));
-  assert.match(sc,/HttpOnly/);assert.match(sc,/SameSite=Strict/);assert.match(sc,/Max-Age=600/);
+  assert.match(sc,/HttpOnly/);assert.match(sc,/SameSite=Strict/);assert.match(sc,/Max-Age=7200(?:;|$)/,"o cookie dura no máximo 2 h (dono, 27 Dez 2026)");
   unlockCookie="; bh_cofre="+/bh_cofre=([a-f0-9]{64})/.exec(sc)[1];
   assert.match(await (await get(B,sDono,unlockCookie)).text(),/Saques/);
   // O mesmo cookie em outra sessão (mesmo dono) não abre.
   const outra=signIn(DONO,"Dono",true);
   assert.match(await (await get(B,outra,unlockCookie)).text(),/Abrir o cofre/);
+  // Quem fecha é o servidor, não o cookie: 10 min sem uso, ou 2 h no total mesmo usando sem parar.
+  const cofre=require("../src/cofre"),MIN=60*1000,t0=Date.now();
+  const parado=cofre.unlock(DONO,"sessao-a",SENHA,t0);
+  assert.equal(cofre.isUnlocked(parado,DONO,"sessao-b",t0+MIN),false,"outra sessão não usa o mesmo acesso");
+  assert.equal(cofre.isUnlocked(parado,DONO,"sessao-a",t0+10*MIN),false,"10 min sem uso fecha");
+  const usando=cofre.unlock(DONO,"sessao-a",SENHA,t0);
+  for(let m=9;m<120;m+=9)assert.equal(cofre.isUnlocked(usando,DONO,"sessao-a",t0+m*MIN),true,"em uso continua aberto: "+m+" min");
+  assert.equal(cofre.isUnlocked(usando,DONO,"sessao-a",t0+120*MIN),false,"2 h fecha mesmo em uso");
 });
 
 test("saque: cada decisão pede a senha; pagar e recusar uma vez só",async()=>{
@@ -101,9 +112,11 @@ test("saque: cada decisão pede a senha; pagar e recusar uma vez só",async()=>{
   store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,?,CURRENT_TIMESTAMP)",ana,5000,"approved");
   const w1=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)",ana,2000,"529.982.247-25").lastInsertRowid);
   const tela=await (await get(B,sDono,unlockCookie)).text();
-  assert.doesNotMatch(tela,/529\.982\.247-25/,"CPF inteiro só depois de \"Vou pagar agora\"");
+  assert.doesNotMatch(tela,/529\.982\.247-25/,"CPF inteiro só depois de Pagar (trava o saque)");
   assert.match(tela,/529\.\*\*\*\.\*\*\*-25/);
-  assert.match(tela,/Vou pagar agora/);
+  const antes=botoesDoSaque(tela,w1);
+  assert.deepEqual(antes.map(x=>x.acao),["iniciar","recusar"],"o 1º passo só trava; não dá para marcar como pago direto");
+  assert.ok(antes.every(x=>x.cpf===""),"a janela também não leva o CPF antes da trava");
   assert.match(tela,/Depositou R\$\s?50,00 nos últimos 7 dias/,"alerta de depósito recente");
   // Sem o cofre aberto, nada.
   assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"iniciar",senha:SENHA})),/erro=negado/);
@@ -115,7 +128,9 @@ test("saque: cada decisão pede a senha; pagar e recusar uma vez só",async()=>{
   assert.equal(store.row("SELECT paying_by FROM referral_withdrawals WHERE id=?",w1).paying_by,DONO);
   const travado=await (await get(B,sDono,unlockCookie)).text();
   assert.match(travado,/529\.982\.247-25/,"CPF inteiro só no cofre, depois de travar");
-  assert.match(travado,/Já paguei o Pix/);
+  const depois=botoesDoSaque(travado,w1);
+  assert.deepEqual(depois.map(x=>x.acao),["pagar","recusar"]);
+  assert.equal(depois[0].cpf,"529.982.247-25");assert.match(depois[0].confirma,/já paguei/i);
   assert.throws(()=>require("../src/referrals").cancelWithdrawal(ana,w1),/já está pagando/,"jogador não cancela saque travado");
   assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"pagar",senha:SENHA,motivo:"Pix feito"},unlockCookie)),/ok=saque-pago/);
   const w=store.row("SELECT status,decided_by FROM referral_withdrawals WHERE id=?",w1);

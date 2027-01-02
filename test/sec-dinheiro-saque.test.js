@@ -7,13 +7,14 @@ const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"bh-sec-saque-"));
 process.env.DB_PATH=path.join(temp,"s.sqlite");
 process.env.MP_PAYMENTS_ENABLED="false";process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
-delete process.env.WALLET_HOLD_DAYS;delete process.env.COFRE_IDS;delete process.env.COFRE_REDEFINIR_SENHA;
+delete process.env.WALLET_HOLD_DAYS;delete process.env.SAQUE_NA_HORA;delete process.env.SENHA_SAQUE_ESPERA_HORAS;delete process.env.COFRE_IDS;delete process.env.COFRE_REDEFINIR_SENHA;
 const store=require("../src/store");
 const community=require("../src/community");
 const wallet=require("../src/wallet");
 const referrals=require("../src/referrals");
 const cofre=require("../src/cofre");
 const licensing=require("../src/licensing");
+const {SENHA:SAQUE,cpf,comSenha}=require("./apoio-senha");
 
 const DONO="1005627760485597236",SENHA="Cofre-Seguro-2026!";
 let n=0;
@@ -27,14 +28,6 @@ async function deposit(who,reais,{old=true}={}){
   if(old)aged(r.id);
   return r.id;
 }
-let cpfN=0;
-// CPF válido e diferente a cada chamada (um CPF por conta).
-function cpf(){
-  const base=String(123456000+(++cpfN)).split("").map(Number);
-  const dv=d=>{let sum=0;for(let i=0;i<d.length;i++)sum+=d[i]*(d.length+1-i);const r=(sum*10)%11;return r===10?0:r;};
-  const a=dv(base),b=dv([...base,a]);
-  return base.join("")+a+b;
-}
 const code=fn=>{try{fn();}catch(e){return e.code||e.message;}return "ok";};
 const status=id=>store.row("SELECT * FROM referral_withdrawals WHERE id=?",id);
 const audited=event=>store.row("SELECT 1 x FROM audit_logs WHERE event=?",event);
@@ -43,9 +36,9 @@ test.before(()=>{cofre.setPassword(DONO,SENHA,SENHA);});
 test.after(()=>{store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
 test("itens 1/2: \"Vou pagar agora\" trava o saque; o jogador não cancela mais e só então dá para marcar pago",async()=>{
-  const me=user(),k=cpf();
+  const me=user(),k=comSenha(me);
   await deposit(me,30);
-  const {id}=wallet.withdraw(me,{amount:"25",pixKey:k});
+  const {id}=wallet.withdraw(me,{amount:"25",pixKey:k,senha:SAQUE});
   assert.equal(code(()=>cofre.decideWithdrawal(DONO,SENHA,id,"pagar")),"sem-trava","sem trava não marca pago");
   assert.equal(status(id).status,"requested");
   cofre.decideWithdrawal(DONO,SENHA,id,"iniciar");
@@ -66,9 +59,9 @@ test("itens 1/2: \"Vou pagar agora\" trava o saque; o jogador não cancela mais 
 });
 
 test("itens 1/2: saque cancelado pelo jogador antes da trava: o Cofre avisa NÃO faça o Pix",async()=>{
-  const me=user(),k=cpf();
+  const me=user(),k=comSenha(me);
   await deposit(me,30);
-  const {id}=wallet.withdraw(me,{amount:"20",pixKey:k});
+  const {id}=wallet.withdraw(me,{amount:"20",pixKey:k,senha:SAQUE});
   wallet.cancelWithdrawal(me,id);
   for(const action of ["iniciar","pagar"]){
     let err=null;
@@ -82,17 +75,42 @@ test("itens 1/2: saque cancelado pelo jogador antes da trava: o Cofre avisa NÃO
 });
 
 test("itens 1/2: recusar continua valendo depois da trava e devolve o valor",async()=>{
-  const me=user(),k=cpf();
+  const me=user(),k=comSenha(me);
   await deposit(me,30);
-  const {id}=wallet.withdraw(me,{amount:"30",pixKey:k});
+  const {id}=wallet.withdraw(me,{amount:"30",pixKey:k,senha:SAQUE});
   cofre.decideWithdrawal(DONO,SENHA,id,"iniciar");
   cofre.decideWithdrawal(DONO,SENHA,id,"recusar","dados errados");
   assert.equal(status(id).status,"rejected");
   assert.equal(referrals.balance(me).available,3000);
 });
 
-test("item 7: depósito recente pode ser gasto, mas só pode ser sacado depois da carência; ganho de afiliado não espera",async()=>{
-  const me=user(),other=user(),k=cpf();
+test("saque na hora (dono, 27 Dez 2026): ligado por padrão, todo o saldo pode ser pedido, só com a senha de saque",async()=>{
+  const me=user(),k=cpf();
+  await deposit(me,50,{old:false});
+  assert.equal(referrals.balance(me).requestable,5000);
+  assert.throws(()=>wallet.withdraw(me,{amount:"50",pixKey:k,senha:SAQUE}),/cadastre seu CPF e sua senha/,"sem cadastro não sai");
+  comSenha(me,k);
+  assert.throws(()=>wallet.withdraw(me,{amount:"50",pixKey:k}),/Digite sua senha/);
+  assert.throws(()=>wallet.withdraw(me,{amount:"50",pixKey:k,senha:"739164"}),/Senha errada/);
+  assert.equal(referrals.balance(me).available,5000,"senha errada não tira nada");
+  assert.throws(()=>wallet.withdraw(me,{amount:"50,01",pixKey:k,senha:SAQUE}),/maior que o seu saldo/);
+  const {id}=wallet.withdraw(me,{amount:"50",pixKey:k,senha:SAQUE});
+  assert.equal(status(id).status,"requested");
+  assert.equal(referrals.balance(me).available,0);
+});
+
+test("senha de saque: 5 erros seguidos travam por 1 hora, até para a senha certa",async()=>{
+  const me=user(),k=comSenha(me);
+  await deposit(me,20);
+  for(let i=0;i<5;i++)assert.throws(()=>wallet.withdraw(me,{amount:"10",pixKey:k,senha:"739164"}),/Senha errada/);
+  assert.throws(()=>wallet.withdraw(me,{amount:"10",pixKey:k,senha:SAQUE}),/Muitas senhas erradas/);
+  assert.equal(referrals.balance(me).available,2000);
+});
+
+test("item 7: com SAQUE_NA_HORA=0, depósito recente pode ser gasto, mas só sai depois da carência; ganho de afiliado não espera",async()=>{
+  process.env.SAQUE_NA_HORA="0";
+  try{
+  const me=user(),other=user(),k=comSenha(me);
   assert.equal(referrals.holdDays(),7,"padrão de 7 dias");
   store.run("INSERT INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents) VALUES(?,?,?,?,?,?)",me,"affiliate",other,1,null,1500);
   await deposit(me,50,{old:false});
@@ -100,9 +118,9 @@ test("item 7: depósito recente pode ser gasto, mas só pode ser sacado depois d
   assert.equal(b.available,6500);
   assert.equal(b.withdrawable,1500,"só o ganho de afiliado sai agora");
   assert.equal(wallet.summary(me).withdrawable,1500);
-  assert.throws(()=>wallet.withdraw(me,{amount:"20",pixKey:k}),/7 dias depois do depósito/);
-  assert.throws(()=>referrals.requestWithdrawal(me,{amount:"16",pixKey:k}),/sacar até R\$\s?15,00/,"caminho dos afiliados também confere");
-  const {id}=wallet.withdraw(me,{amount:"15",pixKey:k});
+  assert.throws(()=>wallet.withdraw(me,{amount:"20",pixKey:k,senha:SAQUE}),/7 dias depois do depósito/);
+  assert.throws(()=>referrals.requestWithdrawal(me,{amount:"16",pixKey:k,senha:SAQUE}),/sacar até R\$\s?15,00/,"caminho dos afiliados também confere");
+  const {id}=wallet.withdraw(me,{amount:"15",pixKey:k,senha:SAQUE});
   wallet.cancelWithdrawal(me,id);
   // Gastar no site continua liberado na hora.
   if(!licensing.product("hermes-teste-carencia"))licensing.createProduct({slug:"hermes-teste-carencia",name:"Hermes teste",priceCents:4000});
@@ -111,13 +129,14 @@ test("item 7: depósito recente pode ser gasto, mas só pode ser sacado depois d
   process.env.WALLET_HOLD_DAYS="0";
   try{assert.equal(referrals.balance(me).withdrawable,2500,"WALLET_HOLD_DAYS=0 desliga a carência");}
   finally{delete process.env.WALLET_HOLD_DAYS;}
+  }finally{delete process.env.SAQUE_NA_HORA;}
 });
 
 test("item 7: estorno do depósito recusa os saques abertos não travados, com auditoria",async()=>{
-  const me=user(),k=cpf();
+  const me=user(),k=comSenha(me);
   await deposit(me,50);
   const dep=await deposit(me,30);
-  const {id}=wallet.withdraw(me,{amount:"60",pixKey:k});
+  const {id}=wallet.withdraw(me,{amount:"60",pixKey:k,senha:SAQUE});
   const out=wallet.applyVerifiedDeposit(pay(dep,{status:"refunded",transaction_amount:30}));
   assert.equal(out.kind,"deposit-reversed");
   assert.deepEqual(out.rejectedWithdrawals,[id]);
@@ -127,7 +146,7 @@ test("item 7: estorno do depósito recusa os saques abertos não travados, com a
   assert.equal(referrals.balance(me).available,5000);
   assert.equal(wallet.applyVerifiedDeposit(pay(dep,{status:"refunded",transaction_amount:30})).kind,"unchanged","webhook repetido");
   // Novo saque da mesma conta: o Cofre recusa pagar por causa do estorno e mostra o motivo.
-  const {id:id2}=wallet.withdraw(me,{amount:"40",pixKey:k});
+  const {id:id2}=wallet.withdraw(me,{amount:"40",pixKey:k,senha:SAQUE});
   let err=null;try{cofre.decideWithdrawal(DONO,SENHA,id2,"iniciar");}catch(e){err=e;}
   assert.equal(err.code,"estorno");
   assert.match(err.message,/estornado/);
@@ -138,9 +157,9 @@ test("item 7: estorno do depósito recusa os saques abertos não travados, com a
 });
 
 test("item 7: saque já travado não é recusado pelo estorno; saldo negativo trava o pagamento",async()=>{
-  const me=user(),k=cpf();
+  const me=user(),k=comSenha(me);
   const dep=await deposit(me,50);
-  const {id}=wallet.withdraw(me,{amount:"50",pixKey:k});
+  const {id}=wallet.withdraw(me,{amount:"50",pixKey:k,senha:SAQUE});
   cofre.decideWithdrawal(DONO,SENHA,id,"iniciar");
   const out=wallet.applyVerifiedDeposit(pay(dep,{status:"charged_back"}));
   assert.deepEqual(out.rejectedWithdrawals,[],"o Pix pode já ter saído: o travado fica para o dono decidir");
@@ -235,11 +254,11 @@ test("rodada 2, item 2: estorno de depósito já gasto na loja revoga os pedidos
 });
 
 test("rodada 2, item 3: a trava 'estorno' do Cofre vale só para estorno dos últimos 90 dias",async()=>{
-  const me=user(),k=cpf();
+  const me=user(),k=comSenha(me);
   await deposit(me,50);
   const dep=await deposit(me,20);
   wallet.applyVerifiedDeposit(pay(dep,{status:"refunded",transaction_amount:20}));
-  const {id}=wallet.withdraw(me,{amount:"30",pixKey:k});
+  const {id}=wallet.withdraw(me,{amount:"30",pixKey:k,senha:SAQUE});
   assert.equal(code(()=>cofre.decideWithdrawal(DONO,SENHA,id,"iniciar")),"estorno","estorno recente trava");
   // 91 dias depois o estorno antigo não trava mais (o saldo já desconta o depósito estornado).
   store.run("UPDATE audit_logs SET created_at=datetime('now','-91 days') WHERE event='wallet.deposit.reversed' AND actor=?",me);

@@ -44,14 +44,15 @@ test("ranking: lista quem tem conta, ordena por abates homologados e abre para v
   assert.equal(community.playerRanking({game:"fate-trigger"}).every(p=>p.kills===0),true,"filtro por jogo não soma outro jogo");
   assert.equal(community.playerRanking({game:"' OR 1=1 --"}).length,all.length,"jogo inválido vira ranking geral");
 
+  const {ranked}=require("../src/game-popularity"),jogoDe=h=>(h.match(/class="bh-rk-faixa" data-game="([^"]+)"/)||[])[1];
   const server=require("../src/http").createHttp();
   await new Promise(r=>server.listening?r():server.once("listening",r));
   const base="http://127.0.0.1:"+server.address().port;
   try {
-    const r=await fetch(base+"/ranking?tipo=jogadores",{redirect:"manual",signal:AbortSignal.timeout(5000)});
+    const r=await fetch(base+"/ranking?tipo=jogadores&jogo=valorant",{redirect:"manual",signal:AbortSignal.timeout(5000)});
     assert.equal(r.status,200);
     const html=await r.text();
-    assert.match(html,/Top 100 jogadores/);
+    assert.match(html,/<h1 id="ranking-titulo">Top 100 <span>jogadores<\/span><\/h1>/);
     assert.ok(html.indexOf("BIA")<html.indexOf("ANA"),"quem tem mais abates vem primeiro");
     assert.doesNotMatch(html,/name="csrf"| style="/);
     assert.equal((await fetch(base+"/ranking?jogo=%3Cscript%3E",{signal:AbortSignal.timeout(5000)})).status,200);
@@ -59,10 +60,12 @@ test("ranking: lista quem tem conta, ordena por abates homologados e abre para v
     const pick=await fetch(base+"/ranking?jogo=valorant",{signal:AbortSignal.timeout(5000)});
     const set=pick.headers.get("set-cookie")||"";
     assert.match(set,/^bh_rk_jogo=valorant;.*HttpOnly/);
-    const back=await (await fetch(base+"/ranking",{headers:{cookie:"bh_rk_jogo=valorant"},signal:AbortSignal.timeout(5000)})).text();
-    assert.match(back,/Mostrando <b>VALORANT<\/b>/);
+    // Um jogo que não é o primeiro da fila, para não confundir a lembrança com o padrão.
+    const outro=ranked().at(-1).id;
+    const back=await (await fetch(base+"/ranking",{headers:{cookie:"bh_rk_jogo="+outro},signal:AbortSignal.timeout(5000)})).text();
+    assert.equal(jogoDe(back),outro);
     const junk=await (await fetch(base+"/ranking",{headers:{cookie:"bh_rk_jogo=%3Cx%3E"},signal:AbortSignal.timeout(5000)})).text();
-    assert.match(junk,/Mostrando <b>Geral<\/b>/,"cookie inválido é ignorado");
+    assert.equal(jogoDe(junk),ranked()[0].id,"cookie inválido é ignorado: abre no mais jogado");
   } finally {server.close();}
 });
 
@@ -96,6 +99,7 @@ test("ranking: abre direto nos jogadores com troca para guildas; o de guildas or
   assert.deepEqual(top.slice(0,2).map(g=>[g.tag,g.rank,g.wins,g.titles]),[["RVA",1,3,1],["GVA",2,1,0]]);
   assert.equal(community.guildRanking({game:"fate-trigger"}).every(g=>g.wins===0),true);
 
+  const {ranked}=require("../src/game-popularity"),jogoDe=h=>(h.match(/class="bh-rk-faixa" data-game="([^"]+)"/)||[])[1];
   const server=require("../src/http").createHttp();
   await new Promise(r=>server.listening?r():server.once("listening",r));
   const base="http://127.0.0.1:"+server.address().port;
@@ -103,11 +107,13 @@ test("ranking: abre direto nos jogadores com troca para guildas; o de guildas or
   try {
     const entrada=await get("/ranking");
     assert.equal(entrada.status,200);
-    assert.match(entrada.html,/Top 100 jogadores/,"sem tela de escolha: abre direto nos jogadores");
-    assert.match(entrada.html,/href="\/ranking\?tipo=jogadores"/);
-    assert.match(entrada.html,/href="\/ranking\?tipo=guildas"/);
+    assert.match(entrada.html,/Top 100 <span>jogadores<\/span>/,"sem tela de escolha: abre direto nos jogadores");
+    const aberto=jogoDe(entrada.html);
+    assert.equal(aberto,ranked()[0].id);
+    assert.ok(entrada.html.includes(`href="/ranking?tipo=jogadores&amp;jogo=${aberto}" aria-current="page"`));
+    assert.ok(entrada.html.includes(`href="/ranking?tipo=guildas&amp;jogo=${aberto}"`));
     const guildas=await get("/ranking?tipo=guildas&jogo=valorant");
-    assert.match(guildas.html,/Top 100 guildas/);
+    assert.match(guildas.html,/Top 100 <span>guildas<\/span>/);
     assert.ok(guildas.html.indexOf("Rival Valorant")<guildas.html.indexOf("Guilda Valorant"),"mais vitórias vem primeiro");
     assert.doesNotMatch(guildas.html,/name="csrf"| style="/);
     assert.equal((await get("/ranking?tipo=%3Cscript%3E")).html.includes("<script>alert"),false);

@@ -18,6 +18,7 @@ process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
 const community=require("../src/community");
 const store=require("../src/store");
 const {createHttp}=require("../src/http");
+const {SENHA,comSenha}=require("./apoio-senha");
 
 const me="8100000000000000001";
 const GOLPE="Sua chave Pix foi bloqueada. Envie R$ 10 para golpe@exemplo.com";
@@ -68,7 +69,15 @@ test("os formulários mandam só a chave no redirecionamento",async()=>{
   assert.equal(saque.headers.get("location"),"/afiliados?erro=valor");
   const pouco=await post("/afiliados/saque",{amount:"1",pix_key:""});
   assert.equal(pouco.headers.get("location"),"/afiliados?erro=minimo");
-  const cpf=await post("/afiliados/saque",{amount:"20",pix_key:"123"});
+  // Dono, 29 Dez 2026: antes de sacar, a conta cadastra CPF e senha de saque; cada erro também vira só uma chave.
+  const semSenha=await post("/afiliados/saque",{amount:"20",pix_key:"52998224725"});
+  assert.equal(semSenha.headers.get("location"),"/afiliados?erro=sem-senha");
+  comSenha(me,"52998224725");
+  const vazia=await post("/afiliados/saque",{amount:"20",pix_key:"52998224725"});
+  assert.equal(vazia.headers.get("location"),"/afiliados?erro=senha-vazia");
+  const errada=await post("/afiliados/saque",{amount:"20",pix_key:"52998224725",senha:"000000"});
+  assert.equal(errada.headers.get("location"),"/afiliados?erro=senha");
+  const cpf=await post("/afiliados/saque",{amount:"20",pix_key:"123",senha:SENHA});
   assert.equal(cpf.headers.get("location"),"/afiliados?erro=cpf");
   const carteira=await post("/loja/carteira",{slug:"produto-que-nao-existe"});
   assert.equal(carteira.headers.get("location"),"/loja?erro=produto#destaque");
@@ -78,20 +87,31 @@ test("os formulários mandam só a chave no redirecionamento",async()=>{
   assert.equal(link.headers.get("location"),"/minha-conta/configuracoes?erro=link-https#links");
 });
 
-test("saque acima do valor sacável (depósito na carência) cai na chave carencia, e a página mostra só o sacável",async()=>{
+test("saque acima do valor sacável (depósito na carência) cai na chave carencia, e a página mostra só o sacável",async t=>{
   delete process.env.WALLET_HOLD_DAYS;
+  // A espera só vale com o saque na hora desligado (dono, 27 Dez 2026: ligado por padrão, todo o saldo pode ser pedido).
+  const antes=process.env.SAQUE_NA_HORA;
+  t.after(()=>{if(antes===undefined)delete process.env.SAQUE_NA_HORA;else process.env.SAQUE_NA_HORA=antes;});
+  process.env.SAQUE_NA_HORA="0";
   const other="8100000000000000002";
   community.syncDiscordProfile({id:other,username:"flash_amigo",global_name:"Amigo"});
   store.run("INSERT INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents) VALUES(?,?,?,?,?,?)",me,"affiliate",other,1,null,1500);
   // Depósito de R$ 50 aprovado agora: entra no saldo, mas ainda está na carência.
   store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,?,datetime('now'))",me,5000,"approved");
+  require("../src/afiliados-hh").acceptTerms(me); // o quadro "Saldo para sacar" é do painel de quem já é afiliado
   const html=await page("/afiliados");
-  assert.match(html,/Disponível: <b>R\$\s?15,00<\/b>/,"o modal mostra o sacável, não os R$ 65");
-  assert.match(html,/id="aff-amount"[^>]*value="15"/,"o campo vem com o sacável");
+  const paraSacar=/<small>Saldo para sacar<\/small><b><span class="bh-aff-money"><span data-money>R\$\s?([\d.,]+)</;
+  assert.equal(paraSacar.exec(html)?.[1],"15,00","a página mostra o sacável, não os R$ 65");
   assert.match(html,/Dá para sacar agora até R\$\s?15,00\. Depósito só pode ser sacado 7 dias depois/);
-  const r=await post("/afiliados/saque",{amount:"65",pix_key:"52998224725"});
+  const r=await post("/afiliados/saque",{amount:"65",pix_key:"52998224725",senha:SENHA});
   assert.equal(r.headers.get("location"),"/afiliados?erro=carencia");
   const erro=await page("/afiliados?erro=carencia");
   assert.match(erro,/Dinheiro depositado só pode ser sacado alguns dias depois do depósito/);
   assert.doesNotMatch(erro,/Não foi possível pedir o saque/);
+  assert.equal(store.row("SELECT COUNT(*) n FROM referral_withdrawals WHERE discord_id=?",me).n,0,"recusado não grava pedido");
+  // Saque na hora ligado (padrão): a página mostra o saldo todo e não fala em espera.
+  delete process.env.SAQUE_NA_HORA;
+  const livre=await page("/afiliados");
+  assert.equal(paraSacar.exec(livre)?.[1],"65,00");
+  assert.doesNotMatch(livre,/data-aff-hold/);
 });

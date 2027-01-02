@@ -1,5 +1,5 @@
 "use strict";
-// Tickets do servidor de suporte HIDRA (dono, 2026-12-12): menu com 6 motivos, TÓPICO PRIVADO, 1 aberto por pessoa.
+// Tickets do servidor de suporte HIDRA (dono, 2026-12-12; "Denunciar jogador" em 30 Dez 2026): menu com 7 motivos, TÓPICO PRIVADO, 1 aberto por pessoa.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {ChannelType}=require("discord.js");
@@ -17,11 +17,11 @@ function fakeStore(){
     all:()=>[...m].filter(([k])=>k.startsWith("ticket:")).map(([key,value])=>({key,value}))};
 }
 
-test("o painel tem um menu com os 6 motivos pedidos e o banner",()=>{
+test("o painel tem um menu com os 7 motivos pedidos e o banner",()=>{
   const p=tickets.panel();
   const menu=p.components[0].toJSON().components[0];
   assert.equal(menu.custom_id,"ticket:abrir");
-  assert.deepEqual(menu.options.map(o=>o.value),["suporte","feedback","bug","reembolso","duvidas","parceria"]);
+  assert.deepEqual(menu.options.map(o=>o.value),["suporte","denuncia","feedback","bug","reembolso","duvidas","parceria"]);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const com=tickets.panel("https://exemplo.test").embeds[0].toJSON();
   assert.equal(com.image.url,"https://exemplo.test/images/suporte-banner.webp?v=2");
@@ -64,7 +64,9 @@ test("escolher abre um tópico privado, adiciona a pessoa e marca o suporte",asy
   assert.equal(th.invitable,false,"só a equipe convida");
   assert.deepEqual(th.added,[USER]);
   assert.deepEqual(th.sent[0].allowedMentions,{users:[USER],roles:[CFG.ticketStaffRole]});
-  assert.deepEqual(JSON.parse(store.m.get("ticket:"+th.id)),{uid:USER,tipo:"reembolso",open:true});
+  assert.deepEqual(JSON.parse(store.m.get("ticket:"+th.id)),{uid:USER,tipo:"reembolso",open:true,botao:true});
+  // "Resolver situação" (dono, 30 Dez 2026): o ticket já nasce com o botão que faz o bot parar.
+  assert.deepEqual(th.sent[0].components[0].toJSON().components.map(b=>b.custom_id),["ticket:resolver","ticket:fechar"]);
   assert.match(i.calls.at(-1).content,new RegExp(`<#${th.id}>`));
 });
 

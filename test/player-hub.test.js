@@ -192,7 +192,8 @@ test("Perfil remasterizado: HOLE LIST, Redes e Carreira (Minha conta e público)
   const me=await login(meId);
   const html=await (await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}})).text();
   for(const id of ["hole-list","ficha","redes","carreira","conquistas","historico","highlights"])assert.match(html,new RegExp(`id="${id}"`));
-  assert.match(html,/HOLE LIST/);
+  // Com algo faltando na ficha, o dono vê o atalho para completar no lugar do rótulo HOLE LIST (2 Jan 2027).
+  assert.match(html,/<section class="bh-pf-cx" id="ficha"><header class="bh-pf-h"><h2>Ficha<\/h2><a class="bh-pf-mais" href="\/minha-conta\/configuracoes">Completar<\/a>/);
   assert.match(html,/Adicionar site ou link/);
   assert.match(html,/Compartilhar cartão/);
   // Dono, 2026-12-06: no perfil só o botão Configurações; nada de editar a ficha ali.
@@ -222,7 +223,8 @@ test("Perfil remasterizado: HOLE LIST, Redes e Carreira (Minha conta e público)
   assert.equal((await realFetch(base+"/perfil/99999999999999999/cartao.png")).status,404);
   assert.doesNotMatch(html,/<script>(?!<\/)/,"nada de script inline");
   const pub=await (await realFetch(base+"/perfil/"+meId)).text();
-  assert.match(pub,/id="hole-list"/);
+  assert.match(pub,/id="hole-list"/);assert.match(pub,/HOLE LIST/);
+  assert.doesNotMatch(pub,/>Completar</,"visitante não vê o atalho de completar");
   assert.doesNotMatch(pub,/Adicionar site ou link/,"visitante não adiciona link");
   assert.doesNotMatch(pub,/Perfil competitivo<\/h2>/,"título Perfil competitivo saiu");
   assert.doesNotMatch(pub,/action="\/perfil\/handle"/,"visitante não edita");
@@ -287,7 +289,8 @@ test("Missões: XP fixo por campeonato, resgate uma vez só e passe de 5 em 5 qu
   assert.match(page,/data-mv-nv="30"/);
   assert.equal(missions.MISSOES.filter(m=>m.tipo==="diaria").length,5);
   assert.equal(missions.MISSOES.filter(m=>m.tipo==="semanal").length,5);
-  assert.match(page,/faltam [\d.]+ XP/);
+  assert.match(page,/<span data-mv-texto>Faltam <b>[\d.]+ XP<\/b><\/span>/,"quanto falta para o próximo nível");
+  assert.match(page,/class="bh-mv-info">Faltam [\d.]+ XP</,"e para cada prêmio do passe");
   // Menu do perfil (opção B): Nv ao lado do nome, XP que falta e o item Missões com o número
   assert.match(page,/class="bh-elo-nv">Nv \d+</);
   assert.match(page,/class="bh-elo-xp">Faltam [\d.]+ XP para o Nv \d+/);
@@ -318,6 +321,9 @@ test("Missões: XP fixo por campeonato, resgate uma vez só e passe de 5 em 5 qu
 test("Ranking de guildas mostra os prêmios da temporada",async()=>{
   const html=await (await realFetch(base+"/ranking?tipo=guildas")).text();
   assert.match(html,/Prêmios da temporada/);
-  assert.match(html,/3 caixas por membro do time/);
-  assert.match(html,/Só a vaga no exclusivo/);
+  const premios=html.match(/<ul class="bh-rk-premios-l">[\s\S]*?<\/ul>/)[0].replace(/<[^>]+>/g," ").replace(/\s+/g," ");
+  assert.match(premios,/Top 1 3 caixas por membro do time \+ vaga no exclusivo/);
+  assert.match(premios,/Top 2 2 caixas por membro do time \+ vaga no exclusivo/);
+  assert.match(premios,/Top 3 1 caixa por membro do time \+ vaga no exclusivo/);
+  assert.match(premios,/Top 4 ao 12 Vaga no campeonato exclusivo $/,"do 4º ao 12º só a vaga");
 });

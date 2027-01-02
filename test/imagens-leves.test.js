@@ -22,11 +22,12 @@ const store=require("../src/store");
 const {assetUrl}=require("../src/static-assets");
 const {createHttp}=require("../src/http");
 
-const GAMES=["fate-trigger","valorant","superhero","gta-vi","free-fire","fortnite","capa-hero"];
+const GAMES=["fate-trigger","valorant","superhero","gta-vi","free-fire","fortnite","el-rush","capa-hero"];
 const IMAGES=path.join(__dirname,"..","web","images");
 const NEW_FILES=[
   ...GAMES.flatMap(g=>[`jogo-${g}-600.webp`,`jogo-${g}-cover.webp`]),
-  ...fs.readdirSync(IMAGES).filter(f=>/^tipo-.*(?<!-800)\.webp$/.test(f)).map(f=>f.replace(/\.webp$/,"-800.webp")),
+  // Cada arte de tipo de campeonato tem a de 800 px e a de 320 px (celular).
+  ...fs.readdirSync(IMAGES).filter(f=>/^tipo-.*(?<!-800|-320)\.webp$/.test(f)).flatMap(f=>[800,320].map(w=>f.replace(/\.webp$/,`-${w}.webp`))),
   "painel-optimizer-simbolo-128.webp","painel-core-simbolo-128.webp","painel-anticheat-simbolo-128.webp",
   "hermes-logo-96.webp","vct-champions-istanbul.webp"];
 
@@ -47,16 +48,19 @@ test("versões reduzidas existem e estão liberadas no site; originais continuam
   for(const f of NEW_FILES){
     assert.ok(fs.existsSync(path.join(IMAGES,f)),f+" existe");
     assert.doesNotThrow(()=>assetUrl("images/"+f),f+" registrada em PUBLIC_FILES (src/static-assets.js)");
-    const original=f.replace(/-(600|cover|800|128|96)\.webp$/,".webp").replace("istanbul.webp","istanbul.jpg");
+    const original=f.replace(/-(600|cover|800|320|128|96)\.webp$/,".webp").replace("istanbul.webp","istanbul.jpg");
     assert.ok(fs.existsSync(path.join(IMAGES,original)),original+" (original) continua");
   }
 });
 
-test("/ranking: carta da frente com prioridade alta e fotos do Discord em 128 px",async()=>{
+test("/ranking: capa do jogo escolhido com prioridade alta e fotos do Discord em 128 px",async()=>{
   const html=await page("/ranking");
-  const front=html.match(/<li class="bh-rk-slot is-front"[\s\S]*?<\/li>/)[0];
-  assert.match(front,/<img class="bh-gc-art"[^>]*fetchpriority="high"/);
-  assert.doesNotMatch(front,/loading="lazy"/);
+  // Uma capa só (dono, 1 Jan 2027, "Placa do jogo"): faixa leve no celular, placa no computador.
+  const capas=html.match(/<div class="bh-rk-faixa"[\s\S]*?<\/picture>/g)||[];
+  assert.equal(capas.length,1);
+  assert.match(capas[0],/<source media="\(max-width:760px\)" srcset="\/images\/jogo-[a-z-]+-faixa\.webp\?v=[^"]+">/);
+  assert.match(capas[0],/<img src="\/images\/jogo-[a-z-]+-(?:placa|600)\.webp\?v=[^"]+"[^>]*fetchpriority="high"/);
+  assert.doesNotMatch(capas[0],/loading="lazy"/);
   assert.match(html,/class="bh-rk-avatar" src="https:\/\/cdn\.discordapp\.com\/avatars\/5555555555555555555\/[a-f0-9]{32}\.webp\?size=128"/);
 });
 
@@ -71,8 +75,8 @@ test("/jogo/:id: módulos com prioridade alta e CSS próprio da escolha",async()
 test("/jogo/:id/campeonatos e /guildas: capa lateral e capa pequena usam as versões reduzidas",async()=>{
   const side=await page("/jogo/valorant/campeonatos");
   assert.match(side,/<img src="\/images\/jogo-valorant-600\.webp\?v=[^"]+" srcset="\/images\/jogo-valorant-thumb\.webp\?v=[^"]+ 400w, \/images\/jogo-valorant-600\.webp\?v=[^"]+ 600w" sizes="\(min-width:900px\) 220px, 180px" alt="" fetchpriority="high">/);
-  // Cartão do campeonato: arte de 800 px em tela 1x, a de 1200 continua no srcset para tela 2x.
-  assert.match(side,/<img src="\/images\/tipo-valorant-[a-z-]+-800\.webp\?v=[^"]+" srcset="[^"]+-800\.webp\?v=[^"]+ 800w, [^"]+ 1200w" sizes="\(max-width:899px\) 100vw, 520px"/);
+  // Cartão do campeonato: arte de 800 px em tela 1x, a de 1200 continua no srcset para tela 2x; no celular a miniatura de 320.
+  assert.match(side,/<img src="\/images\/tipo-valorant-[a-z-]+-800\.webp\?v=[^"]+" srcset="[^"]+-320\.webp\?v=[^" ]+ 320w, [^" ]+-800\.webp\?v=[^" ]+ 800w, [^" ]+ 1200w" sizes="\(max-width:899px\) 110px, 520px"/);
   // Caixa "Próxima copa": mesma arte de 800 px do cartão (uma vez só no cache), nunca a de 1200.
   const next=side.match(/class="bh-gx-next-art" src="([^"]+)"/);
   if(next)assert.match(next[1],/-800\.webp\?v=/);

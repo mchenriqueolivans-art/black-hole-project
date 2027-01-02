@@ -42,7 +42,7 @@ test("Minhas guildas: uma carta de jogo por guilda, que abre a guilda daquele jo
   assert.match(html,new RegExp(`class="bh-gc bh-gc--sm" href="/guilda/${Number(g.id)}" data-game="valorant"`),"a carta do jogo abre a guilda");
   assert.match(html,new RegExp(`class="bh-myg-open" href="/guilda/${Number(g.id)}"`),"e o botão também");
   assert.match(html,/<h2>Nébula Squad<\/h2>/);
-  assert.match(html,/♛ Líder/);
+  assert.match(html,/<span class="bh-myg-role bh-myg-role--lead">Líder<\/span>/);
   assert.match(html,/data-bh-open="guild-create"/,"botão Criar guilda");
   assert.match(html,/data-bh-open="guild-join"/,"botão Entrar com convite");
   assert.match(html,/Abrir guilda/);
@@ -74,10 +74,13 @@ test("Minhas guildas sem o link Ver todas as guildas",()=>{
   assert.doesNotMatch(at("/minhas-guildas",session(id),()=>myGuildsPage(session(id))),/Ver todas as guildas/);
 });
 
-test("ranking: sem pódio e sem a sinopse dos jogos nas cartas",()=>{
+test("ranking: sem pódio e sem a sinopse do jogo na placa",()=>{
   const {rankingPage}=require("../web/components/ranking");
   const html=rankingPage("valorant","jogadores");
   assert.doesNotMatch(html,/bh-rk-podium/);
-  assert.doesNotMatch(html,/bh-gc-intro/,"cartas sem a frase do jogo");
-  assert.match(html,/class="bh-rk-stage-search"/,"a busca fica junto da roda");
+  assert.doesNotMatch(html,/bh-gc-intro/,"sem a frase do jogo");
+  // Placa do jogo (dono, 1 Jan 2027): só o nome e a posição na fila, com a lista de jogos junto dela.
+  const placa=html.match(/<div class="bh-rk-faixa"[\s\S]*?<\/div>/)[0];
+  assert.match(placa,/<b>VALORANT<\/b><small>\d+ de \d+<\/small>/);
+  assert.match(placa,/<select aria-label="Escolher o jogo"/,"a lista de jogos fica na placa");
 });

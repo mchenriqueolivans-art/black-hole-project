@@ -50,7 +50,11 @@ test("banco v6 com guilda e convite reais continua funcionando após v7, v8, v9 
     store.run('INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(1,?,?)',owner,'owner');
     assert.equal(store.row('SELECT MAX(version) version FROM schema_migrations').version,6);
     migrations.runMigrations=original;
-    assert.deepEqual(original(store.db),[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73]);
+    const novas=original(store.db);
+    assert.ok(novas.length>=83,'todas as migrações depois da v6 rodam no banco antigo');
+    assert.deepEqual(novas,novas.map((_,i)=>7+i),'da v7 em diante, em ordem e sem pular nenhuma');
+    assert.deepEqual(novas,migrations.MIGRATIONS.map(m=>m.version).filter(v=>v>6));
+    assert.deepEqual(original(store.db),[],'rodar de novo não repete nada');
     assert.equal(store.row("SELECT photo_url FROM player_profiles LIMIT 1"),undefined);
     assert.equal(community.guild(1).description,'Dados preservados');
     assert.equal(community.guildMembers(1)[0].discord_id,owner);

@@ -11,6 +11,7 @@ const community=require("../src/community");
 const wallet=require("../src/wallet");
 const referrals=require("../src/referrals");
 const mp=require("../src/mercadopago");
+const {SENHA,comSenha}=require("./apoio-senha");
 
 let n=0;
 const user=()=>{const id="64000000000000"+(1000+(++n));community.syncDiscordProfile({id,username:"w"+n,global_name:"Carteira "+n});return id;};
@@ -51,10 +52,12 @@ test("saque: até o saldo, um pedido por vez, e a carteira mostra o pedido em an
   const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
   aged(r.id);
-  assert.throws(()=>wallet.withdraw(me,{amount:"40",pixKey:"529.982.247-25"}),/maior que o seu saldo/);
-  assert.throws(()=>wallet.withdraw(me,{amount:"5",pixKey:"529.982.247-25"}),/mínimo/);
-  wallet.withdraw(me,{amount:"20",pixKey:"529.982.247-25"});
-  assert.throws(()=>wallet.withdraw(me,{amount:"10",pixKey:"529.982.247-25"}),/já tem um saque/);
+  assert.throws(()=>wallet.withdraw(me,{amount:"20",pixKey:"529.982.247-25"}),/cadastre seu CPF e sua senha/);
+  comSenha(me,"529.982.247-25");
+  assert.throws(()=>wallet.withdraw(me,{amount:"40",pixKey:"529.982.247-25",senha:SENHA}),/maior que o seu saldo/);
+  assert.throws(()=>wallet.withdraw(me,{amount:"4,99",pixKey:"529.982.247-25",senha:SENHA}),/mínimo/);
+  wallet.withdraw(me,{amount:"20",pixKey:"529.982.247-25",senha:SENHA});
+  assert.throws(()=>wallet.withdraw(me,{amount:"10",pixKey:"529.982.247-25",senha:SENHA}),/já tem um saque/);
   const s=wallet.summary(me);
   assert.equal(s.available,1000);
   assert.equal(s.pendingWithdrawal.amount_cents,2000);
@@ -94,7 +97,8 @@ test("saque: o jogador cancela o próprio pedido em andamento (antes do Cofre tr
   const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
   aged(r.id);
-  const {id}=wallet.withdraw(me,{amount:"25",pixKey:"111.444.777-35"});
+  comSenha(me,"111.444.777-35");
+  const {id}=wallet.withdraw(me,{amount:"25",pixKey:"111.444.777-35",senha:SENHA});
   assert.equal(wallet.summary(me).available,500);
   assert.throws(()=>wallet.cancelWithdrawal(other,id),/não pode mais ser cancelado/,"só o dono cancela");
   wallet.cancelWithdrawal(me,id);
@@ -110,14 +114,18 @@ test("saque: o jogador cancela o próprio pedido em andamento (antes do Cofre tr
 test("saque só por CPF válido, um CPF por conta e o mesmo CPF não serve para outra conta",async()=>{
   const a=user(),b=user();
   for(const who of [a,b]){const r=await wallet.startDeposit(who,"50",{mp:fakeMp});wallet.applyVerifiedDeposit(pay(r.id));aged(r.id);}
-  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"meu@email.com"}),/CPF válido/,"e-mail não");
-  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"111.111.111-11"}),/CPF válido/,"CPF inválido");
-  const {id}=wallet.withdraw(a,{amount:"10",pixKey:"390.533.447-05"});
+  assert.throws(()=>comSenha(a,"meu@email.com"),/CPF válido/,"e-mail não");
+  assert.throws(()=>comSenha(a,"111.111.111-11"),/CPF válido/,"CPF inválido");
+  comSenha(a,"390.533.447-05");
+  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"111.111.111-11",senha:SENHA}),/CPF válido/,"CPF inválido também não no saque");
+  const {id}=wallet.withdraw(a,{amount:"10",pixKey:"390.533.447-05",senha:SENHA});
   wallet.cancelWithdrawal(a,id);
-  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"529.982.247-25"}),/já está ligada ao CPF 390\.\*\*\*/,"conta presa ao primeiro CPF");
-  wallet.withdraw(a,{amount:"10",pixKey:""});
+  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"529.982.247-25",senha:SENHA}),/já está ligada ao CPF 390\.\*\*\*/,"conta presa ao primeiro CPF");
+  wallet.withdraw(a,{amount:"10",pixKey:"",senha:SENHA});
   assert.equal(wallet.summary(a).withdrawals[0].pix_key,"390.***.***-05","sem digitar, usa o CPF ligado");
-  assert.throws(()=>wallet.withdraw(b,{amount:"10",pixKey:"39053344705"}),/outra conta/);
+  assert.throws(()=>comSenha(b,"39053344705"),/outra conta/);
+  comSenha(b);
+  assert.throws(()=>wallet.withdraw(b,{amount:"10",pixKey:"39053344705",senha:SENHA}),/ligada ao CPF/,"nem com senha própria saca para o CPF do outro");
 });
 
 test("depositar e sacar: só a lista liberada (dono + ADM), os outros só veem",()=>{

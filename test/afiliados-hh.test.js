@@ -196,7 +196,7 @@ test("revisão: cookie com o próprio código não vai para a loja",async()=>{
   }finally{server.close();}
 });
 
-test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",async()=>{
+test("/afiliados: dock com 6 seções no mesmo desenho, código HH, a liberar e Como funciona",async()=>{
   const {createHttp}=require("../src/http");
   const server=createHttp();if(!server.listening)await once(server,"listening");
   const base="http://127.0.0.1:"+server.address().port;
@@ -206,7 +206,7 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     const s=community.newSession(aff,false);
     // Dono, 16 Dez 2026: quem ainda n\u00e3o aceitou abre direto no convite do HIDRA.
     const antes=await (await fetch(base+"/afiliados",{headers:{Cookie:"winnerscup_session="+s.token}})).text();
-    assert.match(antes,/data-aff data-aff-start="hh"/,"sem aceite, abre no convite do HIDRA");
+    assert.match(antes,/<div class="[^"]*" data-aff [^>]*data-aff-start="hh"/,"sem aceite, abre no convite do HIDRA");
     hh.acceptTerms(aff);
     const r=await fetch(base+"/afiliados",{headers:{Cookie:"winnerscup_session="+s.token}});
     assert.equal(r.status,200);
@@ -214,17 +214,21 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     assert.match(html,/<title>BLACK HOLE<\/title>/);
     assert.match(html,/<nav class="bh-aff-dock"/);
     // Dono, 16 Dez 2026: HIDRA Otimizador e HIDRA Security viram abas da pr\u00f3pria /afiliados.
-    assert.match(html,/href="#hh" class="bh-aff-tab" data-aff-tab="hh"/,"aba HIDRA Otimizador fica na mesma p\u00e1gina");
-    assert.match(html,/href="#sec" class="bh-aff-tab is-sec" data-aff-tab="sec"/,"aba HIDRA Security fica na mesma p\u00e1gina");
-    assert.match(html,/class="bh-aff-panel bh-aff-hx bh-aff-secp" id="sec" data-aff-panel/,"painel do HIDRA Security existe");
-    for(const id of ["painel","convite","overlays","movimentacoes"])assert.match(html,new RegExp(`href="#${id}"[^>]*data-aff-tab="${id}"`));
-    for(const id of ["painel","hh","convite","overlays","movimentacoes"]){
-      assert.match(html,new RegExp(`<section class="bh-aff-panel(?: bh-aff-hx)?" id="${id}"`));
+    // Dono, 2 Jan 2027: todas as abas com o mesmo desenho; s\u00f3 a cor muda (data-cor).
+    assert.doesNotMatch(html,/data-aff-start/,"quem j\u00e1 aceitou abre no Painel");
+    const cores={painel:"ouro",hh:"verde",sec:"roxo",convite:"azul",movimentacoes:"prata",overlays:"rosa"};
+    assert.deepEqual([...html.matchAll(/data-aff-tab="([^"]+)"/g)].map(m=>m[1]).sort(),Object.keys(cores).sort());
+    for(const [id,cor] of Object.entries(cores)){
+      assert.match(html,new RegExp(`<a href="#${id}" class="bh-aff-tab[^"]*" data-cor="${cor}" data-aff-tab="${id}"`),"aba na mesma p\u00e1gina: "+id);
+      assert.match(html,new RegExp(`<section class="bh-aff-panel bh-af" id="${id}" data-aff-panel data-cor="${cor}"`),"painel existe: "+id);
     }
-    assert.match(html,/\/hh\/painel\.top/);
+    assert.match(html,/value="[^"]*\/hh\/painel\.top"/);
+    assert.match(html,/value="[^"]*\/hh\/painel\.top\?ir=security"/,"o link do Security leva o mesmo c\u00f3digo");
     assert.match(html,/@painel\.top/);
-    assert.equal((html.match(/class="bh-aff-howbtn" data-bh-open="aff-(?:hh-how|how-\d+)"/g)||[]).length,5,"Como funciona abre janela (a aba do Security tamb\u00e9m tem)");
-    assert.match(html,/R\$\s?6,57<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
+    const como=[...html.matchAll(/<button type="button" class="bh-(?:aff-howbtn|af-como)" data-bh-open="(aff-(?:hh-how|how-\d+))"/g)].map(m=>m[1]);
+    assert.equal(como.length,5,"Como funciona abre janela em todas as abas, menos Overlays (em breve)");
+    for(const id of como)assert.ok(html.includes(`<dialog class="bh-modal bh-aff-dialog bh-aff-info" id="${id}"`),"a janela existe: "+id);
+    assert.match(html,/<small>A liberar<\/small><span class="bh-aff-money"><span data-money>R\$\s?6,57<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••</);
     assert.match(html,/comprou o HIDRA/);
     assert.doesNotMatch(html,/data-aff-tab="configurar"/,"Configurar saiu da dock");
     assert.match(html,/class="bh-aff-chart"/,"gráfico de ganhos no Painel");

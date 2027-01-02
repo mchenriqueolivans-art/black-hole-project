@@ -316,10 +316,13 @@ test("jogador da escalação vincula Discord somente com aprovação do capitão
   assert.ok(player);
   store.setPlayerResult(t.id,r.id,1,player.id,2,1,ownerId,true);
   assert.equal(community.history(thirdId).find(x=>x.tournament_id===t.id).player_kills,2);
-  // Outro membro autenticado vê a estatística do jogador aprovado (coluna "Abates").
+  // Outro membro autenticado vê os abates do jogador aprovado, mas só do que já foi homologado.
   const applicantProfile=await realFetch(base+"/perfil/"+thirdId,{headers:{Cookie:stranger.cookie}});
   assert.equal(applicantProfile.status,200);
-  assert.match(await applicantProfile.text(),/Abates/);
+  const applicantHtml=await applicantProfile.text();
+  assert.match(applicantHtml,/<div class="bh-pf-nums">[\s\S]*?<b>\d+<\/b><span>abates?<\/span>/);
+  assert.match(applicantHtml,/class="bh-hist-meta">Queda \d+ · \d+ abates? · /);
+  assert.doesNotMatch(applicantHtml,/Vínculo seguro de jogadores/,"campeonato ainda sem homologação não aparece no perfil público");
   assert.equal((await realFetch(base+"/minha-conta",{headers:{Cookie:applicant.cookie}})).status,200);
 });
 test("organizador legitimamente autorizado usa painel; pagamentos seguem bloqueados",async()=>{

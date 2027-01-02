@@ -124,7 +124,7 @@ test("perfil: selos em WebP com srcset 192/256 (256 = tamanho do PNG original, p
     const n=nomes[i];
     assert.match(attr(tag,"src"),new RegExp(`^/images/${n}\\.webp\\?v=[0-9a-f]{16}$`),n);
     assert.match(attr(tag,"srcset"),new RegExp(`^/images/${n}-192\\.webp\\?v=[0-9a-f]{16} 192w, /images/${n}\\.webp\\?v=[0-9a-f]{16} 256w$`),n);
-    assert.equal(attr(tag,"sizes"),"86px");
+    assert.equal(attr(tag,"sizes"),"122px","o tamanho do selo na aba Conquistas (perfil.css, 2 Jan 2027)");
     assert.equal(attr(tag,"loading"),"lazy");
     assert.doesNotMatch(tag,/\.png/,"o perfil não pede mais o PNG");
   });

@@ -19,7 +19,9 @@ const store=require(path.join(appRoot,"src/store"));
 const context=require(path.join(appRoot,"src/request-context"));
 const {myAccount:onlyAccount,settingsPage}=require(path.join(appRoot,"web/components/account"));const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
 const {playerProfile}=require(path.join(appRoot,"web/components/profile"));
-const {competitiveBlock}=require(path.join(appRoot,"web/components/player-competitive"));
+const {jogos,conquistas}=require(path.join(appRoot,"web/components/player-competitive"));
+// Perfil em abas (dono, 2 Jan 2027): os jogos (Resumo) e as conquistas (aba própria) são blocos separados.
+const competitiveBlock=o=>jogos(o)+conquistas(o);
 let sequence=0;
 
 test.after(()=>{
@@ -36,8 +38,11 @@ function player(gameIds=["valorant"]){
   return {id,session:{userId:id,csrf:"fixture-csrf-token"}};
 }
 const pages=p=>[myAccount(p.session),playerProfile(p.id)];
-const competitive=html=>html.slice(html.indexOf('id="competitivo"'),html.indexOf('id="historico"'));
-const labels=html=>[...html.matchAll(/<label class="game-tab"[^>]*>([^<]+)<\/label>/g)].map(m=>m[1]);
+// Apelido comprido quebra com <wbr>; o texto é o mesmo.
+const competitive=html=>html.slice(html.indexOf('id="competitivo"'),html.indexOf('id="historico"')).replace(/<wbr>/g,"");
+// Uma carta por jogo ("Cartas com nome", dono, 2 Jan 2027); o nome do jogo abre o title da carta.
+const labels=html=>[...html.matchAll(/<li class="bh-carta"[^>]* title="([^"·]+?)(?: · [^"]*)?">/g)].map(m=>m[1]);
+const carta=(html,gameId)=>(html.match(new RegExp(`<li class="bh-carta" id="perfil-${gameId}"[\\s\\S]*?</li>`))||[""])[0].replace(/<wbr>/g,"");
 
 function addTournament(p,{title,official=false,round=1,gameId="valorant",win=true}={}){
   const inserted=store.run(`INSERT INTO tournaments(guild_id,owner_id,title,starts_at,mode,players_per_team,capacity,fee_cents,rounds,game_id,status)
@@ -78,18 +83,20 @@ test("official final records unlock Lenda only with a positive balance in each g
   });
 });
 
-test("one registered game produces one usable radio choice in both pages",()=>{
+test("one registered game produces one card in both pages",()=>{
   const p=player();
   for(const html of pages(p)){
     assert.deepEqual(labels(html),["VALORANT"]);
-    assert.match(competitive(html),/type="radio"[^>]+name="bh-cp"[^>]+checked/);
-    assert.match(competitive(html),/<fieldset[^>]*>/);
-    assert.match(competitive(html),/<legend[^>]*>[^<]*Jogo/);
+    // A carta já mostra tudo: não há mais escolha por rádio. O bloco continua com título e a arte com o nome do jogo.
+    assert.match(html,/id="competitivo" aria-labelledby="competitivo-title"/);
+    assert.match(competitive(html),/<h2 id="competitivo-title">(?:Meus jogos|Jogos)<\/h2>/);
+    assert.match(carta(html,"valorant"),/<img src="\/images\/[^"]+" alt="VALORANT"/);
+    assert.doesNotMatch(competitive(html),/type="radio"|data-cartas-ir/,"com um jogo só não há escolha nem setas");
     assert.match(competitive(html),/Nick valorant/);
     assert.match(competitive(html),/ID-valorant/);
     assert.doesNotMatch(competitive(html),/role="tablist"|role="tabpanel"/);
-    // Owner's add-profile select must still offer games not yet registered.
-    assert.doesNotMatch(competitive(html).split("</fieldset>")[0],/Fate Trigger|Super Hero/);
+    // Jogos sem perfil só aparecem no formulário de Configurações, nunca nas cartas.
+    assert.doesNotMatch(competitive(html),/Fate Trigger|Super Hero/);
   }
 });
 
@@ -97,10 +104,11 @@ test("three registered games render exactly their three profiles without duplica
   const p=player(["fate-trigger","valorant","superhero"]);
   for(const html of pages(p)){
     assert.deepEqual(labels(html),["Fate Trigger","Super Hero","VALORANT"]);
-    assert.equal((competitive(html).match(/class="game-panel"/g)||[]).length,3);
+    assert.equal((competitive(html).match(/class="bh-carta"/g)||[]).length,3);
     assert.equal((competitive(html).match(/class="award /g)||[]).length,6);
     assert.match(competitive(html),/Nick fate-trigger/);
     assert.match(competitive(html),/Nick superhero/);
+    for(const g of ["fate-trigger","valorant","superhero"])assert.match(carta(html,g),new RegExp(`Nick ${g}[\\s\\S]*ID-${g}`));
   }
 });
 
@@ -108,8 +116,8 @@ test("zero games has a truthful empty state and owner can create the first profi
   const p=player([]);
   for(const html of pages(p)){
     assert.deepEqual(labels(html),[]);
-    assert.match(competitive(html),/Nenhum perfil de jogo ainda/);
-    assert.doesNotMatch(competitive(html),/class="game-panel"|type="radio"/);
+    assert.match(competitive(html),/Nenhum jogo ainda/);
+    assert.doesNotMatch(competitive(html),/class="bh-carta"/);
     assert.equal((competitive(html).match(/class="award /g)||[]).length,6);
   }
   const own=myAccount(p.session);
@@ -151,7 +159,7 @@ test("six distinct awards keep manual control except for the automatic Lenda",()
   }
 });
 
-test("result graph and automatic Lenda follow the selected game's official balance",()=>{
+test("each game card shows its own official balance and Lenda unlocks with a positive balance in any game",()=>{
   const p=player(["valorant","fate-trigger"]);
   addTournament(p,{title:"Vitória oficial",official:true,gameId:"valorant",win:true});
   addTournament(p,{title:"Derrota oficial",official:true,gameId:"fate-trigger",win:false});
@@ -159,19 +167,21 @@ test("result graph and automatic Lenda follow the selected game's official balan
 
   for(const html of pages(p)){
     const area=competitive(html);
-    assert.equal((area.match(/class="game-result-chart"/g)||[]).length,2);
-    assert.match(area,/Desempenho oficial/);
-    assert.match(area,/Vitórias <b>1<\/b>/);
-    assert.match(area,/Derrotas <b>0<\/b>/);
-    assert.match(area,/Vitórias <b>0<\/b>/);
-    assert.match(area,/Derrotas <b>1<\/b>/);
-    assert.match(area,/class="game-result-head"><span>Desempenho oficial<\/span><strong>100%<\/strong>/);
-    assert.match(area,/class="game-result-head"><span>Desempenho oficial<\/span><strong>0%<\/strong>/);
-    assert.match(area,/data-auto-award="lenda-do-void"/);
-    assert.match(area,/data-game-states="0,1"/);
+    assert.equal((area.match(/class="bh-carta-res"/g)||[]).length,2);
+    assert.match(carta(html,"valorant"),/aria-label="Desempenho oficial: 1 vitória e 0 derrotas"><b>100%<\/b> 1V 0D</);
+    assert.match(carta(html,"fate-trigger"),/aria-label="Desempenho oficial: 0 vitórias e 1 derrota"><b>0%<\/b> 0V 1D</);
     const states=Object.fromEntries([...area.matchAll(/<div class="award ([^"]+)"[^>]*>[\s\S]*?<span class="award-title">([^<]+)<\/span>/g)].map(m=>[m[2],m[1]]));
     assert.equal(states.SUP,"is-unlocked");
-    assert.equal(states["Lenda do Void"],"is-locked");
+    // Sem seletor de jogo, a Lenda vale pelo saldo positivo em qualquer um dos jogos (2 Jan 2027).
+    assert.equal(states["Lenda do Void"],"is-unlocked");
+  }
+  // Só derrota oficial, mesmo com o título dado à mão: continua trancada, no Resumo e na aba Conquistas.
+  const semSaldo=player(["fate-trigger"]);
+  addTournament(semSaldo,{title:"Só derrota",official:true,gameId:"fate-trigger",win:false});
+  community.adminSetTitles(semSaldo.id,[{title:"Lenda do Void"}]);
+  for(const html of pages(semSaldo)){
+    assert.match(html,/<div class="award is-locked">(?:(?!<div class="award )[\s\S])*Lenda do Void/);
+    assert.match(html,/<li class="is-locked"><img[^>]*><span>Lenda do Void<\/span>/);
   }
   assert.match(playerProfile(p.id),/src="\/ui\/player\.js/);
 });
@@ -181,8 +191,11 @@ test("result graph summarizes a tied official record as fifty percent",()=>{
     gameProfiles:[{game_id:"valorant",nickname:"Defeat",ingame_id:"DEF#BR1",platform:"pc",region:"BR",photo_url:""}],
     records:{valorant:{wins:1,losses:1,total:2,legendUnlocked:false}},
   });
-  assert.match(html,/class="game-result-head"><span>Desempenho oficial<\/span><strong>50%<\/strong>/);
-  assert.doesNotMatch(html,/<strong>1 <span aria-hidden="true">×<\/span> 1<\/strong>/);
+  assert.match(html,/aria-label="Desempenho oficial: 1 vitória e 1 derrota"><b>50%<\/b> 1V 1D</);
+  // Sem partida oficial não inventa porcentagem.
+  const vazio=competitiveBlock({gameProfiles:[{game_id:"valorant",nickname:"Defeat",ingame_id:"DEF#BR1",platform:"pc",region:"BR",photo_url:""}],records:{}});
+  assert.match(vazio,/Sem partidas</);
+  assert.doesNotMatch(vazio,/\d%|\dV \dD/);
 });
 
 test("identity and professional facts precede competition, with one full-width history last",()=>{
@@ -207,7 +220,7 @@ test("identity and professional facts precede competition, with one full-width h
     assert.doesNotMatch(facts,/data-role=/);
     assert.doesNotMatch(html,/class="bh-pg-stats"|class="performance-strip"|class="bh-gp-stats"/);
     assert.doesNotMatch(competitive(html),/<dt>Guilda|<dt>Idade|<dt>Aparelho|<dt>País/);
-    assert.match(html,/data-blackhole data-bh-mode="dashboard"|data-void-hole|bh-dash-scene/);
+    assert.match(html,/<div class="bh-pf-ceu" aria-hidden="true"><\/div>/);
     assert.match(html,/Bio preservada/);
   }
 });
@@ -217,11 +230,16 @@ test("public history includes only homologated rounds once while account retains
   addTournament(p,{title:"Final pública",official:true});
   addTournament(p,{title:"Resultado privado"});
   const publicHtml=playerProfile(p.id);
-  assert.equal((publicHtml.match(/Final pública/g)||[]).length,1);
+  // Perfil em abas: uma vez em "Últimos campeonatos" (Resumo) e uma vez no histórico (Carreira), sem repetir em nenhum.
+  const vezes=(html,texto)=>{const i=html.indexOf('id="historico"'),n=x=>x.split(">"+texto+"<").length-1,corpo=html.slice(html.indexOf('id="resumo"'));
+    assert.ok(i>0);return [n(corpo.slice(0,corpo.indexOf('id="historico"'))),n(html.slice(i).split("<dialog")[0])];};
+  assert.deepEqual(vezes(publicHtml,"Final pública"),[1,1]);
+  assert.match(publicHtml,/<small>1 no total<\/small>/);
   assert.doesNotMatch(publicHtml,/Resultado privado/);
   const privateHtml=myAccount(p.session);
-  assert.equal((privateHtml.match(/Final pública/g)||[]).length,1);
-  assert.equal((privateHtml.match(/Resultado privado/g)||[]).length,1);
+  assert.deepEqual(vezes(privateHtml,"Final pública"),[1,1]);
+  assert.deepEqual(vezes(privateHtml,"Resultado privado"),[1,1]);
+  assert.match(privateHtml,/<small>2 no total<\/small>/);
   assert.match(privateHtml,/Aguardando resultado/);
 });
 
@@ -253,20 +271,22 @@ test("a competitive profile refuses external player photo links",()=>{
 test("player identity card uses the game photo and never falls back to Discord avatar",()=>{
   const avatar="https://cdn.example.test/discord-avatar.png";
   const noPhoto=competitiveBlock({gameProfiles:[{game_id:"valorant",nickname:"Defeat",ingame_id:"DEF#BR1",platform:"pc",region:"BR",photo_url:""}],extras:{},avatar});
-  assert.match(noPhoto,/class="game-player-card"/);
+  assert.match(noPhoto,/class="bh-carta"/);
   assert.doesNotMatch(noPhoto,/Perfil no VALORANT/);
-  assert.match(noPhoto,/class="game-player-placeholder"/);
-  assert.doesNotMatch(noPhoto,/discord-avatar\.png/);
-  assert.match(noPhoto,/>Plataforma</);
-  assert.match(noPhoto,/>Região</);
+  // Sem foto enviada, a carta usa a arte do jogo.
+  assert.match(noPhoto,/<div class="bh-carta-arte"><img src="\/images\/[^"]+" alt="VALORANT"/);
+  assert.doesNotMatch(noPhoto,/game-player-photo|discord-avatar\.png/);
+  assert.match(noPhoto,/class="game-player-meta">PC · BR</);
   const photoUrl="/uploads/jogadores/800000000000000009-"+"ab".repeat(16)+".png";
   const uploaded=competitiveBlock({gameProfiles:[{game_id:"valorant",nickname:"Defeat",ingame_id:"DEF#BR1",platform:"pc",region:"BR",photo_url:photoUrl}],extras:{},avatar});
   assert.match(uploaded,new RegExp(`class="game-player-photo" src="${photoUrl.replace(/[.]/g,"\\.")}"`));
-  assert.doesNotMatch(uploaded,/game-player-placeholder/);
+  assert.match(uploaded,/class="game-player-photo"[^>]*alt="Foto de Defeat"/);
+  assert.match(uploaded,/<span class="game-name">VALORANT<\/span>/,"com foto, o nome do jogo vai numa placa");
+  assert.doesNotMatch(uploaded,/<div class="bh-carta-arte"><img src="\/images\//);
   assert.equal((uploaded.match(/class="award /g)||[]).length,6);
-  // Valor externo antigo no banco: mostra o marcador, nunca busca a imagem de fora.
+  // Valor externo antigo no banco: mostra a arte do jogo, nunca busca a imagem de fora.
   const external=competitiveBlock({gameProfiles:[{game_id:"valorant",nickname:"Defeat",ingame_id:"DEF#BR1",platform:"pc",region:"BR",photo_url:"https://cdn.example.test/player-upload.png"}],extras:{},avatar});
-  assert.match(external,/class="game-player-placeholder"/);
+  assert.match(external,/<div class="bh-carta-arte"><img src="\/images\/[^"]+" alt="VALORANT"/);
   assert.doesNotMatch(external,/cdn\.example\.test/);
 });
 

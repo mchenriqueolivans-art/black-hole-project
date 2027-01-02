@@ -2,6 +2,11 @@
 // Cerebro do suporte (dono, 2026-12-12): entende, raciocina e responde so sobre a BLACK HOLE, dentro dos tickets.
 const test=require("node:test");
 const assert=require("node:assert/strict");
+// Os valores que o bot fala são conferidos com os do site; por isso um banco de teste, nunca o de verdade.
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),"bh-cerebro-"));
+process.env.DB_PATH=path.join(temp,"t.sqlite");
+test.after(()=>{require("../src/store").db.close();fs.rmSync(temp,{recursive:true,force:true});});
 const {responder,responderLote}=require("../src/bot/cerebro");
 const {aoMensagem,_test:{naCategoria}}=require("../src/bot/atendimento");
 
@@ -9,7 +14,7 @@ const topico=(msg,ctx={})=>responder(msg,ctx,{nome:"Ana"})?.topico??null;
 
 test("entende perguntas reais, com gíria e erro de digitação",()=>{
   const casos={
-    "como funciona o otimisador?":"opt.oque","o que é o hidra ac":"ac.oque","oq é o hidra core":"core.oque",
+    "o que é o otimisador?":"opt.oque","o que é o hidra ac":"ac.oque","oq é o hidra core":"core.oque",
     "aumenta fps?":"opt.fps","onde eu baixo o otimizadr":"opt.baixar","como baixo o antcheater":"ac.instalar",
     "otimizador da ban no valorant?":"opt.jogo","funciona no windows 7?":"opt.requisitos",
     "posso usar o otimizador antes do campeonato?":"opt.campeonato","o hidra espiona meu pc?":"ac.privacidade",
@@ -17,9 +22,19 @@ test("entende perguntas reais, com gíria e erro de digitação",()=>{
     "como inscrevo meu time no camp":"camp.inscrever","posso ter 2 guildas":"guilda.trocar","como faço pra cria uma guilda":"guilda.criar",
     "o camp é de graça?":"camp.custo","qual o link do site":"site.link","paguei o pix e nao liberou":"loja.pagamento",
     "sou streamer quero parceria":"parceria","qual seu nome?":"bot.quem","quem é vc":"bot.quem","vc é um bot?":"bot.quem",
-    "como mudo meu nome":"conta.editar","como faço parte da equipe?":"bh.staff","tenho que ser maior de idade?":"regras.idade","qual seu site":"site.link","aparece windows protegeu o computador":"smartscreen","como fecho o ticket":"ticket.fechar",
+    "como mudo meu nome":"conta.editar","como faço parte da equipe?":"bh.staff","tenho que ser maior de idade?":"regras.idade","aparece windows protegeu o computador":"smartscreen","como fecho o ticket":"ticket.fechar",
   };
   for(const [m,esperado] of Object.entries(casos))assert.equal(topico(m),esperado,m);
+});
+
+// Perguntas básicas do dono (12 Dez 2026): o bot precisa responder o assunto, não devolver "é uma destas?" nem só o "tudo bem".
+test("pergunta direta e comum recebe a resposta, não outra pergunta",async t=>{
+  for(const [m,esperado] of Object.entries({"como funciona o otimisador?":"opt.oque","como funciona o otimizador?":"opt.oque",
+    "qual seu site":"site.link","como baixo o hidra ac":"ac.instalar"}))await t.test(m,()=>assert.equal(topico(m),esperado));
+  await t.test("oi tudo bem? como baixo o hidra ac",()=>{
+    const r=responder("oi tudo bem? como baixo o hidra ac",{},{nome:"Ana"});
+    assert.equal(r.topico,"ac.instalar");assert.match(r.texto,/Tudo certo por aqui/);
+  });
 });
 
 test("reclamacao chama a equipe em vez de responder assunto errado",()=>{
@@ -31,7 +46,7 @@ test("reclamacao chama a equipe em vez de responder assunto errado",()=>{
 
 test("lembra o assunto: pergunta curta herda o produto anterior",()=>{
   const ctx={};
-  assert.equal(topico("como funciona o otimizador?",ctx),"opt.oque");
+  assert.equal(topico("o que é o otimizador?",ctx),"opt.oque");
   assert.equal(topico("e no notebook roda?",ctx),"opt.requisitos");
   assert.equal(topico("quanto custa?",ctx),"loja.preco");
 });
@@ -61,20 +76,41 @@ test("social: cumprimenta pelo nome, agradece, despede, chama humano quando pede
 
 test("cirúrgico: fora do projeto recusa, sem sentido pede para explicar, só '?' fica quieto",()=>{
   assert.match(responder("qual o melhor time de futebol",{}).texto,/BLACK HOLE|apps HIDRA/);
-  assert.match(responder("asdkjh qwe",{}).texto,/Não (entendi|peguei)/);
+  const ne=responder("asdkjh qwe",{});
+  assert.equal(ne.motivo,"nao_entendi");assert.equal(ne.topico,null);
+  assert.match(ne.texto,/Não peguei essa|Me perdi aqui|Quero te ajudar direito/);
   assert.equal(responder("?",{}),null);
   const sc=responder("vcs aceitam boleto parcelado no cartão da loja física",{});
   assert.ok(sc.chamarEquipe||sc.topico,"sem certeza vai para a equipe ou responde algo do projeto");
 });
 
-test("nunca inventa: respostas só citam o site oficial",()=>{
+/** Valores em centavos citados num texto: "R$ 2, 5 ou 10" = 200, 500, 1000. */
+const valores=txt=>[...txt.matchAll(/R\$\s?(\d[\d.]*(?:,\d{2})?(?:(?:, | ou )\d[\d.]*(?:,\d{2})?)*)/g)]
+  .flatMap(m=>m[1].split(/, | ou /)).map(v=>Math.round(Number(v.replace(/\./g,"").replace(",","."))*100));
+test("nunca inventa: respostas só citam o site oficial e valor só o que o site cobra",()=>{
+  // Preço de produto continua proibido. Estes são regras do site: o valor falado tem de ser o do código.
+  const pv=require("../src/partida-valendo"),aluguel=require("../src/guild-loans");
+  const regras={
+    "valendo.valor":pv.VALORES_FILA,"valendo.salacriar":[pv.MIN_CENTS,pv.MAX_CENTS],
+    "missoes.elite":[require("../src/missions").ELITE_PRECO],"guilda.alugar":[aluguel.MIN_RENT_CENTS,aluguel.MAX_RENT_CENTS],
+    "camp.criar":[require("../src/licensing").product(require("../src/criar-campeonato").SLUG).price_cents],
+  };
+  assert.deepEqual(valores("**R$ 2, 5 ou 50**, R$ 24,90 e R$ 1.000."),[200,500,5000,2490,100000]);
   const {TOPICOS}=require("../src/bot/cerebro/conhecimento");
   for(const t of TOPICOS)for(const r of [...t.resp,t.curta]){
     for(const url of r.match(/https?:\/\/\S+/g)||[])assert.match(url,/^https:\/\/blackholecup\.com\.br/,t.id);
     // limites de saque/deposito (cart.*) sao regra, nao preco
-    if(!t.id.startsWith("cart."))assert.doesNotMatch(r,/R\$\s?\d/,"sem preço fixo: "+t.id);
+    if(regras[t.id])for(const v of valores(r))assert.ok(regras[t.id].includes(v),`${t.id} fala ${v} centavos, que não é regra do site`);
+    // afil.convite tem o próprio teste, logo abaixo
+    else if(!t.id.startsWith("cart.")&&t.id!=="afil.convite")assert.doesNotMatch(r,/R\$\s?\d/,"sem preço fixo: "+t.id);
     assert.doesNotMatch(r,/hermes/i,"nas respostas o nome é só HIDRA: "+t.id);
   }
+});
+
+test("bônus de convite: o bot só promete o que o site paga (src/convite.js)",()=>{
+  const {TOPICOS}=require("../src/bot/cerebro/conhecimento"),{ELOS}=require("../src/convite");
+  const pagos=ELOS.flatMap(e=>[e.voce,e.ele]),t=TOPICOS.find(x=>x.id==="afil.convite");
+  for(const r of [...t.resp,t.curta])for(const v of valores(r))assert.ok(pagos.includes(v),`o bot fala em R$ ${v/100}: ${r}`);
 });
 
 // ---- ligação com o Discord
@@ -100,32 +136,65 @@ test("só fala dentro da categoria de atendimento",()=>{
 test("responde o membro no ticket e ignora outro servidor / outra categoria",async()=>{
   const m=fakeMsg({texto:"como baixo o anticheat"});
   assert.equal(await aoMensagem(m,CFG,store,{espera:1}),true);
-  assert.match(m.sent[0].content,/blackholecup\.com\.br\/hidra/);
+  assert.match(m.sent[0].content,/https:\/\/blackholecup\.com\.br\/launcher/,"o Anti-Cheat vem pelo launcher");
   assert.deepEqual(m.sent[0].allowedMentions.parse,[]);
   const fora=fakeMsg({texto:"como baixo o anticheat",guild:"123"});
   assert.equal(await aoMensagem(fora,CFG,store,{espera:1}),false);
-  const outra=fakeMsg({texto:"como baixo o anticheat",categoria:"999"});
-  assert.equal(await aoMensagem(outra,CFG,store,{espera:1}),false);
+  // Fora da categoria o bot nem lê, a não ser que o tópico seja um ticket registrado (o painel pode mudar de canal).
+  const semTicket={row:()=>undefined};
+  for(const thread of [true,false]){
+    const outra=fakeMsg({texto:"como baixo o anticheat",categoria:"999",thread});
+    assert.equal(await aoMensagem(outra,CFG,semTicket,{espera:1}),false);assert.equal(outra.sent.length,0);
+  }
+  const mudou=fakeMsg({texto:"como baixo o anticheat",categoria:"999"});
+  assert.equal(await aoMensagem(mudou,CFG,store,{espera:1}),true,"ticket registrado vale em qualquer canal");
+  const canalSolto=fakeMsg({texto:"como baixo o anticheat",categoria:"999",thread:false});
+  assert.equal(await aoMensagem(canalSolto,CFG,store,{espera:1}),false,"canal comum fora da categoria, nunca");
 });
 
-test("quando a equipe fala, o bot fica quieto naquele ticket",async()=>{
-  const canal="staff-"+(++seq);
-  await aoMensagem(fakeMsg({texto:"oi, já vou ver",staff:true,canal}),CFG,store,{espera:1});
-  const m=fakeMsg({texto:"como baixo o anticheat",canal});
-  assert.equal(await aoMensagem(m,CFG,store,{espera:1}),false);
+// Dono, 30 Dez 2026: no ticket o bot só para quando a equipe clica em "Resolver situação" (um "olá" da equipe não cala mais).
+const storeTicket=(uid,extra={})=>{const d={uid,tipo:"suporte",open:true,botao:true,...extra};return {d,row:()=>({value:JSON.stringify(d)})};};
+const rapido={espera:1,pausa:()=>0};
+test("ticket: a equipe falar não cala o bot; \"Resolver situação\" cala para todos e \"Ligar o bot\" traz de volta",async()=>{
+  const canal="staff-"+(++seq),st=storeTicket("1");
+  const diz=async(texto,staff=false)=>{const m=fakeMsg({texto,staff,canal});return [await aoMensagem(m,CFG,st,rapido),m.sent.length];};
+  assert.deepEqual(await diz("deixa comigo, já vou ver",true),[false,0],"conversa da equipe com o jogador: o bot não se mete");
+  assert.deepEqual(await diz("como baixo o anticheat"),[true,1]);
+  st.d.resolvendo="999";
+  assert.deepEqual(await diz("como baixo o anticheat"),[false,0],"a equipe assumiu: quieto com o jogador");
+  assert.deepEqual(await diz("como baixo o anticheat",true),[false,0],"e com a equipe");
+  st.d.resolvendo="";
+  assert.deepEqual(await diz("onde baixo o otimizador"),[true,1]);
+});
+
+test("clicaram em Resolver situação enquanto o bot digitava: a resposta não sai",async()=>{
+  const st=storeTicket("1"),m=fakeMsg({texto:"como baixo o anticheat",canal:"digita-"+(++seq)});
+  assert.equal(await aoMensagem(m,CFG,st,{espera:1,pausa:()=>{st.d.resolvendo="999";return 1;}}),false);
   assert.equal(m.sent.length,0);
 });
 
-test("quem abriu o ticket \u00e9 cliente mesmo sendo ADM; outro ADM no ticket cala o bot",async()=>{
+test("canal comum da categoria (sem ticket): mensagem da equipe cala o bot por 20 min",async()=>{
+  const canal="comum-"+(++seq),semTicket={row:()=>undefined};let agora=1e12;
+  const diz=async(texto,staff=false)=>{const m=fakeMsg({texto,staff,canal,thread:false});return [await aoMensagem(m,CFG,semTicket,{...rapido,agora:()=>agora}),m.sent.length];};
+  assert.deepEqual(await diz("oi, já vou ver",true),[false,0]);
+  assert.deepEqual(await diz("como baixo o anticheat"),[false,0]);
+  agora+=19*60_000;assert.deepEqual(await diz("como baixo o anticheat"),[false,0]);
+  agora+=2*60_000;assert.deepEqual(await diz("como baixo o anticheat"),[true,1]);
+});
+
+test("quem abriu o ticket \u00e9 cliente mesmo sendo ADM; com outro ADM no ticket, só \"Resolver situação\" cala o bot",async()=>{
   const canal="dono-"+(++seq);
-  const st={row:()=>({value:JSON.stringify({uid:"dono1",tipo:"suporte",open:true})})};
+  const st=storeTicket("dono1");
   const m=fakeMsg({texto:"otimizador",staff:true,canal});m.author.id="dono1";
   assert.equal(await aoMensagem(m,CFG,st,{espera:1}),true);
   assert.match(m.sent[0].content,/HIDRA Optimizer|otimizador/);
   const adm=fakeMsg({texto:"deixa comigo",staff:true,canal});adm.author.id="outro";
-  await aoMensagem(adm,CFG,st,{espera:1});
+  assert.equal(await aoMensagem(adm,CFG,st,{espera:1}),false);assert.equal(adm.sent.length,0);
   const m2=fakeMsg({texto:"hidra core",staff:true,canal});m2.author.id="dono1";
-  assert.equal(await aoMensagem(m2,CFG,st,{espera:1}),false);
+  assert.equal(await aoMensagem(m2,CFG,st,{espera:1}),true,"o cliente continua sendo atendido");
+  st.d.resolvendo="outro";
+  const m3=fakeMsg({texto:"hidra core",staff:true,canal});m3.author.id="dono1";
+  assert.equal(await aoMensagem(m3,CFG,st,{espera:1}),false);assert.equal(m3.sent.length,0);
 });
 
 test("s\u00f3 o nome do app = explica o app",()=>{
@@ -203,7 +272,7 @@ test("conversa: papo comum tem resposta propria e nao vira outro assunto",()=>{
   for(const [m,re] of Object.entries(casos)){const r=responder(m,{},{nome:"Ana"});assert.equal(r.topico,null,m);assert.match(r.texto,re,m);}
   assert.equal(responder("que saco, como faço pra sacar?",{}).topico,"cart.sacar");
   assert.equal(responder("como crio uma guilda",{}).topico,"guilda.criar");
-  const r=responder("oi tudo bem? como baixo o hidra ac",{},{nome:"Ana"});
+  const r=responder("oi tudo bem? como baixo o anticheat",{},{nome:"Ana"});
   assert.equal(r.topico,"ac.instalar");assert.match(r.texto,/Tudo certo por aqui/);
   const ctx={};const vistas=new Set();for(let i=0;i<3;i++)vistas.add(responder("tudo bem?",ctx,{nome:"Ana"}).texto);
   assert.ok(vistas.size>=2,"varia a resposta");

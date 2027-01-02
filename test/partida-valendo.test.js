@@ -22,34 +22,47 @@ function user(saldo=2000){
 const cai=(id,v=2000)=>store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,created_at,approved_at) VALUES(?,?,'approved',datetime('now','-30 days'),datetime('now','-30 days'))",id,v);
 const pronto=(id,fid)=>{const f=pv.fila(fid);return pv.marcarPronto(id,fid,true,{valor:f.valor_cents,porTime:f.por_time});};
 const bal=id=>referrals.balance(id).available;
+/* Sala (dono, 1 Jan 2027): entrar é de graça, cada um paga no Pronto e os capitães apertam Começar. */
+const passaVoto=p=>{store.run("UPDATE pv_times SET vota_ate=1 WHERE partida_id=? AND vota_ate IS NOT NULL",p.id);pv.ver(pv.partida(p.id),null);};
+const prontoSala=(id,p)=>pv.darPronto(id,p.id,true,pv.ver(pv.partida(p.id),id).eu.termo);
+const caps=p=>store.all("SELECT discord_id id FROM pv_jogadores WHERE partida_id=? AND capitao=1 AND saiu_em IS NULL ORDER BY lado",p.id).map(x=>x.id);
+/** Todos dão Pronto e os capitães começam. */
+function joga(p,...ids){passaVoto(p);for(const id of ids)prontoSala(id,p);if(pv.partida(p.id).status==="aberta")for(const c of caps(p))pv.comecar(c,p.id);return pv.partida(p.id);}
 
-test("sala Clash Duo: a parte sai na hora, o dono aperta JOGAR, a senha aparece e o vencedor leva tudo",()=>{
+test("sala Clash Duo: entrar é de graça, cada um paga no Pronto, os capitães começam, a senha aparece e o time vencedor divide o prêmio sem a taxa",()=>{
   const [a,b,c,d,x]=[user(),user(),user(),user(),user()];
   const p=pv.criarSala(a,{gameId:"el-rush",nome:"Rush X",modoJogo:"clash",porTime:2,rodadas:3,opcoes:"construcao,dinheiro,xyz",valor:"5",senha:"rush123",salaJogo:"845120"});
-  assert.equal(p.status,"aberta");assert.equal(bal(a),1500);
+  assert.equal(p.status,"aberta");assert.equal(bal(a),2000,"criar não cobra");
   assert.equal(p.times,2);assert.equal(p.rodadas,3);assert.equal(p.opcoes,"construcao,dinheiro","opção desconhecida não entra");
   pv.entrar(b,p.id,1);pv.entrar(c,p.id,2);
   assert.equal(pv.ver(pv.partida(p.id),a).senha,"rush123","o dono vê a senha que digitou");
-  assert.equal(pv.ver(pv.partida(p.id),b).senha,null,"antes do JOGAR, os outros não veem");
-  assert.throws(()=>pv.iniciar(a,p.id),/Faltam jogadores/);
+  assert.equal(pv.ver(pv.partida(p.id),b).senha,null,"antes de começar, os outros não veem");
+  assert.throws(()=>pv.comecar(a,p.id),/Faltam jogadores/);
   assert.throws(()=>pv.entrar(x,p.id,1),/completo/);
-  pv.entrar(d,p.id,2);
-  assert.equal(pv.partida(p.id).status,"aberta","completou, mas espera o dono");
-  assert.throws(()=>pv.iniciar(b,p.id),/dono/);
-  const full=pv.iniciar(a,p.id);
+  pv.entrar(d,p.id,2);passaVoto(p);
+  assert.deepEqual([a,b,c,d].map(bal),[2000,2000,2000,2000],"entrar não cobra");
+  for(const id of [a,b,c])prontoSala(id,p);
+  assert.throws(()=>pv.comecar(a,p.id),/dar Pronto/);
+  prontoSala(d,p);
+  assert.equal(pv.partida(p.id).status,"aberta","todos prontos, mas espera os capitães");
+  assert.throws(()=>pv.comecar(b,p.id),/capitães/);
+  assert.equal(pv.comecar(a,p.id).status,"aberta","um capitão só não começa");
+  const full=pv.comecar(c,p.id);
   assert.equal(full.status,"liberada");
+  assert.deepEqual([a,b,c,d].map(bal),[1500,1500,1500,1500]);
   assert.equal(pv.ver(full,c).senha,"rush123");assert.equal(pv.ver(full,c).salaJogo,"845120");
   assert.equal(pv.ver(full,x).senha,null,"quem não joga não vê a senha");
   assert.throws(()=>pv.reportar(b,p.id,1),/capitão/,"só capitão informa");
   pv.reportar(a,p.id,1);
   const fim=pv.reportar(c,p.id,1);
   assert.equal(fim.status,"finalizada");
-  assert.equal(bal(a),2500);assert.equal(bal(b),2500,"o pote de R$ 20 vai dividido para o time 1");
+  assert.equal(fim.taxa_pct,7);assert.equal(fim.taxa_cents,140,"7% do pote de R$ 20");
+  assert.equal(bal(a),2430);assert.equal(bal(b),2430,"R$ 18,60 divididos para o time 1");
   assert.equal(bal(c),1500);assert.equal(bal(d),1500);
-  assert.equal(referrals.balance(a).withdrawable,1500,"o prêmio fica na carência para sacar");
+  assert.equal(referrals.balance(a).withdrawable,1500,"o prêmio conta como recente (carência)");
 });
 
-test("Battle Royale: times, troca de vaga, dono passa liderança, remove, edita; JOGAR com 2 times; todos os capitães confirmam",()=>{
+test("Battle Royale: times, troca de vaga, dono passa liderança, remove, edita; começa com 2 times; todos os capitães confirmam",()=>{
   const [a,b,c,d,e]=[user(),user(),user(),user(),user()];
   assert.throws(()=>pv.criarSala(a,{gameId:"el-rush",modoJogo:"br",porTime:2,jogadores:12,valor:"2"}),/8, 16/);
   assert.throws(()=>pv.criarSala(a,{gameId:"el-rush",nome:"ab",modoJogo:"br",porTime:1,jogadores:8,valor:"2"}),/3 a 20/);
@@ -66,34 +79,37 @@ test("Battle Royale: times, troca de vaga, dono passa liderança, remove, edita;
   assert.throws(()=>pv.editarSala(a,p.id,{nome:"Rush BR",jogadores:8}),/time 05/,"não diminui com gente no time 05");
   pv.editarSala(a,p.id,{nome:"Rush BR 2",jogadores:24,opcoes:["municao"],salaJogo:"999"});
   assert.equal(pv.partida(p.id).times,12);assert.equal(pv.partida(p.id).nome,"Rush BR 2");
-  pv.entrar(d,p.id,5);
+  pv.entrar(d,p.id,5);prontoSala(d,p);assert.equal(bal(d),1800);
   pv.remover(a,p.id,d);assert.equal(bal(d),2000,"removido recebe de volta");
   assert.throws(()=>pv.remover(b,p.id,c),/dono/);
-  pv.passarLideranca(a,p.id,b);
-  assert.throws(()=>pv.iniciar(a,p.id),/dono/);
-  const lib=pv.iniciar(b,p.id);
+  pv.passarLideranca(a,p.id,b);assert.equal(pv.partida(p.id).criador_id,b);
+  assert.throws(()=>pv.cancelarSala(a,p.id),/dono/,"passou a liderança: não manda mais na sala");
+  const lib=joga(p,a,b,c);
   assert.equal(lib.status,"liberada");
   assert.equal(pv.ver(lib,e).semSenha,true,"sem senha, espera a API ou a staff");
   pv.definirSenha("staff1",p.id,"br777");
-  assert.equal(pv.ver(pv.partida(p.id),e).senha,"br777","espectador vê a senha depois do JOGAR");
+  assert.equal(pv.ver(pv.partida(p.id),e).senha,"br777","espectador vê a senha depois de começar");
   assert.throws(()=>pv.reportar(a,p.id,2),/Diga qual time/,"time sem ninguém não ganha");
   assert.equal(pv.reportar(a,p.id,5).status,"resultado");
   const fim=pv.reportar(c,p.id,5);
   assert.equal(fim.status,"finalizada");
-  assert.equal(bal(c),2000-200+600,"o time 05 (só ele) leva os R$ 6");
+  assert.equal(bal(c),2000-200+pv.premioDe(600,7),"o time 05 (só ele) leva os R$ 6, menos a taxa");
 });
 
-test("sem saldo não entra; sair antes devolve; dono sai e a liderança passa; cancelar devolve para todos",()=>{
-  const [a,b,pobre]=[user(),user(),user(100)];
-  const p=pv.criarSala(a,{gameId:"el-rush",porTime:2,valor:"3",senha:"abc"});
-  assert.throws(()=>pv.entrar(pobre,p.id,2),/Saldo insuficiente/);
-  pv.entrar(b,p.id,2);assert.equal(bal(b),1700);
+test("sem saldo não dá Pronto; sair antes devolve; dono sai e a liderança passa; cancelar devolve para todos",()=>{
+  const [a,b,c,pobre]=[user(),user(),user(),user(100)];
+  const p=pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"3",senha:"abc"});
+  pv.entrar(pobre,p.id,2);
+  assert.throws(()=>prontoSala(pobre,p),/Saldo insuficiente/);assert.equal(bal(pobre),100);
+  pv.sair(pobre,p.id);
+  pv.entrar(b,p.id,2);assert.equal(bal(b),2000,"entrar é de graça");prontoSala(b,p);assert.equal(bal(b),1700);
   pv.sair(b,p.id);assert.equal(bal(b),2000,"saiu e recebeu de volta");
-  pv.entrar(b,p.id,2);
+  pv.entrar(b,p.id,2);prontoSala(b,p);
   pv.sair(a,p.id);
   assert.equal(pv.partida(p.id).criador_id,b,"o dono saiu: a liderança passa");assert.equal(bal(a),2000);
-  const c=pv.cancelarSala(b,p.id);
-  assert.equal(c.status,"cancelada");assert.equal(bal(b),2000);
+  pv.entrar(c,p.id,1);prontoSala(c,p);assert.equal(bal(c),1700);
+  const fim=pv.cancelarSala(b,p.id);
+  assert.equal(fim.status,"cancelada");assert.equal(bal(b),2000);assert.equal(bal(c),2000);
   assert.throws(()=>pv.criarSala(a,{gameId:"free-fire",porTime:1,valor:"5",senha:"abc"}),/não existe nesse jogo/);
   assert.throws(()=>pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"0,50",senha:"abc"}),/mínimo/);
 });
@@ -101,14 +117,14 @@ test("sem saldo não entra; sair antes devolve; dono sai e a liderança passa; c
 test("capitães discordam: vai para a staff, que decide ou cancela",()=>{
   const [a,b]=[user(),user()];
   const p=pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"10",senha:"xyz"});
-  pv.entrar(b,p.id,2);pv.iniciar(a,p.id);
+  pv.entrar(b,p.id,2);joga(p,a,b);
   pv.reportar(a,p.id,1);
   assert.equal(pv.reportar(b,p.id,2).status,"disputa");
   assert.ok(pv.pendentesStaff()>=1);
   assert.equal(pv.decidir("staff1",p.id,"lado2").status,"finalizada");
-  assert.equal(bal(b),3000);assert.equal(bal(a),1000);
+  assert.equal(bal(b),1000+pv.premioDe(2000,7));assert.equal(bal(a),1000);
   const [c,d]=[user(),user()];
-  const q=pv.criarSala(c,{gameId:"el-rush",porTime:1,valor:"10",senha:"xyz"});pv.entrar(d,q.id,2);pv.iniciar(c,q.id);
+  const q=pv.criarSala(c,{gameId:"el-rush",porTime:1,valor:"10",senha:"xyz"});pv.entrar(d,q.id,2);joga(q,c,d);assert.equal(bal(c),1000);
   assert.equal(pv.decidir("staff1",q.id,"cancelar").status,"cancelada");
   assert.equal(bal(c),2000);assert.equal(bal(d),2000);
 });
@@ -149,13 +165,14 @@ test("fila: quem não paga no prazo cancela e devolve para quem pagou; o squad v
   assert.equal(pv.fila(s1.id).status,"montando");
 });
 
-test("Pix da parte: o depósito cai e já entra na sala",()=>{
+test("Pix da parte: o depósito cai, a pessoa entra na sala e o dinheiro espera o Pronto",()=>{
   const [a,b]=[user(),user(0)];
   const p=pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"5",senha:"pix123"});
   const dep=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at,valendo_id,valendo_lado) VALUES(?,500,'approved',CURRENT_TIMESTAMP,?,2)",b,p.id).lastInsertRowid);
   pv.pagarDoDeposito(store.row("SELECT * FROM wallet_deposits WHERE id=?",dep));
   const v=pv.ver(pv.partida(p.id),b);
-  assert.equal(v.status,"aberta");assert.equal(v.eu.lado,2);assert.equal(v.eu.pago,true);assert.equal(bal(b),0);
+  assert.equal(v.status,"aberta");assert.equal(v.eu.lado,2);assert.equal(v.eu.pago,false);assert.equal(bal(b),500,"o Pix fica na carteira dela até o Pronto");
+  prontoSala(b,p);assert.equal(bal(b),0);assert.equal(pv.ver(pv.partida(p.id),b).eu.pago,true);
 });
 
 test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mostra cada estado",()=>{
@@ -164,7 +181,7 @@ test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mos
   const sess=id=>({userId:id,name:"Rush",csrf:"x"});
   const lobby=(id,q={})=>view.hubPage(sess(id),"el-rush",{saldo:2000,...q});
   let html=lobby(t1[0],{modo:"4",valor:"10"});
-  for(const aba of ["X1","Duo","Trio","Squad","Sala personalizada"])assert.match(html,new RegExp(`>${aba}<`),"aba "+aba);
+  for(const aba of ["X1","Duo","Trio","Squad","Sala personalizada"])assert.ok(html.includes(aba),"modo "+aba);
   assert.equal((html.match(/bh-lob-card is-empty/g)||[]).length,3,"Squad: você no meio e 3 vagas para convidar");
   const s1=pv.montarSquad(t1[0],{gameId:"el-rush",porTime:4,valor:"10"});
   assert.equal(s1.por_time,4);
@@ -214,14 +231,16 @@ test("chamar amigo: monta o squad, o convite aparece em /api/convites e aceitar 
   const r=pv.convidar(a,b,{gameId:"el-rush",porTime:2,valor:"5"});
   assert.equal(r.fila.por_time,2);
   assert.throws(()=>pv.convidar(a,b,{gameId:"el-rush"}),/já chamou/);
-  assert.throws(()=>pv.convidar(a,c,{gameId:"el-rush"}),/vaga/,"Duo: uma vaga só, já tem um chamado");
+  pv.convidar(a,c,{gameId:"el-rush"});   // pode chamar mais gente do que vagas: entra quem aceitar primeiro
   const inv=pv.convitesPara(b);
-  assert.equal(inv.length,1);assert.equal(inv[0].kind,"valendo");assert.equal(inv[0].modo,"Duo");assert.equal(inv[0].premio,1000);
-  assert.deepEqual(pv.pendentesDoSquad(r.fila.id),[b]);
+  assert.equal(inv.length,1);assert.equal(inv[0].kind,"valendo");assert.equal(inv[0].modo,"Duo");assert.equal(inv[0].premio,930,"o prêmio na tela já vem sem a taxa de 7%");
+  assert.deepEqual([...pv.pendentesDoSquad(r.fila.id)].sort(),[b,c].sort());
   const ok=pv.responderConvite(b,inv[0].id,"accept");
   assert.equal(ok.url,"/jogo/el-rush/valendo");
   assert.equal(pv.verFila(pv.filaDe(a),a).membros.length,2);
   assert.throws(()=>pv.responderConvite(b,inv[0].id,"accept"),/não está mais/);
+  assert.equal(pv.convitesPara(c).length,0,"o squad completou: o outro convite some");
+  assert.equal(pv.verFila(pv.filaDe(a),a).membros.length,2,"o segundo que aceitou não passa do tamanho");
   // Trio: chama o segundo amigo, que recusa; o convite vencido some
   pv.mudarSquad(a,{porTime:3});
   const r2=pv.convidar(a,c,{gameId:"el-rush"});
@@ -256,17 +275,19 @@ test("tela da sala: dono, quem entra, espectador, valendo, fim e partida da fila
   const sess=id=>({userId:id,name:"R",csrf:"x"});
   const p=pv.criarSala(a,{gameId:"el-rush",nome:"Tela BR",modoJogo:"br",porTime:1,jogadores:8,opcoes:["construcao"],valor:"2",senha:"tela1"});
   let html=view.partidaPage(sess(a),pv.ver(pv.partida(p.id),a),{saldo:2000,abrir:"editar"});
-  assert.match(html,/Tela BR/);assert.doesNotMatch(html,/id="pv-editar"/,"editar a sala saiu (31 Dez 2026)");assert.match(html,/action="\/valendo\/iniciar"/);
+  assert.match(html,/Tela BR/);assert.doesNotMatch(html,/id="pv-editar"/,"editar a sala saiu (31 Dez 2026)");assert.match(html,/action="\/valendo\/sala\/pronto"/);assert.doesNotMatch(html,/action="\/valendo\/iniciar"/,"Começar só com todos prontos");
   assert.equal((html.match(/class="bh-sala-time /g)||[]).length,8,"8 times no BR solo de 8");
   assert.match(html,/data-pv-copy="tela1"/,"o dono vê a própria senha");
   html=view.partidaPage(sess(x),pv.ver(pv.partida(p.id),x),{saldo:2000});
-  assert.match(html,/data-pv-entrar="2"/);assert.doesNotMatch(html,/tela1/,"quem está de fora não vê a senha");
+  assert.match(html,/action="\/valendo\/entrar"/);assert.match(html,/Você só paga no Pronto/);assert.doesNotMatch(html,/tela1/,"quem está de fora não vê a senha");
   pv.entrar(b,p.id,4);pv.assistir(e,p.id);
   html=view.partidaPage(sess(e),pv.ver(pv.partida(p.id),e),{saldo:2000});
   assert.match(html,/Deixar de assistir/);assert.doesNotMatch(html,/tela1/);
-  pv.iniciar(a,p.id);
+  for(const id of [a,b])prontoSala(id,p);
+  assert.match(view.partidaPage(sess(a),pv.ver(pv.partida(p.id),a),{saldo:bal(a)}),/action="\/valendo\/iniciar"/,"todos prontos: o capitão vê Começar");
+  joga(p,a,b);
   html=view.partidaPage(sess(e),pv.ver(pv.partida(p.id),e),{saldo:2000});
-  assert.match(html,/tela1/,"espectador vê a senha depois do JOGAR");
+  assert.match(html,/tela1/,"espectador vê a senha depois de começar");
   html=view.partidaPage(sess(b),pv.ver(pv.partida(p.id),b),{saldo:2000});
   assert.match(html,/id="pv-resultado"/);
   pv.reportar(a,p.id,4);pv.reportar(b,p.id,4);

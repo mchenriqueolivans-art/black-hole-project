@@ -1,5 +1,5 @@
 "use strict";
-// 2026-11-23: seletor de jogo do ranking (capas + busca) e vídeos de highlight no perfil.
+// Seletor de jogo do ranking (placa com setas e lista, 1 Jan 2027) e vídeos de highlight no perfil.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const os=require("node:os"),path=require("node:path"),fs=require("node:fs");
@@ -14,30 +14,38 @@ const store=require("../src/store");
 const identity=require("../web/components/identity");
 const {rankingPage}=require("../web/components/ranking");
 const {GAMES}=require("../src/games");
+const {ranked}=require("../src/game-popularity");
 
 const cris="930000000000000001";
 community.syncDiscordProfile({id:cris,username:"cris_h",global_name:"CRIS",avatar:null});
 const profileOf=id=>JSON.parse(store.row("SELECT profile_json FROM user_accounts WHERE discord_id=?",id).profile_json||"{}");
 
-test("ranking: seletor com Geral, capa de cada jogo, busca e o jogo escolhido marcado",()=>{
+test("ranking: placa do jogo escolhido, setas para os vizinhos e lista com todos os jogos",()=>{
   const html=rankingPage("valorant","jogadores");
   assert.match(html,/id="ranking-jogos"/);
-  assert.match(html,/data-game-search="#ranking-jogos"/,"barra de busca ligada ao seletor");
-  assert.match(html,/data-game-search-empty/,"aviso quando a busca não acha nada");
-  assert.doesNotMatch(html,/bh-rk-game--all|>Geral</,"o card Geral foi removido do seletor");
-  assert.match(html,/class="bh-gc bh-gc--sm is-on" href="\/ranking\?tipo=jogadores&amp;jogo=valorant#ranking-jogos" data-game="valorant" aria-current="page"/,"mesma carta da aba Jogos, compacta");
-  assert.equal((html.match(/class="bh-gc bh-gc--sm/g)||[]).length,GAMES.length,"uma carta por jogo");
-  assert.match(html,/class="bh-rk-stage" data-rk-ring/,"roda de jogos com setas");
-  assert.match(html,/data-rk-prev/);assert.match(html,/data-rk-next/);
-  assert.match(html,/class="bh-rk-slot is-front"[^>]*data-name="VALORANT"/,"o jogo escolhido abre na frente da roda");
-  assert.match(html,/ui\/ranking-ring\.js/);
-  assert.equal((html.match(/class="bh-gc-on"/g)||[]).length,1,"só o jogo escolhido tem o selo");
-  assert.match(html,/Mostrando <b>VALORANT<\/b>/);
-  for(const g of GAMES)assert.match(html,new RegExp(`data-game-search-name="[^"]*${g.tag}`),"cada jogo pode ser achado pela sigla: "+g.tag);
-  assert.doesNotMatch(html,/bh-rk-filters/,"a fileira antiga de botões saiu");
-  // A troca Jogadores/Guildas mantém o jogo escolhido; jogo inválido cai no Geral.
-  assert.match(rankingPage("valorant","guildas"),/class="bh-gc bh-gc--sm is-on" href="\/ranking\?tipo=guildas&amp;jogo=valorant#ranking-jogos"/);
-  assert.match(rankingPage("<x>","jogadores"),/Mostrando <b>Geral<\/b>/);
+  // A lista nativa (todos os jogos, com leitor de tela e teclado) substituiu a roda e a busca (dono, 1 Jan 2027).
+  const placa=html.match(/<div class="bh-rk-faixa"[\s\S]*?<\/div>/)[0];
+  assert.match(placa,/^<div class="bh-rk-faixa" data-game="valorant" role="group" aria-label="Jogo do ranking">/);
+  const opcoes=[...placa.matchAll(/<option value="([^"]+)"( selected)?>([^<]+)<\/option>/g)];
+  assert.match(placa,/<select aria-label="Escolher o jogo"[^>]*data-rk-jogo>/);
+  assert.deepEqual(opcoes.map(o=>o[1]).sort(),GAMES.map(g=>"/ranking?tipo=jogadores&amp;jogo="+g.id).sort(),"uma opção por jogo");
+  assert.deepEqual(opcoes.filter(o=>o[2]).map(o=>o[3]),["VALORANT"],"só o jogo escolhido marcado");
+  assert.doesNotMatch(html,/>Geral<|Todos os jogos/,"sempre de um jogo: não há mais ranking geral");
+  // As setas levam ao jogo do lado, dando a volta, e são links comuns sem JavaScript.
+  const fila=ranked(),i=fila.findIndex(g=>g.id==="valorant"),lado=d=>fila[(i+d+fila.length)%fila.length];
+  for(const [d,classe,rotulo] of [[-1,"is-volta","Jogo anterior"],[1,"is-vai","Próximo jogo"]])
+    assert.ok(placa.includes(`<a class="${classe}" href="/ranking?tipo=jogadores&amp;jogo=${lado(d).id}" aria-label="${rotulo}: ${lado(d).name}">`),rotulo);
+  assert.match(placa,new RegExp(`<b>VALORANT</b><small>${i+1} de ${GAMES.length}</small>`));
+  assert.match(html,/src="\/ui\/ranking\.js/);
+  assert.doesNotMatch(html,/bh-rk-filters|data-rk-ring|data-game-search/,"roda, busca e fileira antiga de botões saíram");
+  // A troca Jogadores/Guildas mantém o jogo escolhido; jogo inválido cai no mais jogado.
+  assert.match(html,/href="\/ranking\?tipo=guildas&amp;jogo=valorant"/);
+  const guildas=rankingPage("valorant","guildas");
+  assert.match(guildas,/<option value="\/ranking\?tipo=guildas&amp;jogo=valorant" selected>/);
+  assert.match(guildas,/href="\/ranking\?tipo=guildas&amp;jogo=valorant" aria-current="page"/);
+  const invalido=rankingPage("<x>","jogadores");
+  assert.match(invalido,new RegExp(`class="bh-rk-faixa" data-game="${ranked()[0].id}"`));
+  assert.doesNotMatch(invalido,/<x>/);
 });
 
 test("highlights: só https, no máximo 4, preservados quando o formulário não manda o campo",()=>{

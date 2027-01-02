@@ -84,21 +84,25 @@ test("a home respeita a CSP: sem estilo nem script inline",async()=>{
   assert.doesNotMatch(res.headers.get("content-security-policy"),/unsafe-inline/);
 });
 
-test("início estático (dono, 20 Dez 2026): / leve, sem cena nem bibliotecas; Quero conhecer abre /inicio em nova guia",async()=>{
+test("início estático (dono, 20 Dez 2026; baralho de 30 Dez): / leve, sem cena nem bibliotecas; Conhecer o site abre /inicio",async()=>{
   const res=await get("/");
   assert.equal(res.status,200,"visitante vê o início");
   const html=await res.text();
   assert.match(html,/<html lang="pt-BR" class="bh-lite">/,"modo economia sempre");
-  assert.match(html,/href="\/inicio" target="_blank" rel="noopener"[^>]*>Quero conhecer/);
-  assert.match(html,/inicio-void\.webp/);assert.match(html,/fetchpriority="high"/);
+  // Dono, 30 Dez 2026: "Conhecer o site" abre a página completa na mesma guia.
+  assert.match(html,/<a class="bh-placa is-conhecer" href="\/inicio"><b>Conhecer o site<\/b>/);
+  assert.equal((html.match(/fetchpriority="high"/g)||[]).length,1,"só a carta da frente tem prioridade");
   assert.doesNotMatch(html,/data-void-hole|home-scroll|void-hole\.js|gsap|lenis|type="module"/,"nada de cena, rolagem animada ou bibliotecas");
   assert.doesNotMatch(html,/ style="/,"CSP: sem estilo inline");
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   assert.equal((await get("/inicio")).status,200,"a página completa também é aberta ao visitante");
-  // Vitrine dos jogos (dono, 21 Dez 2026, layout 3 do quadro): cada capa abre a página do jogo, mais "Ver todos".
+  // Cartas dos jogos (dono, 30 Dez 2026, layout "Baralho"): uma por jogo, cada uma abre a página do jogo mesmo sem JavaScript.
   const {GAMES}=require("../src/games");
-  assert.match(html,new RegExp(GAMES.length+" jogos · um só lugar"));
-  for(const g of GAMES)assert.match(html,new RegExp('class="bh-ini-jogo" href="/jogo/'+g.id+'"'),g.id);
-  assert.match(html,/class="bh-ini-jogo is-todos" href="\/campeonatos"><b>Ver todos<\/b>/);
-  assert.match(html,/srcset="\/images\/jogo-free-fire-cover\.webp\?v=[^"]+ 224w, \/images\/jogo-free-fire-600\.webp\?v=[^"]+ 600w"/,"capas leves");
+  assert.equal((html.match(/class="bh-car-capa /g)||[]).length,GAMES.length,"uma carta por jogo");
+  for(const g of GAMES)assert.match(html,new RegExp('class="bh-car-capa [^"]+" href="/jogo/'+g.id+'"[^>]* aria-label="'+g.name+'"'),g.id);
+  assert.match(html,/data-car-volta aria-label="Jogo anterior"/);assert.match(html,/data-car-vai aria-label="Próximo jogo"/);
+  assert.match(html,/<a class="bh-placa is-jogar" href="\/jogo\/[a-z-]+(?:\/valendo)?" data-car-jogar/);
+  assert.match(html,/<a class="bh-placa is-camp" href="\/jogo\/[a-z-]+\/campeonatos" data-car-camp/);
+  assert.match(html,/<nav class="bh-barra"[\s\S]*?href="\/campeonatos"/,"todos os jogos continuam a um toque");
+  assert.match(html,/srcset="\/images\/jogo-free-fire-thumb\.webp\?v=[^"]+ 400w, \/images\/jogo-free-fire-600\.webp\?v=[^"]+ 600w"/,"capas leves");
 });

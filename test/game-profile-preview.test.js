@@ -35,7 +35,8 @@ test.before(async()=>{
   sOrg=signIn(org,"Org",true);sMember=signIn(ana,"Ana",false);
   profiles.saveProfile(ana,"valorant",{nickname:"AnaVLR",ingameId:"Ana#BR1",platform:"pc",region:"br"});
   const t=store.createTournament({guildId:"3333333333333333333",ownerId:org,title:"Copa VLR",gameId:"valorant",
-    startsAt:"2027-01-01T00:00:00.000Z",mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:3});
+    startsAt:new Date(Date.now()+30*864e5).toISOString(), // sempre no futuro: o teste não vence com o calendário
+    mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:3});
   tourId=t.id;store.updateStatus(t.id,"open",org);
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
@@ -55,7 +56,7 @@ test("área de jogo mostra o jogo certo, com campeonato real e sem lista de joga
   const ft=await (await get("/jogo/fate-trigger/campeonatos",sOrg)).text();
   assert.doesNotMatch(ft,/Copa VLR/);
   assert.doesNotMatch(ft,/AnaVLR/);
-  assert.match(ft,/Nenhum campeonato publicado/);
+  assert.match(ft,/<strong>Nenhum campeonato agora<\/strong>/);
   // Jogo inexistente degrada com elegância.
   assert.equal((await get("/jogo/xadrez",sOrg)).status,404);
 });
@@ -73,9 +74,13 @@ test("card do campeonato usa o banner cadastrado e mantém a arte padrão como r
 test("cada jogo oferece módulos de campeonatos e guildas, com diretório isolado",async()=>{
   const guild=community.createGuild(ana,"Órbita VLR","ORB","Equipe de Valorant","valorant").guild;
   const chooser=await (await get("/jogo/valorant",sMember)).text();
-  assert.match(chooser,/<header class="bh-game-choose-head"><h1 class="bh-visually-hidden">Escolha um módulo<\/h1><p>Escolha o que você quer abrir\.<\/p>/);
+  assert.match(chooser,/<h1 class="bh-visually-hidden">VALORANT: escolha um módulo<\/h1>/);
   assert.doesNotMatch(chooser,/<h1>VALORANT<\/h1>|<h1>Jogos<\/h1>/,"nenhum título grande aparece sobre os módulos");
-  assert.equal((chooser.match(/class="bh-game-module"/g)||[]).length,2,"a entrada apresenta somente dois módulos");
+  assert.equal((chooser.match(/class="bh-game-module"/g)||[]).length,2,"a entrada abre dois módulos");
+  // Padrão do projeto (2 Jan 2027): a terceira placa, Partida Valendo, fica "Em breve" e sem link onde não está ligada.
+  assert.equal((chooser.match(/class="bh-game-module is-breve"/g)||[]).length,1);
+  assert.match(chooser,/<span class="bh-game-module is-breve" aria-disabled="true">[\s\S]*?PARTIDA VALENDO[\s\S]*?Em breve/);
+  assert.doesNotMatch(chooser,/href="\/jogo\/valorant\/valendo"/);
   assert.match(chooser,/class="bh-game-module" href="\/jogo\/valorant\/campeonatos"/);
   assert.match(chooser,/class="bh-game-module" href="\/jogo\/valorant\/guildas"/);
   assert.doesNotMatch(chooser,/Copa VLR|Órbita VLR/,"conteúdo só abre após escolher um módulo");
@@ -132,4 +137,12 @@ test("ADM iniciou (inscrições fechadas): some a contagem e aparece Em andament
   assert.match(cup,/Campeonato em andamento/);
   assert.match(cup,/Iniciado pela organização/,"antes da hora marcada, diz que a organização iniciou");
   assert.doesNotMatch(cup,/data-countdown=/);
+  // Depois da hora marcada: mostra quando começou, também sem contagem.
+  const marcada=store.row("SELECT starts_at FROM tournaments WHERE id=?",tourId).starts_at;
+  store.run("UPDATE tournaments SET starts_at=? WHERE id=?",new Date(Date.now()-3600e3).toISOString(),tourId);
+  try{
+    const depois=await (await get("/torneio/"+tourId+"?aba=guildas")).text();
+    assert.match(depois,/Campeonato em andamento<\/b><em>Começou /);
+    assert.doesNotMatch(depois,/Iniciado pela organização|data-countdown=/);
+  }finally{store.run("UPDATE tournaments SET starts_at=? WHERE id=?",marcada,tourId);}
 });

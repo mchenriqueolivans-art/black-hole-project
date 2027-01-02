@@ -55,7 +55,14 @@ test("soma Diário, Partida Valendo, quedas homologadas e mata-mata; em aberto e
   store.run("INSERT INTO bracket_matches(tournament_id,round,slot,a_reg,b_reg,winner_reg,decided_at) VALUES(?,1,0,?,?,?,'2026-12-04 10:00:00')",t.id,x,y,x);
   store.run("INSERT INTO bracket_matches(tournament_id,round,slot,a_reg,winner_reg,decided_at) VALUES(?,2,0,?,?,'2026-12-04 11:00:00')",t.id,x,x);
   assert.equal(rank.de(id).pontos,60,"venceu o jogo da chave; passar direto não conta");
-  assert.equal(referrals.playerLevel(id),0,"rank não libera bônus de convite");
+  // Bônus de convite por elo (dono, 2 Jan 2027, src/convite.js): chegar no elo jogando de graça não paga nada; só o lucro paga.
+  const quemConvidou="940000000000000002",community=require("../src/community"),convite=require("../src/convite");
+  for(const x of [id,quemConvidou])community.syncDiscordProfile({id:x,username:"u"+x.slice(-3)});
+  store.run("UPDATE user_accounts SET referred_by=? WHERE discord_id=?",quemConvidou,id);
+  const conv=convite.estado(id);
+  assert.deepEqual([conv.prox.key,conv.noElo],["prata",true],"já está no elo do primeiro bônus");
+  assert.equal(referrals.syncPlayer(id),0,"rank sozinho não libera bônus de convite");
+  assert.equal(store.row("SELECT COUNT(*) n FROM referral_rewards WHERE source_discord_id=?",id).n,0);
 });
 test("vitória no Diário vale os mesmos 30 pontos, e os 8 ícones existem",()=>{
   const id="940000000000000099",ins=(sql,...a)=>Number(store.run(sql,...a).lastInsertRowid);

@@ -11,6 +11,7 @@ const community=require("../src/community");
 const store=require("../src/store");
 const loans=require("../src/guild-loans");
 const {guildPage}=require("../web/components/guilds");
+const {SENHA,comSenha}=require("./apoio-senha");
 let counter=0;
 function user(name){const id=String(730000000000000000n+BigInt(++counter));community.syncDiscordProfile({id,username:"jog"+counter,global_name:name||"Jogador "+counter});return id;}
 function guild(){const owner=user();const {guild:g}=community.createGuild(owner,"Guilda "+counter,"G"+counter,"Equipe","valorant");return {g,owner};}
@@ -57,11 +58,13 @@ test("alugar membro: reserva o valor, divide 88/10/2 ao aceitar e devolve ao rec
  const page=guildPage(g,session(bob),{tab:"membros"});
  assert.match(page,/data-bh-open="pick-/);assert.match(page,/PEDIR EMPRESTADO/);assert.match(page,/ALUGAR MEMBRO/);
  assert.match(page,/name="kind" value="rent"/);assert.match(page,/name="price"/);
- assert.throws(()=>loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:2,unit:"d",message:"camp sábado"}),/Saldo insuficiente/);
+ assert.throws(()=>loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:2,unit:"d",message:"camp sábado"}),/cadastre seu CPF e sua senha/);
+ comSenha(bob);comSenha(ana);
+ assert.throws(()=>loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:2,unit:"d",message:"camp sábado",senha:SENHA}),/Saldo insuficiente/);
  deposit(bob,10000);
  assert.equal(avail(bob),10000);
- assert.throws(()=>loans.request(bob,g.id,ana,{kind:"rent",price:"2",duration:2,unit:"d",message:"camp sábado"}),/mínimo/);
- const {id}=loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:2,unit:"d",message:"camp sábado"});
+ assert.throws(()=>loans.request(bob,g.id,ana,{kind:"rent",price:"2",duration:2,unit:"d",message:"camp sábado",senha:SENHA}),/mínimo/);
+ const {id}=loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:2,unit:"d",message:"camp sábado",senha:SENHA});
  assert.equal(avail(bob),5000,"valor fica reservado");
  assert.match(guildPage(g,session(bob),{tab:"membros"}),/Seus pedidos para esta guilda/);
  const n=guildPage(g,session(ana),{tab:"notificacoes"});
@@ -70,12 +73,12 @@ test("alugar membro: reserva o valor, divide 88/10/2 ao aceitar e devolve ao rec
  loans.decide(g.id,owner,id,false);
  assert.equal(avail(bob),10000);assert.equal(avail(ana),0);
  // cancelar: volta inteiro
- const c=loans.request(bob,g.id,ana,{kind:"rent",price:"30",duration:5,unit:"h",message:"treino"});
+ const c=loans.request(bob,g.id,ana,{kind:"rent",price:"30",duration:5,unit:"h",message:"treino",senha:SENHA});
  assert.equal(avail(bob),7000);
  assert.throws(()=>loans.cancel(ana,c.id),/não está mais esperando/);
  loans.cancel(bob,c.id);assert.equal(avail(bob),10000);
  // aceito: sai 50, jogador 45, líder 5 (na carência para sacar)
- const a=loans.request(bob,g.id,ana,{kind:"rent",price:"50,00",duration:2,unit:"d",message:"campeonato"});
+ const a=loans.request(bob,g.id,ana,{kind:"rent",price:"50,00",duration:2,unit:"d",message:"campeonato",senha:SENHA});
  loans.decide(g.id,owner,a.id,true);
  assert.equal(avail(bob),5000);assert.equal(avail(ana),4400);assert.equal(avail(owner),500);
  assert.equal(Number(store.row("SELECT amount_cents v FROM guild_rent_payments WHERE loan_id=? AND role='platform'",a.id).v),100,"2% da BLACK HOLE");
@@ -85,13 +88,13 @@ test("alugar membro: reserva o valor, divide 88/10/2 ao aceitar e devolve ao rec
  const third=guild();join(third.g,third.owner,user());
  const cara=community.guildMembers(third.g.id).find(m=>m.discord_id!==third.owner).discord_id;
  community.createGuild(ana,"Ana Squad","AN"+counter,"Equipe","fortnite");
- assert.throws(()=>loans.request(ana,third.g.id,cara,{kind:"rent",price:"10",duration:1,unit:"d",message:"teste"}),/Saldo insuficiente/);
+ assert.throws(()=>loans.request(ana,third.g.id,cara,{kind:"rent",price:"10",duration:1,unit:"d",message:"teste",senha:SENHA}),/Saldo insuficiente/);
  // estorno do depósito de quem alugou desfaz o pagamento
  const back=loans.reverseForChargeback({id:1,discord_id:bob,approved_at:null},()=>false);
  assert.deepEqual(back,[a.id]);
  assert.equal(avail(ana),0);assert.equal(avail(owner),0);assert.equal(avail(bob),10000);
  // pedido sem resposta vence em 7 dias e o valor volta
- const e=loans.request(bob,g.id,ana,{kind:"rent",price:"20",duration:1,unit:"d",message:"vai vencer"});
+ const e=loans.request(bob,g.id,ana,{kind:"rent",price:"20",duration:1,unit:"d",message:"vai vencer",senha:SENHA});
  store.run("UPDATE guild_loan_requests SET created_at=? WHERE id=?",Date.now()-8*86400000,e.id);
  assert.equal(avail(bob),10000);
  assert.throws(()=>loans.decide(g.id,owner,e.id,true),/venceu/);
@@ -99,9 +102,9 @@ test("alugar membro: reserva o valor, divide 88/10/2 ao aceitar e devolve ao rec
 
 test("aluguel recebido na carência não pode ser doado adiante",()=>{
  const {g,owner}=guild(),ana=user("Ana2");join(g,owner,ana);
- const bob=guild().owner;
+ const bob=guild().owner;comSenha(bob);comSenha(ana);
  store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,'approved',datetime('now','-30 days'))",bob,10000);
- const r=loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:1,unit:"d",message:"campeonato"});
+ const r=loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:1,unit:"d",message:"campeonato",senha:SENHA});
  loans.decide(g.id,owner,r.id,true);
- assert.throws(()=>require("../src/doacoes").give(ana,bob,1000),/Saldo insuficiente/);
+ assert.throws(()=>require("../src/doacoes").give(ana,bob,1000,{senha:SENHA}),/Saldo insuficiente/);
 });
