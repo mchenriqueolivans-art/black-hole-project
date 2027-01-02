@@ -23,6 +23,7 @@ const ID=/^\d{16,22}$/;
 const KEY_RE=/^bhc_[A-Za-z0-9_-]{43}$/;
 const PER_DAY=()=>Math.max(1,Math.min(500,Number(process.env.HIDRA_COLAB_POR_DIA)||40));
 const MAX_BATCH=100;
+const mesmoNome=v=>String(v||"").normalize("NFC").trim().toLowerCase();
 const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f]/g," ").trim().slice(0,n);
 const COLAB_ROLE_ID="1580442651528798369";
 const role=()=>COLAB_ROLE_ID;
@@ -78,6 +79,14 @@ function sentToday(discordId,now=Date.now()){
   ensure();
   return Number(store.row("SELECT COUNT(*) n FROM hidra_colab_envios WHERE discord_id=? AND created_at>? AND created_at<=?",String(discordId),now-86400000,now).n);
 }
+/** O .dll de que este .exe depende, se a pessoa ainda não o mandou (os envios ficam até 90 dias no cofre). */
+function oQueFalta(discordId,data,now=Date.now()){
+  const nome=require("./hidra-falta").dllQueFalta(data);
+  if(!nome)return null;
+  const jaMandou=store.all("SELECT DISTINCT name FROM hidra_colab_envios WHERE discord_id=? AND created_at>?",String(discordId),now-90*86400000)
+    .some(r=>mesmoNome(r.name)===mesmoNome(nome));
+  return jaMandou?null:nome;
+}
 /** Guarda o arquivo no cofre, registra quem mandou e põe na frente da fila do VirusTotal. */
 function enviar(discordId,data,{name="",note="",via="site",now=Date.now()}={}){
   ensure();
@@ -91,7 +100,8 @@ function enviar(discordId,data,{name="",note="",via="site",now=Date.now()}={}){
   store.run("INSERT INTO hidra_colab_envios(sha256,discord_id,name,note,via,size,created_at) VALUES(?,?,?,?,?,?,?)",
     sha,String(discordId),clip(name,160)||"arquivo",clip(note,300),via==="api"?"api":"site",data.length,now);
   try{require("./hidra-virustotal").enqueue(sha,{priority:0,reason:"colab",name:clip(name,160),now});}catch{/* VT desligado */}
-  return {sha256:sha,ja_tinha:Boolean(r.already),...consultar(sha)};
+  const falta=oQueFalta(discordId,data,now);
+  return {sha256:sha,ja_tinha:Boolean(r.already),...consultar(sha),...(falta?{falta}:{})};
 }
 
 // ---- consultar --------------------------------------------------------------------------------------------------

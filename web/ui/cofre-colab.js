@@ -13,7 +13,24 @@
   var out=document.getElementById("bh-colab-progress");
   var meta=document.querySelector('meta[name="bh-csrf"]');
   var drop=form&&form.querySelector(".bh-colab-drop");
-  var busy=false,sent=0;
+  var faltaBox=document.getElementById("bh-colab-falta");
+  var faltaList=document.getElementById("bh-colab-falta-list");
+  var busy=false,sent=0,names={},missing=[];
+
+  function key(name){return String(name||"").normalize("NFC").trim().toLowerCase();}
+  // Painel no meio da tela com o .dll que ficou para trás (o que veio no mesmo envio não conta).
+  function showMissing(){
+    var seen={},list=missing.filter(function(m){var k=key(m.falta);if(names[k]||seen[k])return false;seen[k]=true;return true;});
+    if(!list.length||!faltaBox||!faltaBox.showModal)return list;
+    faltaList.textContent="";
+    list.forEach(function(m){
+      var li=document.createElement("li"),b=document.createElement("b"),s=document.createElement("small");
+      b.textContent=m.falta;s.textContent="usado por "+m.exe;
+      li.appendChild(b);li.appendChild(s);faltaList.appendChild(li);
+    });
+    if(!faltaBox.open)faltaBox.showModal();
+    return list;
+  }
 
   function line(name,text,cls){
     var li=document.createElement("li");
@@ -32,7 +49,8 @@
       .then(function(r){return r.json().catch(function(){return {ok:false,mensagem:"Resposta estranha do site ("+r.status+")."};});})
       .then(function(d){
         if(!d||!d.ok){status.textContent=(d&&d.mensagem)||"Não deu para mandar.";status.parentNode.className="is-bad";return;}
-        sent++;
+        sent++;names[key(file.name)]=true;
+        if(d.falta)missing.push({falta:d.falta,exe:file.name});
         status.textContent=(d.ja_tinha?"Já estava no cofre · ":"Guardado · ")+(LABEL[d.veredito]||d.veredito)+" · "+(d.texto||"");
         status.parentNode.className=/cheat|malicioso/.test(d.veredito)?"is-bad":"is-ok";
       })
@@ -40,10 +58,12 @@
   }
   function run(files){
     if(busy||!files||!files.length)return;
-    busy=true;out.textContent="";sent=0;
+    busy=true;out.textContent="";sent=0;names={};missing=[];
     var list=Array.prototype.slice.call(files,0,20),i=0;
     (function next(){
-      if(i>=list.length){busy=false;if(sent)line("Pronto","Recarregue a página para ver na lista de envios.","is-ok");return;}
+      if(i>=list.length){busy=false;
+        showMissing().forEach(function(m){line("Falta: "+m.falta,"Envie também: é a parte com o código do "+m.exe+".","is-warn");});
+        if(sent)line("Pronto","Recarregue a página para ver na lista de envios.","is-ok");return;}
       send(list[i++]).then(next);
     })();
   }
@@ -54,6 +74,11 @@
       ["dragleave","drop"].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.remove("is-over");});});
       drop.addEventListener("drop",function(e){if(e.dataTransfer&&e.dataTransfer.files)run(e.dataTransfer.files);});
     }
+  }
+  if(faltaBox){
+    Array.prototype.forEach.call(faltaBox.querySelectorAll("[data-falta-close]"),function(b){b.addEventListener("click",function(){faltaBox.close();});});
+    faltaBox.addEventListener("click",function(e){if(e.target===faltaBox)faltaBox.close();});
+    faltaBox.addEventListener("close",function(){if(input)input.focus();});
   }
   var dialog=document.getElementById("bh-colab-api");
   var open=document.querySelector("[data-api-open]");

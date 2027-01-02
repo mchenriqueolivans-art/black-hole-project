@@ -55,7 +55,7 @@ function apiBox(session,newKey){
       <div class="bh-colab-api-route"><code>GET /api/cofre/consulta?sha256=HASH</code><span>Veredito pela impressão digital do arquivo.</span></div>
       <div class="bh-colab-api-route"><code>POST /api/cofre/consulta</code><span>Consulta de até ${C.MAX_BATCH} impressões digitais por pedido.</span></div>
       <div class="bh-colab-api-route"><code>GET /api/cofre/consulta?nome=NOME</code><span>Consulta por nome de programa, janela, driver ou arquivo.</span></div>
-      <div class="bh-colab-api-route"><code>POST /api/cofre/enviar</code><span>Envia um arquivo de até 25 MB para análise.</span></div>
+      <div class="bh-colab-api-route"><code>POST /api/cofre/enviar</code><span>Envia um arquivo de até 25 MB para análise. Se o .exe depender de um .dll que você não mandou, a resposta traz o nome em <b>falta</b>.</span></div>
       <p>As consultas têm limite de 120 por minuto. A API devolve o veredito, nunca o arquivo.</p>
     </details>
   </dialog>`;
@@ -89,6 +89,7 @@ function page(session,{newKey="",msg=""}={}){
     <form class="bh-colab-send" id="bh-colab-send">
       <label class="bh-colab-drop" for="bh-colab-file"><input type="file" id="bh-colab-file" multiple>
         <b>Escolher arquivos</b><small>ou arraste para cá · até 25 MB cada · até ${C.PER_DAY()} por dia</small></label>
+      <p class="bh-colab-tip"><b>Mande todos os arquivos da pasta do cheat, não só o .exe.</b> Muitas vezes o código fica em um .dll ao lado.</p>
       <input class="bh-colab-input" type="text" id="bh-colab-nota" maxlength="300" placeholder="Nota sobre o arquivo (opcional)">
       <button class="bh-colab-btn" type="submit">Enviar para o cofre</button>
       <ul class="bh-colab-progress" id="bh-colab-progress" aria-live="polite"></ul>
@@ -98,6 +99,14 @@ function page(session,{newKey="",msg=""}={}){
     ${envios(session)}</section></div>
     <section class="bh-colab-bank" aria-label="Resumo do banco">${bankBox()}</section>
     ${apiBox(session,newKey)}
+    <dialog class="bh-colab-dialog bh-colab-falta" id="bh-colab-falta" aria-labelledby="bh-colab-falta-title">
+      <button class="bh-colab-falta-x" type="button" data-falta-close aria-label="Fechar">×</button>
+      <h2 id="bh-colab-falta-title">Falta um arquivo</h2>
+      <p>O que você mandou foi guardado, mas ele só abre o programa. O código fica em:</p>
+      <ul id="bh-colab-falta-list"></ul>
+      <p>Procure na mesma pasta do .exe e envie também. Não precisa abrir o programa.</p>
+      <button class="bh-colab-btn" type="button" data-falta-close>Entendi</button>
+    </dialog>
   </div></div></div>`;
   return c.page({title:"Cofre de cheats · Hidra AC",description:"Cofre colaborativo do Hidra AC.",body,styles:["hidra.css"],scripts:["ui/cofre-colab.js"]});
 }

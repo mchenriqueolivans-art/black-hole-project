@@ -134,6 +134,38 @@ test("API: chave pessoal, consulta pelo SHA-256 (uma ou várias) e envio; o arqu
   store.run("UPDATE hidra_bans SET lifted_at=? WHERE discord_id=?",Date.now(),colab);
 });
 
+test("cheat em duas partes: avisa o .dll que falta, e só quando falta mesmo",async()=>{
+  const {dllQueFalta}=require("../src/hidra-falta");
+  const mark=Buffer.from("8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae","hex");
+  // Abridor do .NET de mentira: importações, endereço do pacote (0 = fora), marca e o nome num espaço de 1024 bytes.
+  const host=(nome,pacote=0n)=>{
+    const off=Buffer.alloc(8);off.writeBigInt64LE(pacote);
+    const slot=Buffer.alloc(1024);slot.write(nome,"utf8");
+    return Buffer.concat([Buffer.from("MZ"),crypto.randomBytes(1500),Buffer.from("\0KERNEL32.dll\0\0USER32.dll\0"),Buffer.alloc(372),off,mark,Buffer.alloc(8),slot,crypto.randomBytes(64)]);
+  };
+  assert.equal(dllQueFalta(host("Vênus Assist.dll")),"Vênus Assist.dll");
+  assert.equal(dllQueFalta(host("bin\\menu.dll")),"menu.dll","só o nome, sem a pasta");
+  assert.equal(dllQueFalta(host("menu.dll",4096n)),null,"arquivo único: o .dll já está dentro");
+  assert.equal(dllQueFalta(host("<img src=x>.dll")),null,"nome que o Windows não aceita");
+  assert.equal(dllQueFalta(fakeExe()),null);
+  assert.equal(dllQueFalta(Buffer.from("MZ")),null);
+  assert.equal(dllQueFalta(Buffer.concat([Buffer.from("PK"),host("menu.dll").subarray(2)])),null,"não é .exe");
+
+  const quem="5555555555555555974";
+  C._teste.definir(id=>id===colab||id===owner||id===quem);
+  const s=signIn(quem,"Quem",false);
+  const mandar=async(nome,corpo)=>(await fetch(base+"/hidra/cofre/enviar",{method:"POST",headers:{Cookie:s.cookie,"X-CSRF-Token":s.csrf,"Content-Type":"application/octet-stream","X-Nome":encodeURIComponent(nome)},body:corpo})).json();
+  const um=await mandar("Vênus.exe",host("Vênus Assist.dll"));
+  assert.equal(um.ok,true,"o .exe é guardado do mesmo jeito");assert.equal(um.falta,"Vênus Assist.dll");
+  const dois=await mandar("VÊNUS ASSIST.DLL",fakeExe());
+  assert.equal(dois.ok,true);assert.equal("falta" in dois,false);
+  const tres=await mandar("Vênus.exe",host("Vênus Assist.dll"));
+  assert.equal(tres.ok,true);assert.equal("falta" in tres,false,"já mandou o .dll: não avisa de novo");
+  const html=await(await fetch(base+"/hidra/cofre",{headers:{Cookie:s.cookie}})).text();
+  assert.match(html,/Mande todos os arquivos da pasta do cheat/);assert.match(html,/<dialog[^>]+id="bh-colab-falta"/);
+  C._teste.definir(id=>id===colab||id===owner);
+});
+
 test("limite por dia e limpeza: envio de colaborador fica 90 dias; marcado fica para sempre",()=>{
   const day=Date.now()+5*86400000;
   for(let i=0;i<3;i++)C.enviar(owner,fakeExe(500),{name:"x"+i+".exe",now:day});
